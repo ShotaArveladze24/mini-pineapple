@@ -15,9 +15,10 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from . import services as svc
+from . import vaccines as vx
 from .config import settings
 from .db import SessionLocal
-from .models import Article, Event, KnowledgeRepo, Measurement, Photo, Playlist, TelegramChat, Video
+from .models import Article, Event, KnowledgeRepo, Measurement, Photo, Playlist, TelegramChat, VaccineDose, Video
 
 router = APIRouter()
 templates = Jinja2Templates(directory=str(Path(__file__).parent / "templates"))
@@ -25,6 +26,7 @@ templates.env.globals.update(
     CATEGORIES=svc.CATEGORIES, KINDS=svc.KINDS, REMIND_OPTIONS=svc.REMIND_OPTIONS,
     embed_url=svc.embed_url, humanize=svc.humanize_delta, age_str=svc.age_str,
     login_enabled=bool(settings.app_password),
+    vx_status=vx.status, vx_labels=vx.STATUS_LABELS, vx_categories=vx.CATEGORY_LABELS, vx_days=vx.days_text,
 )
 templates.env.filters["d"] = lambda v: v.strftime("%d/%m/%Y") if v else ""
 templates.env.filters["dt"] = lambda v: v.strftime("%a %d/%m/%Y %H:%M") if v else ""
@@ -97,6 +99,7 @@ def dashboard(request: Request, s: DB):
         profile=profile, latest=latest, last_weight=last_weight, last_height=last_height,
         events=svc.open_events(s, limit=6), photos=photos, photo_total=svc.photo_count(s),
         playlists=svc.list_playlists(s), repos=svc.list_repos(s), now=svc.now(),
+        vax_next=vx.next_visit(s), vax_overdue=vx.overdue(s), vax_counts=vx.counts(s),
     )
 
 
@@ -210,6 +213,117 @@ def events_delete(s: DB, eid: int):
     s.delete(get_or_404(s, Event, eid))
     s.commit()
     return go("/events")
+
+
+# ---------------------------------------------------------------- vaccines
+
+def _date(value: str, default=None):
+    if not value:
+        return default
+    try:
+        return datetime.strptime(value, "%Y-%m-%d").date()
+    except ValueError:
+        raise HTTPException(400, "Invalid date")
+
+
+@router.get("/vaccines")
+def vaccines(request: Request, s: DB):
+    items = vx.doses(s)
+    return render(
+        request, "vaccines.html", profile=svc.get_profile(s), groups=vx.groups(items), counts=vx.counts(s),
+        next_visit=vx.next_visit(s), today=svc.today(), schedule_name=vx.SCHEDULE_NAME,
+        schedule_url=vx.SCHEDULE_URL, remind_days=settings.vaccine_remind_days,
+    )
+
+
+@router.post("/vaccines/load")
+def vaccines_load(s: DB):
+    profile = svc.get_profile(s)
+    if not profile.birth_date:
+        raise HTTPException(400, "Set the birth date in Settings first")
+    vx.load_schedule(s, profile.birth_date)
+    return go("/vaccines")
+
+
+@router.post("/vaccines/add")
+def vaccines_add(
+    s: DB,
+    name: Annotated[str, Form()],
+    due_date: Annotated[str, Form()],
+    dose_label: Annotated[str, Form()] = "",
+    given_on: Annotated[str, Form()] = "",
+    notes: Annotated[str, Form()] = "",
+):
+    due = _date(due_date)
+    s.add(VaccineDose(
+        vaccine=name.strip()[:50], name=name.strip(), dose_label=dose_label.strip(), category="custom",
+        age_label="Added by you", due_date=due, due_manual=True, given_on=_date(given_on),
+        notes=notes.strip(), reminded=due < svc.today(),
+    ))
+    s.commit()
+    return go("/vaccines")
+
+
+@router.post("/vaccines/visit")
+def vaccines_visit(
+    s: DB,
+    due: Annotated[str, Form()],
+    given_on: Annotated[str, Form()] = "",
+    given_by: Annotated[str, Form()] = "",
+):
+    vx.mark_visit_given(s, _date(due), _date(given_on, svc.today()), given_by)
+    return go("/vaccines")
+
+
+@router.post("/vaccines/{did}/given")
+def vaccines_given(
+    s: DB, did: int,
+    given_on: Annotated[str, Form()] = "",
+    product: Annotated[str, Form()] = "",
+    lot: Annotated[str, Form()] = "",
+    given_by: Annotated[str, Form()] = "",
+    notes: Annotated[str, Form()] = "",
+):
+    get_or_404(s, VaccineDose, did)
+    vx.mark_given(s, [did], _date(given_on, svc.today()), product, lot, given_by, notes)
+    return go(f"/vaccines#v{did}")
+
+
+@router.post("/vaccines/{did}/edit")
+def vaccines_edit(
+    s: DB, did: int,
+    due_date: Annotated[str, Form()],
+    given_on: Annotated[str, Form()] = "",
+    product: Annotated[str, Form()] = "",
+    lot: Annotated[str, Form()] = "",
+    given_by: Annotated[str, Form()] = "",
+    notes: Annotated[str, Form()] = "",
+):
+    d = get_or_404(s, VaccineDose, did)
+    new_due = _date(due_date)
+    if new_due != d.due_date:
+        d.due_date, d.due_manual = new_due, True
+        d.reminded = new_due < svc.today()
+    d.given_on = _date(given_on)
+    d.product, d.lot, d.given_by, d.notes = product.strip(), lot.strip(), given_by.strip(), notes.strip()
+    s.commit()
+    return go(f"/vaccines#v{did}")
+
+
+@router.post("/vaccines/{did}/skip")
+def vaccines_skip(s: DB, did: int):
+    d = get_or_404(s, VaccineDose, did)
+    if not d.given_on:
+        d.skipped = not d.skipped
+        s.commit()
+    return go(f"/vaccines#v{did}")
+
+
+@router.post("/vaccines/{did}/delete")
+def vaccines_delete(s: DB, did: int):
+    s.delete(get_or_404(s, VaccineDose, did))
+    s.commit()
+    return go("/vaccines")
 
 
 # ---------------------------------------------------------------- playlists
@@ -457,6 +571,7 @@ def settings_profile(
     p.birth_date = datetime.strptime(birth_date, "%Y-%m-%d").date() if birth_date else None
     p.sex = sex
     s.commit()
+    vx.recalculate(s, p.birth_date)  # keep planned vaccination dates in sync
     return go("/settings")
 
 

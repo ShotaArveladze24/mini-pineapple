@@ -139,3 +139,28 @@ th { color: var(--muted); font-weight: 500; font-size: .85rem; border-top: 0; }
 .empty { text-align: center; padding: 2rem 1rem; color: var(--muted); }
 .login { max-width: 360px; margin: 12vh auto; }
 .chart-box { position: relative; height: 320px; }
+
+/* vaccines */
+.progress { height: 8px; border-radius: 999px; background: var(--line); overflow: hidden; margin-top: .3rem; }
+.progress span { display: block; height: 100%; background: var(--green); }
+.pill.st-given { background: #e6f2e1; border-color: #c3dfb8; color: #36692a; }
+.pill.st-due { background: #fdf0d2; border-color: #f2d58f; color: #7a5410; }
+.pill.st-soon { background: #e8f2fb; border-color: #c8def2; color: #245a87; }
+.pill.st-overdue { background: #fbe9e5; border-color: #f1c6bc; color: var(--red); }
+.pill.cat-basic { font-weight: 600; }
+@media (prefers-color-scheme: dark) {
+  .pill.st-given { background: #1f3019; border-color: #33502a; color: #a8d696; }
+  .pill.st-due { background: #3a2e14; border-color: #5a4720; color: #f0c870; }
+  .pill.st-soon { background: #1d2c3a; border-color: #2c4257; color: #9cc6ea; }
+  .pill.st-overdue { background: #3a1f1a; border-color: #5a2d24; color: #f0a593; }
+}
+
+/* print (vaccination record) */
+@media print {
+  :root { --bg: #fff; --card: #fff; --ink: #000; --muted: #444; --line: #bbb; color-scheme: light; }
+  header.top, .no-print, details { display: none !important; }
+  main { padding: 0; max-width: none; }
+  .card { box-shadow: none; break-inside: avoid; padding: .5rem 0; border: 0; border-top: 1px solid var(--line); border-radius: 0; }
+  .pill { border-color: #999 !important; background: #fff !important; color: #000 !important; }
+  a { text-decoration: none; }
+}

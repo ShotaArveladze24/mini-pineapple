@@ -19,6 +19,7 @@ from telegram.ext import (
 )
 
 from . import services as svc
+from . import vaccines as vx
 from .config import settings
 from .db import SessionLocal
 from .models import Article, Event, Photo, Playlist
@@ -38,6 +39,10 @@ HELP = """🍍 <b>Mini Pineapple</b>
 <code>/deadline 31/12/2026 Register birth #bureaucratic</code>
 /events — upcoming · /today — summary
 /done 12 — mark item done
+
+<b>Vaccines</b>
+/vaccines — next visit, overdue, progress
+/vaccinated 12 [date] — mark dose #12 given (several: 12,13)
 
 <b>Videos</b>
 /playlists — list · /videos <i>name</i> — show a playlist
@@ -66,6 +71,8 @@ COMMANDS = [
     BotCommand("events", "Upcoming appointments and deadlines"),
     BotCommand("today", "Today's summary"),
     BotCommand("done", "Mark an item done"),
+    BotCommand("vaccines", "Vaccination plan: next visit"),
+    BotCommand("vaccinated", "Mark a vaccine dose as given"),
     BotCommand("playlists", "Video playlists"),
     BotCommand("videos", "Videos in a playlist"),
     BotCommand("addvideo", "Add a video to a playlist"),
@@ -244,6 +251,72 @@ async def cmd_done(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
         ev.done = True
         s.commit()
         await reply(update, f"✅ Done: {ev.title}")
+
+
+# ------------------------------------------------------------------ vaccines
+
+def vaccine_buttons(items) -> InlineKeyboardMarkup | None:
+    """Buttons to mark doses of a visit as given today."""
+    pending = [d for d in items if not d.given_on and not d.skipped]
+    if not pending:
+        return None
+    rows = []
+    if len(pending) > 1:
+        rows.append([InlineKeyboardButton(f"✅ All {len(pending)} given today", callback_data=f"vxd:{pending[0].due_date.isoformat()}")])
+    rows += [[InlineKeyboardButton(f"✅ #{d.id} {d.vaccine} given today", callback_data=f"vx:{d.id}")] for d in pending[:6]]
+    return InlineKeyboardMarkup(rows)
+
+
+@authorized
+async def cmd_vaccines(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    with SessionLocal() as s:
+        text = vx.summary_text(s)
+        nv = vx.next_visit(s)
+        markup = vaccine_buttons(nv[1]) if nv and (nv[0] - svc.today()).days <= 30 else None
+    await reply(update, text, reply_markup=markup)
+
+
+@authorized
+async def cmd_vaccinated(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    args = context.args or []
+    ids = [int(x) for x in (args[0] if args else "").replace("#", "").split(",") if x.strip().isdigit()]
+    if not ids:
+        await reply(update, "Usage: /vaccinated <id>[,<id>] [date]\nIds are shown by /vaccines")
+        return
+    try:
+        on = svc.parse_date(" ".join(args[1:])) if len(args) > 1 else svc.today()
+    except ValueError as exc:
+        await reply(update, f"❌ {exc}")
+        return
+    with SessionLocal() as s:
+        done = vx.mark_given(s, ids, on)
+        if not done:
+            await reply(update, "❌ No dose with that id (see /vaccines)")
+            return
+        lines = [f"✅ Given on {on:%d/%m/%Y}:"] + [f"• {d.name} — {d.dose_label}" for d in done]
+        nv = vx.next_visit(s)
+        if nv:
+            lines.append(f"\nNext: {nv[0]:%d/%m/%Y} ({vx.days_text(nv[0])}) · {nv[1][0].age_label}")
+    await reply(update, "\n".join(lines) + "\nAdd product/lot in the web app if you like.")
+
+
+@authorized
+async def on_vaccine_button(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    q = update.callback_query
+    await q.answer()
+    kind, value = q.data.split(":", 1)
+    with SessionLocal() as s:
+        if kind == "vxd":
+            done = vx.mark_visit_given(s, svc.parse_date(value))
+        else:
+            done = vx.mark_given(s, [int(value)])
+        text = (q.message.text or "") + "\n\n" + (
+            "✅ Marked as given today:\n" + "\n".join(f"• {d.name} — {d.dose_label}" for d in done)
+            if done else "Nothing left to mark."
+        )
+        nv = vx.next_visit(s)
+        markup = vaccine_buttons([d for d in nv[1]]) if nv and kind == "vx" and nv[0] <= svc.today() + svc.timedelta(days=30) else None
+    await q.edit_message_text(text[:4000], reply_markup=markup)
 
 
 # ------------------------------------------------------------------ videos
@@ -451,6 +524,8 @@ def build_application() -> Application:
     app.add_handler(CommandHandler("events", cmd_events))
     app.add_handler(CommandHandler("today", cmd_today))
     app.add_handler(CommandHandler("done", cmd_done))
+    app.add_handler(CommandHandler(["vaccines", "vaccini"], cmd_vaccines))
+    app.add_handler(CommandHandler("vaccinated", cmd_vaccinated))
     app.add_handler(CommandHandler("playlists", cmd_playlists))
     app.add_handler(CommandHandler("videos", cmd_videos))
     app.add_handler(CommandHandler("addvideo", cmd_addvideo))
@@ -461,5 +536,6 @@ def build_application() -> Application:
     app.add_handler(MessageHandler(filters.PHOTO | filters.Document.IMAGE, on_photo))
     app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, on_link))
     app.add_handler(CallbackQueryHandler(on_playlist_choice, pattern=r"^pl:"))
+    app.add_handler(CallbackQueryHandler(on_vaccine_button, pattern=r"^vxd?:"))
     app.add_error_handler(on_error)
     return app

@@ -1,0 +1,148 @@
+{% extends "base.html" %}
+{% block title %}Vaccines{% endblock %}
+{% block content %}
+<div class="spread">
+  <h1>💉 Vaccinations{% if profile.name %} · {{ profile.name }}{% endif %}</h1>
+  {% if counts.total %}<button class="ghost no-print" onclick="window.print()">🖨 Print record</button>{% endif %}
+</div>
+
+{% if not profile.birth_date %}
+<div class="card">
+  <p>Set the baby's <b>birth date</b> in <a href="/settings">Settings</a> first. All vaccination dates are calculated from it.</p>
+</div>
+{% elif not counts.total %}
+<div class="card">
+  <h2>Create the vaccination plan</h2>
+  <p>This adds every recommended dose from the <b>{{ schedule_name }}</b>, with dates calculated from the birth date
+    ({{ profile.birth_date|d }}): the basic vaccinations, the complementary ones (rotavirus, meningococci) and the RSV antibody.
+    You can skip doses you don't want, change dates and add other vaccines.</p>
+  <form method="post" action="/vaccines/load"><button type="submit">Load Swiss schedule</button></form>
+</div>
+{% else %}
+
+<div class="card">
+  <div class="grid" style="grid-template-columns: repeat(auto-fit, minmax(180px, 1fr))">
+    <div>
+      <div class="stat">{{ counts.given }} <small>of {{ counts.total - counts.skipped }} given</small></div>
+      <div class="progress"><span style="width: {{ (100 * counts.given / [counts.total - counts.skipped, 1]|max)|round|int }}%"></span></div>
+    </div>
+    {% if next_visit %}
+    <div>
+      <div class="small muted">Next visit</div>
+      <div><b>{{ next_visit[0]|d }}</b> · {{ vx_days(next_visit[0]) }}</div>
+      <div class="small muted">{{ next_visit[1]|length }} dose{{ 's' if next_visit[1]|length > 1 }} · {{ next_visit[1][0].age_label }}</div>
+    </div>
+    {% endif %}
+    {% if counts.overdue %}
+    <div><span class="pill overdue">⚠️ {{ counts.overdue }} overdue</span></div>
+    {% endif %}
+  </div>
+  <p class="small muted no-print" style="margin-bottom:0">
+    A Telegram reminder is sent {{ remind_days }} days before each visit, so you have time to book the pediatrician.
+    Via bot: <code>/vaccines</code>, <code>/vaccinated 12</code>.
+  </p>
+</div>
+
+{% for age, due, items in groups %}
+{% set open_items = items|rejectattr('given_on')|rejectattr('skipped')|list %}
+<div class="card visit">
+  <div class="spread">
+    <h2>{{ age }} <span class="muted small">· {{ due.strftime('%a %d/%m/%Y') }} · {{ vx_days(due) }}</span></h2>
+    {% if open_items|length > 1 %}
+    <details class="no-print">
+      <summary class="small">✓ Mark whole visit as given</summary>
+      <form method="post" action="/vaccines/visit" class="row">
+        <input type="hidden" name="due" value="{{ due.isoformat() }}">
+        <input type="date" name="given_on" value="{{ today.isoformat() }}" style="width:auto">
+        <input name="given_by" placeholder="Doctor (optional)" style="width:auto">
+        <button class="tiny">Save {{ open_items|length }} doses</button>
+      </form>
+    </details>
+    {% endif %}
+  </div>
+  <ul class="list">
+    {% for d in items %}
+    {% set st = vx_status(d, today) %}
+    <li id="v{{ d.id }}" class="{{ 'done-item' if st == 'skipped' }}">
+      <div class="spread" style="align-items:flex-start">
+        <div>
+          <div class="title"><b>{{ d.name }}</b> <span class="muted">— {{ d.dose_label }}</span></div>
+          <div class="row small" style="margin-top:.2rem">
+            <span class="pill st-{{ st }}">{{ vx_labels[st] }}{% if d.given_on %} {{ d.given_on|d }}{% endif %}</span>
+            <span class="pill cat-{{ d.category }}">{{ vx_categories.get(d.category, d.category) }}</span>
+            <span class="muted">{{ d.vaccine }}</span>
+            {% if not d.given_on and d.window_end %}<span class="muted">· recommended until {{ d.window_end|d }}</span>{% endif %}
+            {% if d.due_manual and d.schedule_key %}<span class="muted">· date changed by you</span>{% endif %}
+          </div>
+          {% if d.given_on and (d.product or d.lot or d.given_by) %}
+          <div class="small">{% if d.product %}💊 {{ d.product }}{% endif %}{% if d.lot %} · lot {{ d.lot }}{% endif %}{% if d.given_by %} · 👩‍⚕️ {{ d.given_by }}{% endif %}</div>
+          {% endif %}
+          {% if d.notes %}<div class="small">📝 {{ d.notes }}</div>{% endif %}
+          {% if d.guidance and not d.given_on %}<div class="small muted no-print">ℹ️ {{ d.guidance }}</div>{% endif %}
+        </div>
+        <div class="row no-print">
+          {% if not d.given_on %}
+          <form class="inline" method="post" action="/vaccines/{{ d.id }}/skip"><button class="ghost tiny">{{ '↩ Unskip' if d.skipped else '⏭ Skip' }}</button></form>
+          {% endif %}
+          <form class="inline" method="post" action="/vaccines/{{ d.id }}/delete" onsubmit="return confirm('Remove this dose from the plan?')"><button class="danger tiny">✕</button></form>
+        </div>
+      </div>
+      {% if not d.given_on and not d.skipped %}
+      <details class="no-print" style="margin-top:.4rem">
+        <summary class="small"><b>✓ Mark as given</b></summary>
+        <form method="post" action="/vaccines/{{ d.id }}/given">
+          <div class="fields">
+            <div><label>Date</label><input type="date" name="given_on" value="{{ today.isoformat() }}"></div>
+            <div><label>Vaccine product</label><input name="product" placeholder="e.g. Infanrix hexa"></div>
+            <div><label>Lot number</label><input name="lot"></div>
+            <div><label>Doctor</label><input name="given_by"></div>
+            <div class="wide"><label>Notes / reactions</label><input name="notes" placeholder="e.g. slight fever in the evening"></div>
+            <div><button type="submit">Save</button></div>
+          </div>
+        </form>
+      </details>
+      {% endif %}
+      <details class="no-print" style="margin-top:.3rem">
+        <summary class="small">Edit</summary>
+        <form method="post" action="/vaccines/{{ d.id }}/edit">
+          <div class="fields">
+            <div><label>Planned date</label><input type="date" name="due_date" value="{{ d.due_date.isoformat() }}" required></div>
+            <div><label>Given on</label><input type="date" name="given_on" value="{{ d.given_on.isoformat() if d.given_on }}"></div>
+            <div><label>Vaccine product</label><input name="product" value="{{ d.product }}"></div>
+            <div><label>Lot number</label><input name="lot" value="{{ d.lot }}"></div>
+            <div><label>Doctor</label><input name="given_by" value="{{ d.given_by }}"></div>
+            <div class="wide"><label>Notes</label><input name="notes" value="{{ d.notes }}"></div>
+            <div><button type="submit">Save</button></div>
+          </div>
+        </form>
+      </details>
+    </li>
+    {% endfor %}
+  </ul>
+</div>
+{% endfor %}
+
+<div class="card no-print">
+  <details>
+    <summary><b>➕ Add another vaccine</b> <span class="small muted">(travel, flu, tick-borne encephalitis, catch-up…)</span></summary>
+    <form method="post" action="/vaccines/add">
+      <div class="fields">
+        <div class="wide"><label>Vaccine</label><input name="name" required placeholder="e.g. Influenza"></div>
+        <div><label>Dose</label><input name="dose_label" placeholder="e.g. Dose 1"></div>
+        <div><label>Planned date</label><input type="date" name="due_date" value="{{ today.isoformat() }}" required></div>
+        <div><label>Already given on</label><input type="date" name="given_on"></div>
+        <div class="wide"><label>Notes</label><input name="notes"></div>
+        <div><button type="submit">Add</button></div>
+      </div>
+    </form>
+  </details>
+  <form method="post" action="/vaccines/load" style="margin-top:.6rem">
+    <button class="ghost tiny" title="Adds missing doses and updates the dates of planned ones you haven't changed">↻ Sync with the Swiss schedule</button>
+  </form>
+</div>
+{% endif %}
+
+<p class="small muted">Schedule: <a href="{{ schedule_url }}" target="_blank" rel="noopener">{{ schedule_name }}</a>.
+  This page is a planning aid, not medical advice. Your pediatrician decides the exact timing, especially for premature
+  babies, babies with health conditions, or if the mother has hepatitis B.</p>
+{% endblock %}

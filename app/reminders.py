@@ -9,9 +9,10 @@ from datetime import timedelta
 from sqlalchemy import select
 
 from . import services as svc
+from . import vaccines as vx
 from .config import settings
 from .db import SessionLocal
-from .models import Event
+from .models import Event, VaccineDose
 
 log = logging.getLogger(__name__)
 
@@ -50,6 +51,37 @@ def _mark_reminded(event_id: int) -> None:
             s.commit()
 
 
+def _due_vaccine_visits() -> list[tuple[list[int], str, str]]:
+    """Visits whose reminder date has come: (dose ids, message, due ISO date)."""
+    today = svc.today()
+    horizon = today + timedelta(days=settings.vaccine_remind_days)
+    out = []
+    with SessionLocal() as s:
+        pending = s.scalars(
+            select(VaccineDose)
+            .where(VaccineDose.given_on.is_(None), VaccineDose.skipped.is_(False), VaccineDose.reminded.is_(False))
+            .where(VaccineDose.due_date <= horizon)
+            .order_by(VaccineDose.due_date, VaccineDose.sort)
+        )
+        by_date: dict = {}
+        for d in pending:
+            by_date.setdefault(d.due_date, []).append(d)
+        for due, items in by_date.items():
+            title = "💉 Vaccination visit coming up — time to book the pediatrician" if due > today else "💉 Vaccinations due"
+            msg = vx.visit_text(due, items, title) + "\n\nWhen done: tap below or /vaccinated <id>"
+            out.append(([d.id for d in items], msg, due.isoformat()))
+    return out
+
+
+def _mark_vaccines_reminded(ids: list[int]) -> None:
+    with SessionLocal() as s:
+        for i in ids:
+            d = s.get(VaccineDose, i)
+            if d:
+                d.reminded = True
+        s.commit()
+
+
 def _digest_if_due() -> str | None:
     current = svc.now()
     if current.hour < settings.daily_digest_hour:
@@ -62,13 +94,13 @@ def _digest_if_due() -> str | None:
         return svc.digest_text(s)
 
 
-async def _broadcast(bot, text: str) -> bool:
+async def _broadcast(bot, text: str, reply_markup=None) -> bool:
     with SessionLocal() as s:
         chat_ids = svc.approved_chat_ids(s)
     sent = False
     for chat_id in chat_ids:
         try:
-            await bot.send_message(chat_id, text, disable_web_page_preview=True)
+            await bot.send_message(chat_id, text, disable_web_page_preview=True, reply_markup=reply_markup)
             sent = True
         except Exception as exc:
             log.warning("Could not send to %s: %s", chat_id, exc)
@@ -82,6 +114,13 @@ async def check_once(app) -> None:
     for event_id, msg in await asyncio.to_thread(_due_reminders):
         if await _broadcast(bot_app.bot, msg):
             await asyncio.to_thread(_mark_reminded, event_id)
+    for ids, msg, _due in await asyncio.to_thread(_due_vaccine_visits):
+        from .bot import vaccine_buttons
+
+        with SessionLocal() as s:
+            markup = vaccine_buttons([s.get(VaccineDose, i) for i in ids])
+        if await _broadcast(bot_app.bot, msg, markup):
+            await asyncio.to_thread(_mark_vaccines_reminded, ids)
     digest = await asyncio.to_thread(_digest_if_due)
     if digest:
         await _broadcast(bot_app.bot, digest)

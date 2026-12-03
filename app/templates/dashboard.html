@@ -46,6 +46,23 @@
     </ul>
     {% else %}<p class="muted">Nothing planned 🎉</p>{% endif %}
   </div>
+  <div>
+  <div class="card">
+    <div class="spread"><h2>💉 Vaccines</h2><a class="small" href="/vaccines">All →</a></div>
+    {% if not vax_counts.total %}
+      <p class="muted small">No plan yet. <a href="/vaccines">Create it from the Swiss schedule</a>.</p>
+    {% else %}
+      {% if vax_overdue %}<p><span class="pill overdue">⚠️ {{ vax_overdue|length }} overdue</span></p>{% endif %}
+      {% if vax_next %}
+        <div class="small muted">Next visit · {{ vax_next[1][0].age_label }}</div>
+        <div><b>{{ vax_next[0]|d }}</b> · {{ vx_days(vax_next[0]) }}</div>
+        <ul class="small" style="margin:.3rem 0 0; padding-left:1.1rem">
+          {% for d in vax_next[1] %}<li>{{ d.name }}</li>{% endfor %}
+        </ul>
+      {% else %}<p class="muted">All planned doses done 🎉</p>{% endif %}
+      <div class="small muted" style="margin-top:.4rem">{{ vax_counts.given }} of {{ vax_counts.total - vax_counts.skipped }} given</div>
+    {% endif %}
+  </div>
   <div class="card">
     <h2>Shortcuts</h2>
     <ul class="list">
@@ -53,6 +70,7 @@
       <li class="spread"><a href="/knowledge">📚 Knowledge</a><span class="pill">{{ repos|length }}</span></li>
       <li class="spread"><a href="/photos">🖼 Photos</a><span class="pill">{{ photo_total }}</span></li>
     </ul>
+  </div>
   </div>
 </div>
 

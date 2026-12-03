@@ -29,6 +29,7 @@ class Settings:
         self.app_password = os.getenv("APP_PASSWORD", "")
         self.tz = ZoneInfo(os.getenv("TZ_NAME", "Europe/Zurich").strip() or "Europe/Zurich")
         self.daily_digest_hour = int(os.getenv("DAILY_DIGEST_HOUR", "8") or 8)
+        self.vaccine_remind_days = int(os.getenv("VACCINE_REMIND_DAYS", "14") or 14)
         self.public_url = os.getenv("PUBLIC_URL", "").strip().rstrip("/")
 
         data_dir = os.getenv("DATA_DIR", "").strip()

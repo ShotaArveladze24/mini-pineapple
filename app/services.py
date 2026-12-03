@@ -340,10 +340,13 @@ def event_line(ev: Event) -> str:
 
 
 def digest_text(s: Session) -> str | None:
-    """Morning summary: today's events, next 7 days, overdue deadlines."""
+    """Morning summary: today's events, next 7 days, overdue deadlines, vaccinations."""
+    from .vaccines import digest_lines
+
     t = today()
     events = open_events(s, within_days=7)
-    if not events:
+    vax = digest_lines(s)
+    if not events and not vax:
         return None
     todays = [e for e in events if e.starts_at.date() == t]
     overdue = [e for e in events if e.starts_at.date() < t]
@@ -359,6 +362,7 @@ def digest_text(s: Session) -> str | None:
     if later:
         lines.append("\n🗓 Next 7 days:")
         lines += [event_line(e) for e in later]
+    lines += vax
     return "\n".join(lines)
 
 

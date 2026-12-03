@@ -6,6 +6,7 @@ A private baby tracker for a Raspberry Pi 5: a **web app** plus the Telegram bot
 |---|---|---|
 | Weight, height, head circumference + chart | Growth page | `/weight 4.2`, `/height 55`, `/head 37`, `/growth` |
 | Medical & bureaucratic appointments and deadlines, with reminders | Calendar page | `/event`, `/deadline`, `/events`, `/today`, `/done 3` |
+| Vaccinations (Swiss plan 2026: basic, complementary, RSV antibody) | Vaccines page: plan from birth date, mark given with product/lot, skip, print record | `/vaccines`, `/vaccinated 12`, buttons in reminders |
 | Video playlists (YouTube, Instagram, TikTok, Vimeo, any link) | Videos page, embedded players | send a link → pick a playlist; `/playlists`, `/videos name`, `/addvideo` |
 | Knowledge repositories (notes, advice, procedures) | Knowledge page, full-text search | `/kb fever`, `/article 7`, `/note Repo \| Title \| text` |
 | Photos | Gallery, upload, captions, download | send a picture (the caption is kept); `/photos` |

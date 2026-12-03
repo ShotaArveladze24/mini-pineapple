@@ -105,6 +105,31 @@ class Photo(Base):
     uploaded_at: Mapped[datetime] = mapped_column(DateTime, default=_now, index=True)
 
 
+class VaccineDose(Base):
+    """One planned or given vaccine dose (from the national schedule or added manually)."""
+
+    __tablename__ = "vaccine_dose"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    schedule_key: Mapped[str] = mapped_column(String(50), default="", index=True)  # "" = custom entry
+    vaccine: Mapped[str] = mapped_column(String(50))  # short code, e.g. DTPa-IPV-Hib-HBV
+    name: Mapped[str] = mapped_column(String(200))  # human-readable
+    dose_label: Mapped[str] = mapped_column(String(50), default="")
+    category: Mapped[str] = mapped_column(String(20), default="custom")  # basic | complementary | passive | custom
+    age_label: Mapped[str] = mapped_column(String(50), default="")
+    due_date: Mapped[date] = mapped_column(Date, index=True)
+    window_end: Mapped[date | None] = mapped_column(Date, nullable=True)  # last recommended day
+    due_manual: Mapped[bool] = mapped_column(Boolean, default=False)  # don't recalculate from birth date
+    given_on: Mapped[date | None] = mapped_column(Date, nullable=True)
+    skipped: Mapped[bool] = mapped_column(Boolean, default=False)
+    product: Mapped[str] = mapped_column(String(100), default="")
+    lot: Mapped[str] = mapped_column(String(50), default="")
+    given_by: Mapped[str] = mapped_column(String(100), default="")
+    notes: Mapped[str] = mapped_column(Text, default="")  # personal notes
+    guidance: Mapped[str] = mapped_column(Text, default="")  # schedule notes (age limits etc.)
+    reminded: Mapped[bool] = mapped_column(Boolean, default=False)
+    sort: Mapped[int] = mapped_column(Integer, default=0)
+
+
 class TelegramChat(Base):
     __tablename__ = "telegram_chat"
     chat_id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
