@@ -47,12 +47,13 @@ receive the weekly photo digest.
 
 Requires Raspberry Pi OS (Bookworm or newer, 64-bit), which already has Python 3.11+.
 
-1. **Copy the folder** to the Pi from Windows PowerShell, leaving out the Windows virtualenv (replace `pi` with your Pi user name):
+1. **Copy the folder** to the Pi from Windows PowerShell, leaving out the Windows virtualenv and local data (replace `pi` with your Pi user name). This also copies your `.env` with the token:
    ```powershell
-   tar -czf $env:TEMP\mini-pineapple.tgz --exclude=.venv --exclude=data --exclude=__pycache__ -C E:\CLAUDE_Projects mini-pineapple
+   tar -czf $env:TEMP\mini-pineapple.tgz --exclude=.venv --exclude=.git --exclude=mini-pineapple/data --exclude=__pycache__ -C E:\CLAUDE_Projects mini-pineapple
    scp $env:TEMP\mini-pineapple.tgz pi@raspberrypi.local:~/
    ssh pi@raspberrypi.local "tar -xzf mini-pineapple.tgz"
    ```
+   Use `--exclude=mini-pineapple/data`, not `--exclude=data`: the short form would also drop `app/data/who_lms.json` (WHO curves).
 2. **Check `.env`** on the Pi (`nano ~/mini-pineapple/.env`):
    - `TELEGRAM_BOT_TOKEN`: the token from @BotFather
    - `APP_PASSWORD`: the web login password (**change `change-me`**)
@@ -65,9 +66,18 @@ Requires Raspberry Pi OS (Bookworm or newer, 64-bit), which already has Python 3
 4. Open `http://raspberrypi.local:8000` and log in.
 5. **Pair Telegram:** open @Mini_Pineapple_gva_bot and send `/start`. The bot says the chat is private. Then go to **Settings → Telegram** in the web app and click **Approve**. Repeat for your partner, family members or a group chat. Only approved chats can use the bot and receive reminders.
 
+**Automatic start:** `install.sh` registers a systemd service (`systemctl enable`), so the app starts by itself at every boot
+and restarts within 5 seconds if it crashes. You don't need to log in or keep a terminal open. Test it with `sudo reboot`
+and open the site again after about a minute.
+
+**Updating later:** copy the new version with the commands from step 1, adding `--exclude=mini-pineapple/.env` to the `tar`
+line so the `.env` you edited on the Pi is kept (the `data/` folder on the Pi is never touched). Then run
+`bash deploy/install.sh` again: it reinstalls dependencies and restarts the service.
+
 Useful commands:
 
 ```bash
+systemctl status mini-pineapple        # is it running? enabled at boot?
 journalctl -u mini-pineapple -f        # live logs
 sudo systemctl restart mini-pineapple  # after editing .env or updating the code
 bash deploy/backup.sh                  # backup DB + photos to ./backups
