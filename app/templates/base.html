@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Mini Pineapple{% endblock %} · 🍍</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🍍</text></svg>">
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<header class="top">
+  <div class="top-inner">
+    <a class="brand" href="/">🍍 Mini Pineapple</a>
+    <nav class="main">
+      <a href="/" class="{{ 'on' if active == 'dashboard' }}">Home</a>
+      <a href="/growth" class="{{ 'on' if active == 'growth' }}">Growth</a>
+      <a href="/events" class="{{ 'on' if active == 'events' }}">Calendar</a>
+      <a href="/playlists" class="{{ 'on' if active == 'playlists' }}">Videos</a>
+      <a href="/knowledge" class="{{ 'on' if active == 'knowledge' }}">Knowledge</a>
+      <a href="/photos" class="{{ 'on' if active == 'photos' }}">Photos</a>
+      <a href="/settings" class="{{ 'on' if active == 'settings' }}">Settings</a>
+      {% if login_enabled %}<a href="/logout">Log out</a>{% endif %}
+    </nav>
+  </div>
+</header>
+<main>
+{% block content %}{% endblock %}
+</main>
+{% block scripts %}{% endblock %}
+</body>
+</html>

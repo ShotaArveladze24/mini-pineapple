@@ -1,0 +1,15 @@
+[Unit]
+Description=Mini Pineapple baby tracker (web + Telegram bot)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=__USER__
+WorkingDirectory=__DIR__
+# Single worker on purpose: the Telegram bot must run only once
+ExecStart=__DIR__/.venv/bin/uvicorn app.main:app --host 0.0.0.0 --port __PORT__ --proxy-headers
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

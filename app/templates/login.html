@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Log in · Mini Pineapple</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<div class="login card">
+  <h1>🍍 Mini Pineapple</h1>
+  <form method="post" action="/login" class="stack">
+    <div>
+      <label for="password">Password</label>
+      <input id="password" name="password" type="password" autofocus autocomplete="current-password">
+    </div>
+    {% if error %}<p class="pill overdue">{{ error }}</p>{% endif %}
+    <button type="submit">Log in</button>
+  </form>
+</div>
+</body>
+</html>

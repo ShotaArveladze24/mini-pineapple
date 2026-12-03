@@ -1,0 +1,113 @@
+"""Entry point: FastAPI web app + Telegram bot + reminder loop in one process.
+
+Run with:  uvicorn app.main:app --host 0.0.0.0 --port 8000
+(one worker only - the bot must not be started twice)
+"""
+
+from __future__ import annotations
+
+import asyncio
+import logging
+from contextlib import asynccontextmanager
+from pathlib import Path
+
+from fastapi import FastAPI, Request
+from fastapi.responses import RedirectResponse
+from fastapi.staticfiles import StaticFiles
+from starlette.middleware.sessions import SessionMiddleware
+
+from .config import settings
+from .db import init_db
+from .reminders import reminder_loop
+from .web import router
+
+logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
+logging.getLogger("httpx").setLevel(logging.WARNING)
+log = logging.getLogger("mini_pineapple")
+
+
+async def bot_supervisor(app: FastAPI) -> None:
+    """Start the Telegram bot, retrying while the network is not ready (e.g. at boot)."""
+    from telegram import Update
+    from telegram.error import InvalidToken
+
+    from .bot import COMMANDS, build_application
+
+    while True:
+        bot_app = build_application()
+        try:
+            await bot_app.initialize()
+            await bot_app.start()
+            await bot_app.updater.start_polling(allowed_updates=Update.ALL_TYPES)
+            try:
+                await bot_app.bot.set_my_commands(COMMANDS)
+            except Exception as exc:
+                log.warning("Could not set bot commands: %s", exc)
+            app.state.bot = bot_app
+            app.state.bot_username = bot_app.bot.username
+            log.info("Telegram bot started as @%s", bot_app.bot.username)
+            return
+        except InvalidToken:
+            log.error("Telegram token is invalid - bot disabled. Check TELEGRAM_BOT_TOKEN in .env")
+            app.state.bot_error = "Invalid token"
+            return
+        except asyncio.CancelledError:
+            raise
+        except Exception as exc:
+            log.warning("Telegram bot could not start (%s), retrying in 30 s", exc)
+            app.state.bot_error = str(exc)
+            try:
+                await bot_app.shutdown()
+            except Exception:
+                pass
+            await asyncio.sleep(30)
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    init_db()
+    app.state.bot = None
+    app.state.bot_username = ""
+    app.state.bot_error = ""
+    tasks = [asyncio.create_task(reminder_loop(app))]
+    if settings.telegram_enabled:
+        tasks.append(asyncio.create_task(bot_supervisor(app)))
+    else:
+        log.info("Telegram bot disabled")
+    if not settings.app_password:
+        log.warning("APP_PASSWORD is empty: the web interface has NO login!")
+    elif settings.app_password == "change-me":
+        log.warning("APP_PASSWORD is still 'change-me' - please change it in .env")
+    yield
+    for t in tasks:
+        t.cancel()
+    bot_app = app.state.bot
+    if bot_app:
+        await bot_app.updater.stop()
+        await bot_app.stop()
+        await bot_app.shutdown()
+
+
+app = FastAPI(title="Mini Pineapple", lifespan=lifespan, docs_url=None, redoc_url=None)
+
+PUBLIC_PREFIXES = ("/login", "/static", "/healthz")
+
+
+@app.middleware("http")
+async def require_login(request: Request, call_next):
+    if settings.app_password and not request.url.path.startswith(PUBLIC_PREFIXES):
+        if not request.session.get("auth"):
+            return RedirectResponse("/login", status_code=303)
+    return await call_next(request)
+
+
+# Added after the auth middleware so it wraps it (sessions are available inside)
+app.add_middleware(
+    SessionMiddleware,
+    secret_key=settings.secret_key,
+    max_age=60 * 60 * 24 * 60,
+    same_site="lax",
+    session_cookie="mp_session",
+)
+app.mount("/static", StaticFiles(directory=Path(__file__).parent / "static"), name="static")
+app.include_router(router)

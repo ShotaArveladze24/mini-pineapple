@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% block title %}Knowledge{% endblock %}
+{% block content %}
+<h1>📚 Knowledge</h1>
+
+<div class="card">
+  <form method="get" action="/knowledge" class="row" style="flex-wrap:nowrap">
+    <input name="q" value="{{ q }}" placeholder="Search all articles… (e.g. fever, vaccine, colic)">
+    <button type="submit">Search</button>
+  </form>
+</div>
+
+{% if results is not none %}
+<div class="card">
+  <h2>Results for “{{ q }}”</h2>
+  {% if results %}
+  <ul class="list">
+    {% for a in results %}
+    <li><a href="/articles/{{ a.id }}"><b>{{ a.title }}</b></a> <span class="pill">{{ a.repo.name }}</span>
+      <div class="small muted">{{ snippet(a.content, q, 160) }}</div></li>
+    {% endfor %}
+  </ul>
+  {% else %}<p class="muted">Nothing found.</p>{% endif %}
+</div>
+{% endif %}
+
+<div class="card">
+  <form method="post" action="/knowledge">
+    <div class="fields">
+      <div><label>New repository</label><input name="name" required placeholder="e.g. Health, Feeding, Paperwork, Development"></div>
+      <div><label>Description</label><input name="description" placeholder="optional"></div>
+      <div><button type="submit">Create</button></div>
+    </div>
+  </form>
+</div>
+
+{% if repos %}
+<div class="grid" style="margin-top:1rem">
+  {% for r in repos %}
+  <a class="card" href="/knowledge/{{ r.id }}" style="text-decoration:none">
+    <div class="spread"><h2>{{ r.name }}</h2><span class="pill">{{ r.articles|length }} articles</span></div>
+    {% if r.description %}<p class="muted small">{{ r.description }}</p>{% endif %}
+  </a>
+  {% endfor %}
+</div>
+{% else %}
+<div class="card empty">No repositories yet.</div>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+{% block title %}{{ pl.name }}{% endblock %}
+{% block content %}
+<p class="small"><a href="/playlists">← All playlists</a></p>
+<div class="spread">
+  <h1>🎬 {{ pl.name }}</h1>
+  <form class="inline" method="post" action="/playlists/{{ pl.id }}/delete" onsubmit="return confirm('Delete the playlist and all its videos?')"><button class="danger tiny">Delete playlist</button></form>
+</div>
+{% if pl.description %}<p class="muted">{{ pl.description }}</p>{% endif %}
+
+<div class="card">
+  <form method="post" action="/playlists/{{ pl.id }}/videos">
+    <div class="fields">
+      <div class="wide"><label>Video link (YouTube, Instagram, TikTok, Vimeo, any site)</label><input name="url" type="url" required placeholder="https://www.youtube.com/watch?v=…"></div>
+      <div><label>Title</label><input name="title" placeholder="automatic for YouTube"></div>
+      <div><label>Notes</label><input name="notes" placeholder="optional"></div>
+      <div><button type="submit">Add video</button></div>
+    </div>
+  </form>
+  <details style="margin-top:.6rem">
+    <summary class="small">Rename / describe playlist</summary>
+    <form method="post" action="/playlists/{{ pl.id }}">
+      <div class="fields">
+        <div><label>Name</label><input name="name" value="{{ pl.name }}" required></div>
+        <div><label>Description</label><input name="description" value="{{ pl.description }}"></div>
+        <div><button type="submit">Save</button></div>
+      </div>
+    </form>
+  </details>
+</div>
+
+{% if pl.videos %}
+<div class="videos" style="margin-top:1rem">
+  {% for v in pl.videos %}
+  {% set emb = embed_url(v.url) %}
+  <div class="card video">
+    {% if emb %}
+      <div class="frame {{ 'tall' if v.source in ('instagram', 'tiktok') or '/shorts/' in v.url }}">
+        <iframe src="{{ emb }}" loading="lazy" allow="accelerometer; encrypted-media; gyroscope; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>
+      </div>
+    {% else %}
+      <a class="link-card" href="{{ v.url }}" target="_blank" rel="noopener">🔗</a>
+    {% endif %}
+    <div class="spread" style="margin-top:.6rem; align-items:flex-start">
+      <div>
+        <b>{{ loop.index }}. {{ v.title }}</b>
+        <div class="small muted"><span class="pill">{{ v.source }}</span> <a href="{{ v.url }}" target="_blank" rel="noopener">open ↗</a></div>
+        {% if v.notes %}<div class="small">📝 {{ v.notes }}</div>{% endif %}
+      </div>
+      <div class="row">
+        <form class="inline" method="post" action="/videos/{{ v.id }}/move/up"><button class="ghost tiny" title="Move up">↑</button></form>
+        <form class="inline" method="post" action="/videos/{{ v.id }}/move/down"><button class="ghost tiny" title="Move down">↓</button></form>
+        <form class="inline" method="post" action="/videos/{{ v.id }}/delete" onsubmit="return confirm('Remove this video?')"><button class="danger tiny">✕</button></form>
+      </div>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+{% else %}
+<div class="card empty">No videos yet.</div>
+{% endif %}
+{% endblock %}

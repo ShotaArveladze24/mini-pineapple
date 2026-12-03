@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+{% from "_event_macros.html" import event_pills, event_when %}
+{% block title %}Home{% endblock %}
+{% block content %}
+<div class="card hero">
+  <div class="emoji">👶</div>
+  <div>
+    <h1>{{ profile.name }}</h1>
+    {% if profile.birth_date %}
+      <div class="muted">Born {{ profile.birth_date|d }} · <b>{{ age_str(profile.birth_date) }}</b> old</div>
+    {% else %}
+      <div class="muted">Set the birth date in <a href="/settings">Settings</a> to see the age.</div>
+    {% endif %}
+  </div>
+</div>
+
+<div class="grid" style="margin-top:1rem">
+  <div class="card">
+    <div class="spread"><h2>⚖️ Weight</h2><a class="small" href="/growth">Growth →</a></div>
+    {% if last_weight %}
+      <div class="stat">{{ last_weight.weight_kg|num }} <small>kg · {{ last_weight.measured_on|d }}</small></div>
+    {% else %}<p class="muted">No weight yet</p>{% endif %}
+  </div>
+  <div class="card">
+    <div class="spread"><h2>📏 Height</h2><a class="small" href="/growth">Growth →</a></div>
+    {% if last_height %}
+      <div class="stat">{{ last_height.height_cm|num }} <small>cm · {{ last_height.measured_on|d }}</small></div>
+    {% else %}<p class="muted">No height yet</p>{% endif %}
+  </div>
+</div>
+
+<div class="grid-2" style="margin-top:1rem">
+  <div class="card">
+    <div class="spread"><h2>🗓 Coming up</h2><a class="small" href="/events">Calendar →</a></div>
+    {% if events %}
+    <ul class="list">
+      {% for e in events %}
+      <li class="spread">
+        <div>
+          <div class="title"><b>{{ e.title }}</b></div>
+          <div class="small muted">{{ event_when(e) }} · {{ humanize(e.starts_at) }}{% if e.location %} · {{ e.location }}{% endif %}</div>
+        </div>
+        <div class="row">{{ event_pills(e, now) }}</div>
+      </li>
+      {% endfor %}
+    </ul>
+    {% else %}<p class="muted">Nothing planned 🎉</p>{% endif %}
+  </div>
+  <div class="card">
+    <h2>Shortcuts</h2>
+    <ul class="list">
+      <li class="spread"><a href="/playlists">🎬 Video playlists</a><span class="pill">{{ playlists|length }}</span></li>
+      <li class="spread"><a href="/knowledge">📚 Knowledge</a><span class="pill">{{ repos|length }}</span></li>
+      <li class="spread"><a href="/photos">🖼 Photos</a><span class="pill">{{ photo_total }}</span></li>
+    </ul>
+  </div>
+</div>
+
+<div class="card" style="margin-top:1rem">
+  <div class="spread"><h2>🖼 Latest photos</h2><a class="small" href="/photos">All photos →</a></div>
+  {% if photos %}
+  <div class="gallery">
+    {% for p in photos %}<a href="/photos#p{{ p.id }}"><img src="/media/thumb/{{ p.id }}" alt="{{ p.caption }}" loading="lazy"></a>{% endfor %}
+  </div>
+  {% else %}<p class="muted">Send a picture to the Telegram bot or upload one in Photos.</p>{% endif %}
+</div>
+{% endblock %}

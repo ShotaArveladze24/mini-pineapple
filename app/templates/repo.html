@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% block title %}{{ repo.name }}{% endblock %}
+{% block content %}
+<p class="small"><a href="/knowledge">← Knowledge</a></p>
+<div class="spread">
+  <h1>📚 {{ repo.name }}</h1>
+  <form class="inline" method="post" action="/knowledge/{{ repo.id }}/delete" onsubmit="return confirm('Delete this repository and ALL its articles?')"><button class="danger tiny">Delete repository</button></form>
+</div>
+{% if repo.description %}<p class="muted">{{ repo.description }}</p>{% endif %}
+
+<div class="card">
+  <details>
+    <summary><b>➕ New article</b></summary>
+    <form method="post" action="/knowledge/{{ repo.id }}/articles" class="stack">
+      <div><label>Title</label><input name="title" required></div>
+      <div><label>Content</label><textarea name="content" placeholder="Notes, instructions, advice from the pediatrician…"></textarea></div>
+      <div class="fields">
+        <div><label>Tags</label><input name="tags" placeholder="comma separated"></div>
+        <div><label>Source link</label><input name="source_url" type="url" placeholder="https://…"></div>
+      </div>
+      <button type="submit">Save article</button>
+    </form>
+  </details>
+  <details style="margin-top:.5rem">
+    <summary class="small">Rename / describe repository</summary>
+    <form method="post" action="/knowledge/{{ repo.id }}">
+      <div class="fields">
+        <div><label>Name</label><input name="name" value="{{ repo.name }}" required></div>
+        <div><label>Description</label><input name="description" value="{{ repo.description }}"></div>
+        <div><button type="submit">Save</button></div>
+      </div>
+    </form>
+  </details>
+</div>
+
+<div class="card">
+  {% if repo.articles %}
+  <ul class="list">
+    {% for a in repo.articles %}
+    <li><a href="/articles/{{ a.id }}"><b>{{ a.title }}</b></a>
+      {% for t in a.tags.split(',') if t.strip() %}<span class="pill">{{ t.strip() }}</span> {% endfor %}
+      <div class="small muted">{{ snippet(a.content, '', 160) }}</div></li>
+    {% endfor %}
+  </ul>
+  {% else %}<p class="muted">No articles yet.</p>{% endif %}
+</div>
+{% endblock %}

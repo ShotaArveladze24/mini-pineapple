@@ -1,0 +1,82 @@
+{% extends "base.html" %}
+{% block title %}Growth{% endblock %}
+{% block content %}
+<h1>📈 Growth</h1>
+
+<div class="card">
+  <h2>Add a measurement</h2>
+  <form method="post" action="/growth">
+    <div class="fields">
+      <div><label>Date</label><input type="date" name="measured_on" value="{{ today.isoformat() }}" required></div>
+      <div><label>Weight (kg or g)</label><input name="weight" inputmode="decimal" placeholder="4.25"></div>
+      <div><label>Height (cm)</label><input name="height" inputmode="decimal" placeholder="54.5"></div>
+      <div><label>Head (cm)</label><input name="head" inputmode="decimal" placeholder="37"></div>
+      <div class="wide"><label>Notes</label><input name="notes" placeholder="e.g. measured at the pediatrician"></div>
+      <div><button type="submit">Save</button></div>
+    </div>
+  </form>
+  <p class="small muted">Values for the same day are merged. Via Telegram: <code>/weight 4.25</code>, <code>/height 54.5</code></p>
+</div>
+
+{% if rows %}
+<div class="card">
+  <h2>Chart</h2>
+  <div class="chart-box"><canvas id="chart"></canvas></div>
+</div>
+
+<div class="card">
+  <h2>History</h2>
+  <div class="table-wrap">
+  <table>
+    <tr><th>Date</th>{% if profile.birth_date %}<th>Age</th>{% endif %}<th>Weight</th><th>Height</th><th>Head</th><th>Notes</th><th></th></tr>
+    {% for m in rows %}
+    <tr>
+      <td>{{ m.measured_on|d }}</td>
+      {% if profile.birth_date %}<td class="muted">{{ age_str(profile.birth_date, m.measured_on) }}</td>{% endif %}
+      <td>{% if m.weight_kg is not none %}{{ m.weight_kg|num }} kg{% endif %}</td>
+      <td>{% if m.height_cm is not none %}{{ m.height_cm|num }} cm{% endif %}</td>
+      <td>{% if m.head_cm is not none %}{{ m.head_cm|num }} cm{% endif %}</td>
+      <td class="small muted">{{ m.notes }}</td>
+      <td><form class="inline" method="post" action="/growth/{{ m.id }}/delete" onsubmit="return confirm('Delete this measurement?')"><button class="danger tiny">✕</button></form></td>
+    </tr>
+    {% endfor %}
+  </table>
+  </div>
+</div>
+{% else %}
+<div class="card empty">No measurements yet.</div>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+{% if rows %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+<script>
+const d = {{ chart|tojson }};
+const css = getComputedStyle(document.documentElement);
+const ink = css.getPropertyValue('--muted').trim(), grid = css.getPropertyValue('--line').trim();
+if (window.Chart) {
+  new Chart(document.getElementById('chart'), {
+    type: 'line',
+    data: {
+      labels: d.labels,
+      datasets: [
+        {label: 'Weight (kg)', data: d.weight, yAxisID: 'kg', borderColor: '#e8a317', backgroundColor: '#e8a317', spanGaps: true, tension: .3},
+        {label: 'Height (cm)', data: d.height, yAxisID: 'cm', borderColor: '#4f8a3c', backgroundColor: '#4f8a3c', spanGaps: true, tension: .3},
+        {label: 'Head (cm)', data: d.head, yAxisID: 'cm', borderColor: '#3b78b5', backgroundColor: '#3b78b5', spanGaps: true, tension: .3, hidden: d.head.filter(v => v !== null).length < 2},
+      ]
+    },
+    options: {
+      maintainAspectRatio: false, interaction: {mode: 'index', intersect: false},
+      plugins: {legend: {labels: {color: ink}}, tooltip: {callbacks: {afterTitle: items => d.ages[items[0].dataIndex] || ''}}},
+      scales: {
+        x: {ticks: {color: ink}, grid: {color: grid}},
+        kg: {position: 'left', title: {display: true, text: 'kg', color: ink}, ticks: {color: ink}, grid: {color: grid}},
+        cm: {position: 'right', title: {display: true, text: 'cm', color: ink}, ticks: {color: ink}, grid: {display: false}},
+      }
+    }
+  });
+}
+</script>
+{% endif %}
+{% endblock %}

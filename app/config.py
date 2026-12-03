@@ -1,0 +1,48 @@
+import os
+import secrets
+from pathlib import Path
+from zoneinfo import ZoneInfo
+
+from dotenv import load_dotenv
+
+BASE_DIR = Path(__file__).resolve().parent.parent
+load_dotenv(BASE_DIR / ".env")
+
+
+def _bool(name: str, default: bool) -> bool:
+    return os.getenv(name, str(default)).strip().lower() in ("1", "true", "yes", "on")
+
+
+def _int_list(value: str) -> set[int]:
+    out = set()
+    for part in value.replace(" ", "").split(","):
+        if part.lstrip("-").isdigit():
+            out.add(int(part))
+    return out
+
+
+class Settings:
+    def __init__(self) -> None:
+        self.telegram_token = os.getenv("TELEGRAM_BOT_TOKEN", "").strip()
+        self.telegram_enabled = _bool("TELEGRAM_ENABLED", True) and bool(self.telegram_token)
+        self.allowed_chat_ids = _int_list(os.getenv("TELEGRAM_ALLOWED_CHAT_IDS", ""))
+        self.app_password = os.getenv("APP_PASSWORD", "")
+        self.tz = ZoneInfo(os.getenv("TZ_NAME", "Europe/Zurich").strip() or "Europe/Zurich")
+        self.daily_digest_hour = int(os.getenv("DAILY_DIGEST_HOUR", "8") or 8)
+        self.public_url = os.getenv("PUBLIC_URL", "").strip().rstrip("/")
+
+        data_dir = os.getenv("DATA_DIR", "").strip()
+        self.data_dir = Path(data_dir) if data_dir else BASE_DIR / "data"
+        self.photo_dir = self.data_dir / "photos"
+        self.thumb_dir = self.data_dir / "thumbs"
+        for d in (self.data_dir, self.photo_dir, self.thumb_dir):
+            d.mkdir(parents=True, exist_ok=True)
+
+        # Session secret persisted on disk so logins survive restarts
+        key_file = self.data_dir / "secret_key"
+        if not key_file.exists():
+            key_file.write_text(secrets.token_hex(32))
+        self.secret_key = key_file.read_text().strip()
+
+
+settings = Settings()

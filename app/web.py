@@ -1,0 +1,473 @@
+"""Web interface routes (server-rendered HTML)."""
+
+from __future__ import annotations
+
+import asyncio
+import secrets
+from datetime import datetime
+from pathlib import Path
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
+from fastapi.responses import FileResponse, RedirectResponse
+from fastapi.templating import Jinja2Templates
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session
+
+from . import services as svc
+from .config import settings
+from .db import SessionLocal
+from .models import Article, Event, KnowledgeRepo, Measurement, Photo, Playlist, TelegramChat, Video
+
+router = APIRouter()
+templates = Jinja2Templates(directory=str(Path(__file__).parent / "templates"))
+templates.env.globals.update(
+    CATEGORIES=svc.CATEGORIES, KINDS=svc.KINDS, REMIND_OPTIONS=svc.REMIND_OPTIONS,
+    embed_url=svc.embed_url, humanize=svc.humanize_delta, age_str=svc.age_str,
+    login_enabled=bool(settings.app_password),
+)
+templates.env.filters["d"] = lambda v: v.strftime("%d/%m/%Y") if v else ""
+templates.env.filters["dt"] = lambda v: v.strftime("%a %d/%m/%Y %H:%M") if v else ""
+templates.env.filters["dtlocal"] = lambda v: v.strftime("%Y-%m-%dT%H:%M") if v else ""
+templates.env.filters["num"] = lambda v: f"{v:g}" if v is not None else ""
+
+
+def get_db():
+    with SessionLocal() as s:
+        yield s
+
+
+DB = Annotated[Session, Depends(get_db)]
+
+
+def render(request: Request, name: str, **ctx):
+    ctx.setdefault("active", name.split(".")[0])
+    return templates.TemplateResponse(request, name, ctx)
+
+
+def go(url: str) -> RedirectResponse:
+    return RedirectResponse(url, status_code=303)
+
+
+def get_or_404(s: Session, model, obj_id):
+    obj = s.get(model, obj_id)
+    if obj is None:
+        raise HTTPException(404)
+    return obj
+
+
+# ---------------------------------------------------------------- auth
+
+@router.get("/login")
+def login_page(request: Request):
+    return render(request, "login.html", error="")
+
+
+@router.post("/login")
+async def login(request: Request, password: Annotated[str, Form()] = ""):
+    if settings.app_password and secrets.compare_digest(password.encode(), settings.app_password.encode()):
+        request.session["auth"] = True
+        return go("/")
+    await asyncio.sleep(1)  # slow down guessing
+    return render(request, "login.html", error="Wrong password")
+
+
+@router.get("/logout")
+def logout(request: Request):
+    request.session.clear()
+    return go("/login")
+
+
+@router.get("/healthz")
+def healthz():
+    return {"ok": True}
+
+
+# ---------------------------------------------------------------- dashboard
+
+@router.get("/")
+def dashboard(request: Request, s: DB):
+    profile = svc.get_profile(s)
+    latest = svc.list_measurements(s)[:1]
+    last_weight = s.scalar(select(Measurement).where(Measurement.weight_kg.is_not(None)).order_by(Measurement.measured_on.desc()).limit(1))
+    last_height = s.scalar(select(Measurement).where(Measurement.height_cm.is_not(None)).order_by(Measurement.measured_on.desc()).limit(1))
+    photos = list(s.scalars(select(Photo).order_by(Photo.uploaded_at.desc()).limit(8)))
+    return render(
+        request, "dashboard.html",
+        profile=profile, latest=latest, last_weight=last_weight, last_height=last_height,
+        events=svc.open_events(s, limit=6), photos=photos, photo_total=svc.photo_count(s),
+        playlists=svc.list_playlists(s), repos=svc.list_repos(s), now=svc.now(),
+    )
+
+
+# ---------------------------------------------------------------- growth
+
+@router.get("/growth")
+def growth(request: Request, s: DB):
+    profile = svc.get_profile(s)
+    rows = svc.list_measurements(s)
+    chrono = list(reversed(rows))
+    chart = {
+        "labels": [m.measured_on.strftime("%d/%m/%y") for m in chrono],
+        "ages": [svc.age_str(profile.birth_date, m.measured_on) for m in chrono],
+        "weight": [m.weight_kg for m in chrono],
+        "height": [m.height_cm for m in chrono],
+        "head": [m.head_cm for m in chrono],
+    }
+    return render(request, "growth.html", profile=profile, rows=rows, chart=chart, today=svc.today())
+
+
+@router.post("/growth")
+def growth_add(
+    s: DB,
+    measured_on: Annotated[str, Form()],
+    weight: Annotated[str, Form()] = "",
+    height: Annotated[str, Form()] = "",
+    head: Annotated[str, Form()] = "",
+    notes: Annotated[str, Form()] = "",
+):
+    try:
+        svc.add_measurement(
+            s, datetime.strptime(measured_on, "%Y-%m-%d").date(),
+            weight_kg=svc.parse_weight(weight) if weight.strip() else None,
+            height_cm=svc.opt_float(height), head_cm=svc.opt_float(head), notes=notes,
+        )
+    except ValueError as exc:
+        raise HTTPException(400, str(exc))
+    return go("/growth")
+
+
+@router.post("/growth/{mid}/delete")
+def growth_delete(s: DB, mid: int):
+    s.delete(get_or_404(s, Measurement, mid))
+    s.commit()
+    return go("/growth")
+
+
+# ---------------------------------------------------------------- events
+
+@router.get("/events")
+def events(request: Request, s: DB):
+    return render(request, "events.html", upcoming=svc.open_events(s), past=svc.past_events(s), now=svc.now())
+
+
+def _event_form(title, kind, category, starts_at, location, notes, remind):
+    try:
+        when = datetime.fromisoformat(starts_at)
+    except ValueError:
+        raise HTTPException(400, "Invalid date/time")
+    return dict(
+        title=title.strip(), kind=kind, category=category, starts_at=when,
+        location=location, notes=notes, remind_minutes_before=int(remind),
+    )
+
+
+@router.post("/events")
+def events_add(
+    s: DB,
+    title: Annotated[str, Form()],
+    starts_at: Annotated[str, Form()],
+    kind: Annotated[str, Form()] = "appointment",
+    category: Annotated[str, Form()] = "other",
+    location: Annotated[str, Form()] = "",
+    notes: Annotated[str, Form()] = "",
+    remind: Annotated[str, Form()] = "1440",
+):
+    svc.add_event(s, **_event_form(title, kind, category, starts_at, location, notes, remind))
+    return go("/events")
+
+
+@router.post("/events/{eid}")
+def events_update(
+    s: DB,
+    eid: int,
+    title: Annotated[str, Form()],
+    starts_at: Annotated[str, Form()],
+    kind: Annotated[str, Form()] = "appointment",
+    category: Annotated[str, Form()] = "other",
+    location: Annotated[str, Form()] = "",
+    notes: Annotated[str, Form()] = "",
+    remind: Annotated[str, Form()] = "1440",
+):
+    ev = get_or_404(s, Event, eid)
+    for k, v in _event_form(title, kind, category, starts_at, location, notes, remind).items():
+        setattr(ev, k, v)
+    svc.reset_reminder_if_future(ev)
+    s.commit()
+    return go("/events")
+
+
+@router.post("/events/{eid}/toggle")
+def events_toggle(s: DB, eid: int):
+    ev = get_or_404(s, Event, eid)
+    ev.done = not ev.done
+    s.commit()
+    return go("/events")
+
+
+@router.post("/events/{eid}/delete")
+def events_delete(s: DB, eid: int):
+    s.delete(get_or_404(s, Event, eid))
+    s.commit()
+    return go("/events")
+
+
+# ---------------------------------------------------------------- playlists
+
+@router.get("/playlists")
+def playlists(request: Request, s: DB):
+    return render(request, "playlists.html", playlists=svc.list_playlists(s))
+
+
+@router.post("/playlists")
+def playlists_add(s: DB, name: Annotated[str, Form()], description: Annotated[str, Form()] = ""):
+    pl = svc.get_or_create_playlist(s, name)
+    if description:
+        pl.description = description
+        s.commit()
+    return go(f"/playlists/{pl.id}")
+
+
+@router.get("/playlists/{pid}")
+def playlist_view(request: Request, s: DB, pid: int):
+    pl = get_or_404(s, Playlist, pid)
+    return render(request, "playlist.html", pl=pl, active="playlists")
+
+
+@router.post("/playlists/{pid}")
+def playlist_update(s: DB, pid: int, name: Annotated[str, Form()], description: Annotated[str, Form()] = ""):
+    pl = get_or_404(s, Playlist, pid)
+    pl.name, pl.description = name.strip() or pl.name, description
+    s.commit()
+    return go(f"/playlists/{pid}")
+
+
+@router.post("/playlists/{pid}/delete")
+def playlist_delete(s: DB, pid: int):
+    s.delete(get_or_404(s, Playlist, pid))
+    s.commit()
+    return go("/playlists")
+
+
+@router.post("/playlists/{pid}/videos")
+def video_add(
+    s: DB, pid: int,
+    url: Annotated[str, Form()],
+    title: Annotated[str, Form()] = "",
+    notes: Annotated[str, Form()] = "",
+):
+    pl = get_or_404(s, Playlist, pid)
+    if not svc.URL_RE.match(url.strip()):
+        raise HTTPException(400, "Please enter a full link starting with http(s)://")
+    svc.add_video(s, pl, url, title.strip() or svc.fetch_title(url.strip()), notes)
+    return go(f"/playlists/{pid}")
+
+
+@router.post("/videos/{vid}/move/{direction}")
+def video_move(s: DB, vid: int, direction: str):
+    v = get_or_404(s, Video, vid)
+    svc.move_video(s, v, -1 if direction == "up" else 1)
+    return go(f"/playlists/{v.playlist_id}")
+
+
+@router.post("/videos/{vid}/delete")
+def video_delete(s: DB, vid: int):
+    v = get_or_404(s, Video, vid)
+    pid = v.playlist_id
+    s.delete(v)
+    s.commit()
+    return go(f"/playlists/{pid}")
+
+
+# ---------------------------------------------------------------- knowledge
+
+@router.get("/knowledge")
+def knowledge(request: Request, s: DB, q: str = ""):
+    results = svc.search_articles(s, q) if q.strip() else None
+    return render(request, "knowledge.html", repos=svc.list_repos(s), q=q, results=results, snippet=svc.snippet)
+
+
+@router.post("/knowledge")
+def repo_add(s: DB, name: Annotated[str, Form()], description: Annotated[str, Form()] = ""):
+    repo = svc.get_or_create_repo(s, name)
+    if description:
+        repo.description = description
+        s.commit()
+    return go(f"/knowledge/{repo.id}")
+
+
+@router.get("/knowledge/{rid}")
+def repo_view(request: Request, s: DB, rid: int):
+    repo = get_or_404(s, KnowledgeRepo, rid)
+    return render(request, "repo.html", repo=repo, snippet=svc.snippet, active="knowledge")
+
+
+@router.post("/knowledge/{rid}")
+def repo_update(s: DB, rid: int, name: Annotated[str, Form()], description: Annotated[str, Form()] = ""):
+    repo = get_or_404(s, KnowledgeRepo, rid)
+    repo.name, repo.description = name.strip() or repo.name, description
+    s.commit()
+    return go(f"/knowledge/{rid}")
+
+
+@router.post("/knowledge/{rid}/delete")
+def repo_delete(s: DB, rid: int):
+    s.delete(get_or_404(s, KnowledgeRepo, rid))
+    s.commit()
+    return go("/knowledge")
+
+
+@router.post("/knowledge/{rid}/articles")
+def article_add(
+    s: DB, rid: int,
+    title: Annotated[str, Form()],
+    content: Annotated[str, Form()] = "",
+    tags: Annotated[str, Form()] = "",
+    source_url: Annotated[str, Form()] = "",
+):
+    repo = get_or_404(s, KnowledgeRepo, rid)
+    a = svc.add_article(s, repo, title, content, tags, source_url)
+    return go(f"/articles/{a.id}")
+
+
+@router.get("/articles/{aid}")
+def article_view(request: Request, s: DB, aid: int, edit: bool = False):
+    a = get_or_404(s, Article, aid)
+    return render(request, "article.html", a=a, edit=edit, repos=svc.list_repos(s), active="knowledge")
+
+
+@router.post("/articles/{aid}")
+def article_update(
+    s: DB, aid: int,
+    title: Annotated[str, Form()],
+    repo_id: Annotated[int, Form()],
+    content: Annotated[str, Form()] = "",
+    tags: Annotated[str, Form()] = "",
+    source_url: Annotated[str, Form()] = "",
+):
+    a = get_or_404(s, Article, aid)
+    a.title, a.content, a.tags, a.source_url = title.strip(), content, tags.strip(), source_url.strip()
+    a.repo_id = get_or_404(s, KnowledgeRepo, repo_id).id
+    a.updated_at = svc.now()
+    s.commit()
+    return go(f"/articles/{aid}")
+
+
+@router.post("/articles/{aid}/delete")
+def article_delete(s: DB, aid: int):
+    a = get_or_404(s, Article, aid)
+    rid = a.repo_id
+    s.delete(a)
+    s.commit()
+    return go(f"/knowledge/{rid}")
+
+
+# ---------------------------------------------------------------- photos
+
+PAGE_SIZE = 48
+
+
+@router.get("/photos")
+def photos(request: Request, s: DB, page: int = 1):
+    total = svc.photo_count(s)
+    page = max(page, 1)
+    items = list(s.scalars(select(Photo).order_by(Photo.uploaded_at.desc()).offset((page - 1) * PAGE_SIZE).limit(PAGE_SIZE)))
+    pages = max((total + PAGE_SIZE - 1) // PAGE_SIZE, 1)
+    return render(request, "photos.html", photos=items, page=page, pages=pages, total=total)
+
+
+@router.post("/photos")
+async def photos_upload(files: Annotated[list[UploadFile], File()], caption: Annotated[str, Form()] = ""):
+    for f in files:
+        data = await f.read()
+        if not data:
+            continue
+
+        def _save(data=data):
+            with SessionLocal() as s:
+                svc.save_photo(s, data, caption=caption, source="web")
+
+        await asyncio.to_thread(_save)
+    return go("/photos")
+
+
+@router.post("/photos/{pid}")
+def photo_caption(s: DB, pid: int, caption: Annotated[str, Form()] = ""):
+    p = get_or_404(s, Photo, pid)
+    p.caption = caption.strip()
+    s.commit()
+    return go(f"/photos#p{pid}")
+
+
+@router.post("/photos/{pid}/delete")
+def photo_delete(s: DB, pid: int):
+    svc.delete_photo(s, get_or_404(s, Photo, pid))
+    return go("/photos")
+
+
+@router.get("/media/photo/{pid}")
+def media_photo(s: DB, pid: int, download: bool = False):
+    p = get_or_404(s, Photo, pid)
+    path = settings.photo_dir / p.filename
+    if not path.is_file():
+        raise HTTPException(404)
+    return FileResponse(path, filename=Path(p.filename).name if download else None,
+                        headers={"Cache-Control": "private, max-age=86400"})
+
+
+@router.get("/media/thumb/{pid}")
+def media_thumb(s: DB, pid: int):
+    p = get_or_404(s, Photo, pid)
+    path = settings.thumb_dir / p.thumb_filename if p.thumb_filename else settings.photo_dir / p.filename
+    if not path.is_file():
+        raise HTTPException(404)
+    return FileResponse(path, headers={"Cache-Control": "private, max-age=604800"})
+
+
+# ---------------------------------------------------------------- settings
+
+@router.get("/settings")
+def settings_page(request: Request, s: DB):
+    chats = list(s.scalars(select(TelegramChat).order_by(TelegramChat.approved, TelegramChat.created_at.desc())))
+    state = request.app.state
+    stats = {
+        "measurements": s.scalar(select(func.count(Measurement.id))),
+        "events": s.scalar(select(func.count(Event.id))),
+        "videos": s.scalar(select(func.count(Video.id))),
+        "articles": s.scalar(select(func.count(Article.id))),
+        "photos": svc.photo_count(s),
+    }
+    return render(
+        request, "settings.html", profile=svc.get_profile(s), chats=chats,
+        env_ids=settings.allowed_chat_ids, bot_enabled=settings.telegram_enabled,
+        bot_username=getattr(state, "bot_username", ""), bot_error=getattr(state, "bot_error", ""),
+        stats=stats, digest_hour=settings.daily_digest_hour, tz=str(settings.tz),
+    )
+
+
+@router.post("/settings/profile")
+def settings_profile(
+    s: DB,
+    name: Annotated[str, Form()] = "Baby",
+    birth_date: Annotated[str, Form()] = "",
+    sex: Annotated[str, Form()] = "",
+):
+    p = svc.get_profile(s)
+    p.name = name.strip() or "Baby"
+    p.birth_date = datetime.strptime(birth_date, "%Y-%m-%d").date() if birth_date else None
+    p.sex = sex
+    s.commit()
+    return go("/settings")
+
+
+@router.post("/settings/chats/{chat_id}/{action}")
+def settings_chat(s: DB, chat_id: int, action: str):
+    c = get_or_404(s, TelegramChat, chat_id)
+    if action == "approve":
+        c.approved = True
+    elif action == "revoke":
+        c.approved = False
+    elif action == "delete":
+        s.delete(c)
+    s.commit()
+    return go("/settings")

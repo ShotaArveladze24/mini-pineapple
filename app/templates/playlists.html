@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}Videos{% endblock %}
+{% block content %}
+<h1>🎬 Video playlists</h1>
+
+<div class="card">
+  <form method="post" action="/playlists">
+    <div class="fields">
+      <div><label>New playlist</label><input name="name" required placeholder="e.g. Bath time, Burping, Sleep routine"></div>
+      <div><label>Description</label><input name="description" placeholder="optional"></div>
+      <div><button type="submit">Create</button></div>
+    </div>
+  </form>
+  <p class="small muted">Tip: send any YouTube / Instagram / TikTok link to the Telegram bot and choose the playlist.</p>
+</div>
+
+{% if playlists %}
+<div class="grid" style="margin-top:1rem">
+  {% for p in playlists %}
+  <a class="card" href="/playlists/{{ p.id }}" style="text-decoration:none">
+    <div class="spread"><h2>{{ p.name }}</h2><span class="pill">{{ p.videos|length }} videos</span></div>
+    {% if p.description %}<p class="muted small">{{ p.description }}</p>{% endif %}
+  </a>
+  {% endfor %}
+</div>
+{% else %}
+<div class="card empty">No playlists yet.</div>
+{% endif %}
+{% endblock %}

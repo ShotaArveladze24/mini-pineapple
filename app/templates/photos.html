@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+{% block title %}Photos{% endblock %}
+{% block content %}
+<div class="spread"><h1>🖼 Photos</h1><span class="muted">{{ total }} pictures</span></div>
+
+<div class="card">
+  <form method="post" action="/photos" enctype="multipart/form-data">
+    <div class="fields">
+      <div><label>Upload pictures</label><input type="file" name="files" accept="image/*" multiple required></div>
+      <div><label>Caption</label><input name="caption" placeholder="optional"></div>
+      <div><button type="submit">Upload</button></div>
+    </div>
+  </form>
+  <p class="small muted">Or just send pictures to the Telegram bot — the caption is saved too.</p>
+</div>
+
+{% if photos %}
+<div class="gallery" style="margin-top:1rem">
+  {% for p in photos %}
+  <figure id="p{{ p.id }}">
+    <a href="/media/photo/{{ p.id }}" data-id="{{ p.id }}" data-caption="{{ p.caption }}" data-date="{{ p.uploaded_at|dt }}" class="open">
+      <img src="/media/thumb/{{ p.id }}" alt="{{ p.caption }}" loading="lazy">
+    </a>
+    <figcaption>{{ p.caption or p.uploaded_at|d }}</figcaption>
+  </figure>
+  {% endfor %}
+</div>
+{% if pages > 1 %}
+<div class="row" style="justify-content:center; margin-top:1rem">
+  {% if page > 1 %}<a class="btn ghost" href="?page={{ page - 1 }}">← Newer</a>{% endif %}
+  <span class="muted">Page {{ page }} / {{ pages }}</span>
+  {% if page < pages %}<a class="btn ghost" href="?page={{ page + 1 }}">Older →</a>{% endif %}
+</div>
+{% endif %}
+{% else %}
+<div class="card empty" style="margin-top:1rem">No photos yet.</div>
+{% endif %}
+
+<dialog class="lightbox" id="lb">
+  <img id="lb-img" alt="">
+  <div class="bar">
+    <form method="post" id="lb-caption"><input name="caption" id="lb-cap" placeholder="Caption"><button class="tiny">Save</button></form>
+    <span class="small" id="lb-date"></span>
+    <a class="btn ghost tiny" id="lb-dl" style="color:#fff">Download</a>
+    <form method="post" id="lb-del" onsubmit="return confirm('Delete this photo?')"><button class="danger tiny" style="color:#fff">Delete</button></form>
+    <button class="ghost tiny" style="color:#fff" onclick="document.getElementById('lb').close()">Close ✕</button>
+  </div>
+</dialog>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const lb = document.getElementById('lb');
+document.querySelectorAll('a.open').forEach(a => a.addEventListener('click', ev => {
+  ev.preventDefault();
+  const id = a.dataset.id;
+  document.getElementById('lb-img').src = a.href;
+  document.getElementById('lb-cap').value = a.dataset.caption;
+  document.getElementById('lb-date').textContent = a.dataset.date;
+  document.getElementById('lb-caption').action = '/photos/' + id;
+  document.getElementById('lb-del').action = '/photos/' + id + '/delete';
+  document.getElementById('lb-dl').href = '/media/photo/' + id + '?download=1';
+  lb.showModal();
+}));
+lb.addEventListener('click', ev => { if (ev.target === lb) lb.close(); });
+</script>
+{% endblock %}

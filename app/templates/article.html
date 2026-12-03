@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block title %}{{ a.title }}{% endblock %}
+{% block content %}
+<p class="small"><a href="/knowledge/{{ a.repo_id }}">← {{ a.repo.name }}</a></p>
+
+{% if edit %}
+<div class="card">
+  <form method="post" action="/articles/{{ a.id }}" class="stack">
+    <div class="fields">
+      <div><label>Title</label><input name="title" value="{{ a.title }}" required></div>
+      <div><label>Repository</label>
+        <select name="repo_id">{% for r in repos %}<option value="{{ r.id }}" {{ 'selected' if r.id == a.repo_id }}>{{ r.name }}</option>{% endfor %}</select></div>
+    </div>
+    <div><label>Content</label><textarea name="content" style="min-height:18rem">{{ a.content }}</textarea></div>
+    <div class="fields">
+      <div><label>Tags</label><input name="tags" value="{{ a.tags }}"></div>
+      <div><label>Source link</label><input name="source_url" type="url" value="{{ a.source_url }}"></div>
+    </div>
+    <div class="row"><button type="submit">Save</button><a class="btn ghost" href="/articles/{{ a.id }}">Cancel</a></div>
+  </form>
+</div>
+{% else %}
+<div class="card">
+  <div class="spread">
+    <h1>{{ a.title }}</h1>
+    <div class="row">
+      <a class="btn ghost tiny" href="/articles/{{ a.id }}?edit=1">Edit</a>
+      <form class="inline" method="post" action="/articles/{{ a.id }}/delete" onsubmit="return confirm('Delete this article?')"><button class="danger tiny">Delete</button></form>
+    </div>
+  </div>
+  <div class="row small muted" style="margin-bottom:.8rem">
+    {% for t in a.tags.split(',') if t.strip() %}<span class="pill">{{ t.strip() }}</span>{% endfor %}
+    <span>Updated {{ a.updated_at|dt }}</span>
+  </div>
+  <div class="article-body">{{ a.content }}</div>
+  {% if a.source_url %}<p><a href="{{ a.source_url }}" target="_blank" rel="noopener">🔗 {{ a.source_url }}</a></p>{% endif %}
+</div>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+{% block title %}Settings{% endblock %}
+{% block content %}
+<h1>⚙️ Settings</h1>
+
+<div class="card">
+  <h2>Baby</h2>
+  <form method="post" action="/settings/profile">
+    <div class="fields">
+      <div><label>Name</label><input name="name" value="{{ profile.name }}" required></div>
+      <div><label>Birth date</label><input type="date" name="birth_date" value="{{ profile.birth_date.isoformat() if profile.birth_date }}"></div>
+      <div><label>Sex</label>
+        <select name="sex">
+          <option value="" {{ 'selected' if not profile.sex }}>—</option>
+          <option value="female" {{ 'selected' if profile.sex == 'female' }}>Girl</option>
+          <option value="male" {{ 'selected' if profile.sex == 'male' }}>Boy</option>
+        </select></div>
+      <div><button type="submit">Save</button></div>
+    </div>
+  </form>
+</div>
+
+<div class="card">
+  <h2>Telegram</h2>
+  {% if not bot_enabled %}
+    <p class="muted">The bot is disabled (no token or TELEGRAM_ENABLED=false in <code>.env</code>).</p>
+  {% elif bot_username %}
+    <p>✅ Bot running as <a href="https://t.me/{{ bot_username }}" target="_blank" rel="noopener">@{{ bot_username }}</a></p>
+  {% else %}
+    <p class="pill overdue">Bot not connected{% if bot_error %}: {{ bot_error }}{% endif %}</p>
+  {% endif %}
+  <p class="small muted">Anyone who writes to the bot appears here. Only approved chats can use it and receive reminders
+    (morning summary at {{ digest_hour }}:00, {{ tz }}).</p>
+  {% if chats %}
+  <ul class="list">
+    {% for c in chats %}
+    <li class="spread">
+      <div><b>{{ c.name or 'Unknown' }}</b> <span class="small muted">id {{ c.chat_id }}</span>
+        {% if c.approved or c.chat_id in env_ids %}<span class="pill medical">approved</span>{% else %}<span class="pill bureaucratic">waiting</span>{% endif %}</div>
+      <div class="row">
+        {% if c.chat_id in env_ids %}<span class="small muted">set in .env</span>
+        {% elif c.approved %}<form class="inline" method="post" action="/settings/chats/{{ c.chat_id }}/revoke"><button class="ghost tiny">Revoke</button></form>
+        {% else %}<form class="inline" method="post" action="/settings/chats/{{ c.chat_id }}/approve"><button class="tiny">Approve</button></form>{% endif %}
+        <form class="inline" method="post" action="/settings/chats/{{ c.chat_id }}/delete"><button class="danger tiny">✕</button></form>
+      </div>
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p class="muted">No chats yet. Open the bot in Telegram and send <code>/start</code>, then reload this page.</p>
+  {% endif %}
+</div>
+
+<div class="card">
+  <h2>Data</h2>
+  <p class="muted small">{{ stats.measurements }} measurements · {{ stats.events }} events · {{ stats.videos }} videos ·
+    {{ stats.articles }} articles · {{ stats.photos }} photos</p>
+  <p class="small muted">Everything is stored on the Raspberry Pi in the <code>data/</code> folder. See the README for backups.</p>
+</div>
+{% endblock %}
