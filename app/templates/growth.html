@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% block title %}Growth{% endblock %}
 {% block content %}
+{% macro pbadge(p) %}{% if p %}<span class="pill {{ 'overdue' if p.flag }}" title="WHO percentile{% if p.flag %} — outside P3–P97, worth discussing with your pediatrician{% endif %}">{{ p.label }}</span>{% endif %}{% endmacro %}
 <h1>📈 Growth</h1>
 
 <div class="card">
@@ -19,8 +20,21 @@
 </div>
 
 {% if rows %}
+{% if who %}
 <div class="card">
-  <h2>Chart</h2>
+  <div class="spread"><h2>WHO growth charts</h2><span class="small muted">{{ 'Boy' if profile.sex == 'male' else 'Girl' }} · 0–24 months · lines P3 · P15 · P50 · P85 · P97</span></div>
+  <div class="grid">
+    {% for metric, d in who.items() %}{% if d.points %}
+    <div><h3>{{ d.title }}</h3><div class="chart-box" style="height:260px"><canvas id="who-{{ metric }}"></canvas></div></div>
+    {% endif %}{% endfor %}
+  </div>
+  <p class="small muted" style="margin-bottom:0">WHO Child Growth Standards. A single value outside P3–P97, or a curve that crosses several lines, is worth discussing with your pediatrician. Percentiles are a screening aid, not a diagnosis.</p>
+</div>
+{% else %}
+<div class="card"><p class="muted" style="margin:0">Set the birth date and sex in <a href="/settings">Settings</a> to see WHO percentiles.</p></div>
+{% endif %}
+<div class="card">
+  <h2>Timeline</h2>
   <div class="chart-box"><canvas id="chart"></canvas></div>
 </div>
 
@@ -33,9 +47,9 @@
     <tr>
       <td>{{ m.measured_on|d }}</td>
       {% if profile.birth_date %}<td class="muted">{{ age_str(profile.birth_date, m.measured_on) }}</td>{% endif %}
-      <td>{% if m.weight_kg is not none %}{{ m.weight_kg|num }} kg{% endif %}</td>
-      <td>{% if m.height_cm is not none %}{{ m.height_cm|num }} cm{% endif %}</td>
-      <td>{% if m.head_cm is not none %}{{ m.head_cm|num }} cm{% endif %}</td>
+      <td>{% if m.weight_kg is not none %}{{ m.weight_kg|num }} kg {{ pbadge(pct(m.weight_kg, 'weight', m.measured_on)) }}{% endif %}</td>
+      <td>{% if m.height_cm is not none %}{{ m.height_cm|num }} cm {{ pbadge(pct(m.height_cm, 'length', m.measured_on)) }}{% endif %}</td>
+      <td>{% if m.head_cm is not none %}{{ m.head_cm|num }} cm {{ pbadge(pct(m.head_cm, 'head', m.measured_on)) }}{% endif %}</td>
       <td class="small muted">{{ m.notes }}</td>
       <td><form class="inline" method="post" action="/growth/{{ m.id }}/delete" onsubmit="return confirm('Delete this measurement?')"><button class="danger tiny">✕</button></form></td>
     </tr>
@@ -77,6 +91,32 @@ if (window.Chart) {
     }
   });
 }
+{% if who %}
+const who = {{ who|tojson }};
+const shades = {P3: '#c2452d', P15: '#d9a441', P50: '#4f8a3c', P85: '#d9a441', P97: '#c2452d'};
+if (window.Chart) {
+  for (const [metric, d] of Object.entries(who)) {
+    const el = document.getElementById('who-' + metric);
+    if (!el) continue;
+    const datasets = Object.entries(d.curves).map(([name, pts]) => ({
+      label: name, data: pts, borderColor: shades[name], borderWidth: name === 'P50' ? 2 : 1,
+      borderDash: name === 'P50' ? [] : [4, 3], pointRadius: 0, tension: .3, fill: false,
+    }));
+    datasets.push({label: 'Baby', data: d.points, type: 'scatter', borderColor: '#3b78b5', backgroundColor: '#3b78b5', pointRadius: 4, showLine: true, borderWidth: 2});
+    new Chart(el, {
+      type: 'line', data: {datasets},
+      options: {
+        maintainAspectRatio: false, parsing: false,
+        plugins: {legend: {display: false}, tooltip: {callbacks: {label: c => `${c.dataset.label}: ${c.parsed.y} at ${c.parsed.x.toFixed(1)} months`}}},
+        scales: {
+          x: {type: 'linear', title: {display: true, text: 'age (months)', color: ink}, ticks: {color: ink}, grid: {color: grid}},
+          y: {ticks: {color: ink}, grid: {color: grid}},
+        }
+      }
+    });
+  }
+}
+{% endif %}
 </script>
 {% endif %}
 {% endblock %}

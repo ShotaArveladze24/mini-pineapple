@@ -103,9 +103,16 @@ def authorized(func):
         if chat is None:
             return
         with SessionLocal() as s:
-            ok = svc.chat_is_approved(s, chat.id)
-            if not ok:
+            role = svc.chat_role(s, chat.id)
+            if role is None:
                 svc.register_chat(s, chat.id, _chat_name(update))
+        ok = role == "parent"
+        if role == "family":
+            if update.effective_message and not update.callback_query:
+                await update.effective_message.reply_text(
+                    "💛 Hi! This chat receives a weekly photo digest of the baby. Nothing else to do here."
+                )
+            return
         if not ok:
             if update.callback_query:
                 await update.callback_query.answer("Not authorised")
@@ -135,7 +142,9 @@ async def reply(update: Update, text: str, html: bool = False, **kwargs) -> None
 
 @authorized
 async def cmd_help(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
-    await reply(update, HELP, html=True)
+    from .bot_more import HELP_MORE
+
+    await reply(update, HELP + "\n" + HELP_MORE, html=True)
 
 
 async def cmd_id(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
@@ -476,9 +485,26 @@ async def on_photo(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
         item = msg.document
     else:
         return
+    caption = (msg.caption or "").strip()
+    if caption.lower().startswith("#doc"):  # a scan of a document, not a baby photo
+        from .bot_more import save_tg_document
+
+        name = getattr(item, "file_name", None) or f"scan_{svc.now():%Y%m%d_%H%M%S}.jpg"
+        await msg.reply_text(await save_tg_document(update, item, caption[4:].strip(), name, getattr(item, "mime_type", None) or "image/jpeg"))
+        return
+    milestone = ""
+    if caption.lower().startswith("#milestone"):
+        milestone = caption[len("#milestone"):].strip() or "Milestone"
     tg_file = await item.get_file()
     data = bytes(await tg_file.download_as_bytearray())
-    photo_id, created = await asyncio.to_thread(_store_photo, data, msg.caption or "", item.file_unique_id)
+    photo_id, created = await asyncio.to_thread(_store_photo, data, milestone or caption, item.file_unique_id)
+    if milestone:
+        from .extras import add_milestone
+
+        with SessionLocal() as s:
+            add_milestone(s, milestone, photo_id=photo_id)
+        await msg.reply_text(f"🌟 Milestone saved: {milestone} (photo #{photo_id})")
+        return
     await msg.reply_text(f"📸 Saved (#{photo_id})" if created else f"📸 Already saved (#{photo_id})")
 
 
@@ -533,6 +559,9 @@ def build_application() -> Application:
     app.add_handler(CommandHandler("article", cmd_article))
     app.add_handler(CommandHandler("note", cmd_note))
     app.add_handler(CommandHandler("photos", cmd_photos))
+    from .bot_more import register
+
+    register(app)  # care, meds, health, milestones, documents, stock
     app.add_handler(MessageHandler(filters.PHOTO | filters.Document.IMAGE, on_photo))
     app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, on_link))
     app.add_handler(CallbackQueryHandler(on_playlist_choice, pattern=r"^pl:"))

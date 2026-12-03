@@ -20,6 +20,7 @@ from .config import settings
 from .db import init_db
 from .reminders import reminder_loop
 from .web import router
+from .web_more import router as more_router
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 logging.getLogger("httpx").setLevel(logging.WARNING)
@@ -40,7 +41,12 @@ async def bot_supervisor(app: FastAPI) -> None:
             await bot_app.start()
             await bot_app.updater.start_polling(allowed_updates=Update.ALL_TYPES)
             try:
-                await bot_app.bot.set_my_commands(COMMANDS)
+                from telegram import BotCommand
+
+                from .bot_more import COMMANDS_MORE
+
+                extra = [BotCommand(n, d) for n, d in COMMANDS_MORE]
+                await bot_app.bot.set_my_commands((extra + list(COMMANDS))[:100])
             except Exception as exc:
                 log.warning("Could not set bot commands: %s", exc)
             app.state.bot = bot_app
@@ -78,6 +84,8 @@ async def lifespan(app: FastAPI):
         log.warning("APP_PASSWORD is empty: the web interface has NO login!")
     elif settings.app_password == "change-me":
         log.warning("APP_PASSWORD is still 'change-me' - please change it in .env")
+    elif len(settings.app_password) < 12:
+        log.warning("APP_PASSWORD is short - use at least 12 characters if the site is reachable from the internet")
     yield
     for t in tasks:
         t.cancel()
@@ -98,7 +106,15 @@ async def require_login(request: Request, call_next):
     if settings.app_password and not request.url.path.startswith(PUBLIC_PREFIXES):
         if not request.session.get("auth"):
             return RedirectResponse("/login", status_code=303)
-    return await call_next(request)
+    response = await call_next(request)
+    # Basic hardening for when the site is reachable from the internet
+    response.headers.setdefault("X-Frame-Options", "DENY")
+    response.headers.setdefault("X-Content-Type-Options", "nosniff")
+    response.headers.setdefault("Referrer-Policy", "same-origin")
+    response.headers.setdefault("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
+    if settings.cookie_secure:
+        response.headers.setdefault("Strict-Transport-Security", "max-age=31536000")
+    return response
 
 
 # Added after the auth middleware so it wraps it (sessions are available inside)
@@ -108,6 +124,8 @@ app.add_middleware(
     max_age=60 * 60 * 24 * 60,
     same_site="lax",
     session_cookie="mp_session",
+    https_only=settings.cookie_secure,
 )
 app.mount("/static", StaticFiles(directory=Path(__file__).parent / "static"), name="static")
 app.include_router(router)
+app.include_router(more_router)

@@ -18,10 +18,10 @@
 <div class="gallery" style="margin-top:1rem">
   {% for p in photos %}
   <figure id="p{{ p.id }}">
-    <a href="/media/photo/{{ p.id }}" data-id="{{ p.id }}" data-caption="{{ p.caption }}" data-date="{{ p.uploaded_at|dt }}" class="open">
+    <a href="/media/photo/{{ p.id }}" data-id="{{ p.id }}" data-caption="{{ p.caption }}" data-date="{{ p.uploaded_at|dt }}" data-private="{{ 1 if p.private else 0 }}" class="open">
       <img src="/media/thumb/{{ p.id }}" alt="{{ p.caption }}" loading="lazy">
     </a>
-    <figcaption>{{ p.caption or p.uploaded_at|d }}</figcaption>
+    <figcaption>{% if p.private %}🔒 {% endif %}{{ p.caption or p.uploaded_at|d }}</figcaption>
   </figure>
   {% endfor %}
 </div>
@@ -42,6 +42,7 @@
     <form method="post" id="lb-caption"><input name="caption" id="lb-cap" placeholder="Caption"><button class="tiny">Save</button></form>
     <span class="small" id="lb-date"></span>
     <a class="btn ghost tiny" id="lb-dl" style="color:#fff">Download</a>
+    <form method="post" id="lb-priv"><button class="ghost tiny" style="color:#fff" id="lb-priv-btn">🔒 Hide from family</button></form>
     <form method="post" id="lb-del" onsubmit="return confirm('Delete this photo?')"><button class="danger tiny" style="color:#fff">Delete</button></form>
     <button class="ghost tiny" style="color:#fff" onclick="document.getElementById('lb').close()">Close ✕</button>
   </div>
@@ -60,6 +61,8 @@ document.querySelectorAll('a.open').forEach(a => a.addEventListener('click', ev 
   document.getElementById('lb-caption').action = '/photos/' + id;
   document.getElementById('lb-del').action = '/photos/' + id + '/delete';
   document.getElementById('lb-dl').href = '/media/photo/' + id + '?download=1';
+  document.getElementById('lb-priv').action = '/photos/' + id + '/private';
+  document.getElementById('lb-priv-btn').textContent = a.dataset.private === '1' ? '🔓 Show to family' : '🔒 Hide from family';
   lb.showModal();
 }));
 lb.addEventListener('click', ev => { if (ev.target === lb) lb.close(); });

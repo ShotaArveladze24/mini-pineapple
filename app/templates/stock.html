@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+{% block title %}Stock{% endblock %}
+{% block content %}
+<h1>📦 Stock</h1>
+
+{% if items %}
+<div class="card">
+  <ul class="list">
+    {% for i in items %}
+    <li id="s{{ i.id }}">
+      <div class="spread">
+        <div>
+          <b>{{ i.name }}</b> {% if is_low(i) %}<span class="pill overdue">⚠️ low</span>{% endif %}
+          {% if i.consume_on == 'diaper' %}<span class="pill">−1 per diaper logged</span>{% endif %}
+          <div class="stat" style="font-size:1.4rem">{{ qty(i.quantity) }} <small>{{ i.unit }}{% if i.low_threshold %} · alert at {{ qty(i.low_threshold) }}{% endif %}</small></div>
+        </div>
+        <div class="row">
+          <form class="inline" method="post" action="/stock/{{ i.id }}/adjust"><input type="hidden" name="change" value="-{{ qty(i.step) }}"><button class="ghost">−{{ qty(i.step) }}</button></form>
+          <form class="inline" method="post" action="/stock/{{ i.id }}/adjust"><input type="hidden" name="change" value="+{{ qty(i.step) }}"><button class="ghost">+{{ qty(i.step) }}</button></form>
+          <form class="inline row" method="post" action="/stock/{{ i.id }}/adjust" style="flex-wrap:nowrap">
+            <input name="change" placeholder="+50 or 20" style="width:6.5rem"><button class="tiny">OK</button></form>
+        </div>
+      </div>
+      <details><summary class="small">Edit</summary>
+        <form method="post" action="/stock/{{ i.id }}">
+          <div class="fields">
+            <div><label>Name</label><input name="name" value="{{ i.name }}" required></div>
+            <div><label>Unit</label><input name="unit" value="{{ i.unit }}"></div>
+            <div><label>Alert when ≤</label><input name="low_threshold" value="{{ qty(i.low_threshold) }}"></div>
+            <div><label>Button step</label><input name="step" value="{{ qty(i.step) }}"></div>
+            <div><label><input type="checkbox" name="consume_on" value="diaper" style="width:auto" {{ 'checked' if i.consume_on == 'diaper' }}> −1 for each diaper logged</label></div>
+            <div><button type="submit">Save</button></div>
+          </div>
+        </form>
+        <form method="post" action="/stock/{{ i.id }}/delete" onsubmit="return confirm('Delete this item?')"><button class="danger tiny">Delete item</button></form>
+      </details>
+    </li>
+    {% endfor %}
+  </ul>
+</div>
+{% endif %}
+
+<div class="card">
+  <h2>Add an item</h2>
+  {% if presets %}
+  <div class="row" style="margin-bottom:.6rem">
+    {% for name, unit, low, step, consume in presets %}
+    <form class="inline" method="post" action="/stock">
+      <input type="hidden" name="name" value="{{ name }}"><input type="hidden" name="unit" value="{{ unit }}">
+      <input type="hidden" name="low_threshold" value="{{ low }}"><input type="hidden" name="step" value="{{ step }}">
+      <input type="hidden" name="consume_on" value="{{ consume }}">
+      <button class="ghost tiny">+ {{ name }}</button>
+    </form>
+    {% endfor %}
+  </div>
+  {% endif %}
+  <form method="post" action="/stock">
+    <div class="fields">
+      <div><label>Name</label><input name="name" required placeholder="e.g. Diapers size 2"></div>
+      <div><label>Unit</label><input name="unit" value="pcs"></div>
+      <div><label>Quantity now</label><input name="quantity" value="0"></div>
+      <div><label>Alert when ≤</label><input name="low_threshold" value="0"></div>
+      <div><label>Button step</label><input name="step" value="1"></div>
+      <div><label><input type="checkbox" name="consume_on" value="diaper" style="width:auto"> −1 per diaper logged</label></div>
+      <div><button type="submit">Add</button></div>
+    </div>
+  </form>
+  <p class="small muted" style="margin-bottom:0">A Telegram alert is sent once when an item reaches its threshold. Telegram: <code>/stock</code>, <code>/stock diapers +50</code>.</p>
+</div>
+{% endblock %}

@@ -30,13 +30,19 @@ class Settings:
         self.tz = ZoneInfo(os.getenv("TZ_NAME", "Europe/Zurich").strip() or "Europe/Zurich")
         self.daily_digest_hour = int(os.getenv("DAILY_DIGEST_HOUR", "8") or 8)
         self.vaccine_remind_days = int(os.getenv("VACCINE_REMIND_DAYS", "14") or 14)
+        # Weekly family digest: weekday 0=Monday … 6=Sunday
+        self.family_digest_weekday = int(os.getenv("FAMILY_DIGEST_WEEKDAY", "6") or 6)
+        self.family_digest_hour = int(os.getenv("FAMILY_DIGEST_HOUR", "18") or 18)
+        # Set to true when the app is served over HTTPS (e.g. behind Cloudflare Tunnel)
+        self.cookie_secure = _bool("COOKIE_SECURE", False)
         self.public_url = os.getenv("PUBLIC_URL", "").strip().rstrip("/")
 
         data_dir = os.getenv("DATA_DIR", "").strip()
         self.data_dir = Path(data_dir) if data_dir else BASE_DIR / "data"
         self.photo_dir = self.data_dir / "photos"
         self.thumb_dir = self.data_dir / "thumbs"
-        for d in (self.data_dir, self.photo_dir, self.thumb_dir):
+        self.doc_dir = self.data_dir / "documents"
+        for d in (self.data_dir, self.photo_dir, self.thumb_dir, self.doc_dir):
             d.mkdir(parents=True, exist_ok=True)
 
         # Session secret persisted on disk so logins survive restarts

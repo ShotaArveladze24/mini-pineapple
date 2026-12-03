@@ -15,10 +15,13 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from . import services as svc
+from . import care, extras
 from . import vaccines as vx
 from .config import settings
 from .db import SessionLocal
-from .models import Article, Event, KnowledgeRepo, Measurement, Photo, Playlist, TelegramChat, VaccineDose, Video
+from .models import (
+    Article, CareEvent, Document, Event, KnowledgeRepo, Measurement, Photo, Playlist, TelegramChat, VaccineDose, Video,
+)
 
 router = APIRouter()
 templates = Jinja2Templates(directory=str(Path(__file__).parent / "templates"))
@@ -65,11 +68,24 @@ def login_page(request: Request):
     return render(request, "login.html", error="")
 
 
+_failed_logins: dict[str, list[float]] = {}
+MAX_FAILURES, WINDOW_SECONDS = 5, 15 * 60
+
+
 @router.post("/login")
 async def login(request: Request, password: Annotated[str, Form()] = ""):
+    import time
+
+    ip = request.client.host if request.client else "?"
+    recent = [t for t in _failed_logins.get(ip, []) if time.time() - t < WINDOW_SECONDS]
+    if len(recent) >= MAX_FAILURES:
+        return render(request, "login.html", error="Too many attempts. Try again in 15 minutes.")
     if settings.app_password and secrets.compare_digest(password.encode(), settings.app_password.encode()):
+        _failed_logins.pop(ip, None)
+        request.session.clear()
         request.session["auth"] = True
         return go("/")
+    _failed_logins[ip] = recent + [time.time()]
     await asyncio.sleep(1)  # slow down guessing
     return render(request, "login.html", error="Wrong password")
 
@@ -100,6 +116,9 @@ def dashboard(request: Request, s: DB):
         events=svc.open_events(s, limit=6), photos=photos, photo_total=svc.photo_count(s),
         playlists=svc.list_playlists(s), repos=svc.list_repos(s), now=svc.now(),
         vax_next=vx.next_visit(s), vax_overdue=vx.overdue(s), vax_counts=vx.counts(s),
+        care_st=care.status(s), care_ago=care.ago, care_fmt=care.fmt_duration,
+        low_stock=[i for i in extras.stock_items(s) if extras.is_low(i)],
+        milestones=extras.milestones(s)[:3],
     )
 
 
@@ -117,7 +136,24 @@ def growth(request: Request, s: DB):
         "height": [m.height_cm for m in chrono],
         "head": [m.head_cm for m in chrono],
     }
-    return render(request, "growth.html", profile=profile, rows=rows, chart=chart, today=svc.today())
+    from . import percentiles as pc
+
+    who = None
+    if profile.birth_date and profile.sex in ("male", "female"):
+        fields = {"weight": "weight_kg", "length": "height_cm", "head": "head_cm"}
+        who = {}
+        for metric, field in fields.items():
+            points = [{"x": round(pc.age_months(profile.birth_date, m.measured_on), 2), "y": getattr(m, field)}
+                      for m in chrono if getattr(m, field) is not None
+                      and 0 <= pc.age_months(profile.birth_date, m.measured_on) <= pc.MAX_MONTHS]
+            last_age = max([pt["x"] for pt in points] + [pc.age_months(profile.birth_date, svc.today())])
+            who[metric] = {"title": pc.METRICS[metric], "points": points, "curves": pc.curves(metric, profile.sex, last_age)}
+
+    def pct(value, metric, on):
+        v = pc.percentile(value, metric, profile.sex, profile.birth_date, on)
+        return {"label": pc.label(v), "flag": pc.flag(v)} if v is not None else None
+
+    return render(request, "growth.html", profile=profile, rows=rows, chart=chart, today=svc.today(), who=who, pct=pct)
 
 
 @router.post("/growth")
@@ -550,12 +586,17 @@ def settings_page(request: Request, s: DB):
         "videos": s.scalar(select(func.count(Video.id))),
         "articles": s.scalar(select(func.count(Article.id))),
         "photos": svc.photo_count(s),
+        "care events": s.scalar(select(func.count(CareEvent.id))),
+        "documents": s.scalar(select(func.count(Document.id))),
     }
     return render(
         request, "settings.html", profile=svc.get_profile(s), chats=chats,
         env_ids=settings.allowed_chat_ids, bot_enabled=settings.telegram_enabled,
         bot_username=getattr(state, "bot_username", ""), bot_error=getattr(state, "bot_error", ""),
         stats=stats, digest_hour=settings.daily_digest_hour, tz=str(settings.tz),
+        feed_reminder=care.feed_reminder_minutes(s), family_weekday=settings.family_digest_weekday,
+        family_hour=settings.family_digest_hour, week_photos=extras.photo_count_week(s),
+        family_count=len(svc.family_chat_ids(s)),
     )
 
 

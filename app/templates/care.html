@@ -1,0 +1,90 @@
+{% extends "base.html" %}
+{% block title %}Care{% endblock %}
+{% block content %}
+<h1>🍼 Feeding, sleep &amp; diapers</h1>
+
+<div class="grid">
+  <div class="card">
+    <h2>Now</h2>
+    <ul class="list small">
+      {% if st.feeding %}<li>🤱 <b>Feeding ({{ st.feeding.detail.split('_')[1] }})</b> since {{ st.feeding.start_at.strftime('%H:%M') }} · {{ fmt((now - st.feeding.start_at).total_seconds() / 60) }}</li>{% endif %}
+      <li>🍼 Last feed: {% if st.feed %}<b>{{ st.feed.start_at.strftime('%H:%M') }}</b> · {{ ago(st.feed.start_at) }} · {{ feed_labels.get(st.feed.detail, '') }}{% else %}—{% endif %}</li>
+      {% if st.next_side %}<li>➡️ Next breast: <b>{{ st.next_side }}</b></li>{% endif %}
+      <li>🧷 Last diaper: {% if st.diaper %}<b>{{ st.diaper.start_at.strftime('%H:%M') }}</b> · {{ ago(st.diaper.start_at) }} · {{ diaper_labels.get(st.diaper.detail, '') }}{% else %}—{% endif %}</li>
+      <li>{% if st.sleeping %}😴 <b>Sleeping</b> since {{ st.sleep.start_at.strftime('%H:%M') }} · {{ fmt((now - st.sleep.start_at).total_seconds() / 60) }}
+          {% elif st.sleep and st.sleep.end_at %}👀 Awake since {{ st.sleep.end_at.strftime('%H:%M') }} · {{ ago(st.sleep.end_at) }}{% else %}😴 Sleep: —{% endif %}</li>
+    </ul>
+  </div>
+
+  <div class="card">
+    <h2>Log</h2>
+    <form method="post" action="/care/action" class="stack">
+      <div class="row">
+        {% if st.feeding %}
+          <button name="action" value="stop_feed">⏹ Stop feeding</button>
+          <button class="ghost" name="action" value="breast_{{ 'right' if st.feeding.detail == 'breast_left' else 'left' }}">🔄 Switch side</button>
+        {% else %}
+          <button name="action" value="breast_left" {{ 'class=ghost' if st.next_side == 'right' }}>🤱 Left</button>
+          <button name="action" value="breast_right" {{ 'class=ghost' if st.next_side == 'left' }}>🤱 Right</button>
+        {% endif %}
+        {% if st.sleeping %}<button name="action" value="sleep_stop">👀 Woke up</button>
+        {% else %}<button class="ghost" name="action" value="sleep_start">😴 Fell asleep</button>{% endif %}
+      </div>
+      <div class="row">
+        <button class="ghost" name="action" value="wet">💧 Wet</button>
+        <button class="ghost" name="action" value="dirty">💩 Dirty</button>
+        <button class="ghost" name="action" value="both">💧💩 Both</button>
+      </div>
+      <div class="fields">
+        <div><label>Bottle / pump (ml)</label><input name="ml" inputmode="numeric" placeholder="90"></div>
+        <div><label>Breast minutes (finished feed)</label><input name="minutes" inputmode="numeric" placeholder="optional"></div>
+        <div><label>When (empty = now)</label><input type="datetime-local" name="at"></div>
+      </div>
+      <div class="row">
+        <button class="ghost" name="action" value="bottle_formula">🍼 Formula</button>
+        <button class="ghost" name="action" value="bottle_breastmilk">🍼 Breast milk</button>
+        <button class="ghost" name="action" value="pump">🥛 Pumped</button>
+      </div>
+    </form>
+    <p class="small muted" style="margin-bottom:0">Telegram: <code>/feed</code>, <code>/bottle 90</code>, <code>/diaper wet</code>, <code>/sleep</code>, <code>/wake</code>, <code>/last</code>, <code>/menu</code> for one-tap buttons.</p>
+  </div>
+</div>
+
+<div class="card">
+  <div class="spread">
+    <h2>{{ 'Today' if day == today else day.strftime('%A %d/%m/%Y') }}</h2>
+    <div class="row">
+      <a class="btn ghost tiny" href="/care?day={{ prev_day.isoformat() }}">← Previous</a>
+      {% if day < today %}<a class="btn ghost tiny" href="/care?day={{ next_day.isoformat() }}">Next →</a>{% endif %}
+    </div>
+  </div>
+  <div class="row" style="gap:1.5rem; margin-bottom:.6rem">
+    <div><div class="stat">{{ summary.feeds }}</div><div class="small muted">feeds{% if summary.breast_minutes %} · {{ fmt(summary.breast_minutes) }} breast{% endif %}{% if summary.bottles %} · {{ summary.bottle_ml }} ml{% endif %}</div></div>
+    <div><div class="stat">{{ summary.diapers }}</div><div class="small muted">diapers · 💧 {{ summary.wet }} · 💩 {{ summary.dirty }}</div></div>
+    <div><div class="stat">{{ fmt(summary.sleep_minutes) }}</div><div class="small muted">sleep</div></div>
+    {% if summary.pumped_ml %}<div><div class="stat">{{ summary.pumped_ml }}</div><div class="small muted">ml pumped</div></div>{% endif %}
+  </div>
+  {% if events %}
+  <ul class="list">
+    {% for e in events %}
+    <li class="spread"><span>{{ describe(e) }}{% if e.notes and not e.notes.startswith('babybot#') %} <span class="small muted">· {{ e.notes }}</span>{% endif %}</span>
+      <form class="inline" method="post" action="/care/{{ e.id }}/delete" onsubmit="return confirm('Delete this entry?')"><button class="danger tiny">✕</button></form></li>
+    {% endfor %}
+  </ul>
+  {% else %}<p class="muted">Nothing logged.</p>{% endif %}
+</div>
+
+<div class="card">
+  <h2>Last 7 days</h2>
+  <div class="table-wrap">
+  <table>
+    <tr><th>Day</th><th>Feeds</th><th>Breast</th><th>Bottle</th><th>Diapers</th><th>💧</th><th>💩</th><th>Sleep</th></tr>
+    {% for d0, sm in week %}
+    <tr><td><a href="/care?day={{ d0.date().isoformat() }}">{{ d0.strftime('%a %d/%m') }}</a></td><td>{{ sm.feeds }}</td>
+      <td>{{ fmt(sm.breast_minutes) if sm.breast_minutes else '' }}</td><td>{{ (sm.bottle_ml ~ ' ml') if sm.bottle_ml else '' }}</td>
+      <td>{{ sm.diapers }}</td><td>{{ sm.wet }}</td><td>{{ sm.dirty }}</td><td>{{ fmt(sm.sleep_minutes) }}</td></tr>
+    {% endfor %}
+  </table>
+  </div>
+</div>
+{% endblock %}

@@ -124,6 +124,37 @@ async def check_once(app) -> None:
     digest = await asyncio.to_thread(_digest_if_due)
     if digest:
         await _broadcast(bot_app.bot, digest)
+    await _care_meds_stock_family(bot_app)
+
+
+def _collect_misc() -> tuple[str | None, list[tuple[int, str]], list[str], bool]:
+    from . import care, extras, meds
+
+    with SessionLocal() as s:
+        feed = care.feed_reminder_due(s)
+        due_meds = [(m.id, f"💊 Time for {m.name}" + (f" ({m.dose_text})" if m.dose_text else "") + f" — {slot}")
+                    for m, slot in meds.due_regular(s)]
+        low = [f"📦 Running low: {i.name} — {extras.qty(i.quantity)} {i.unit} left" for i in extras.low_stock_alerts(s)]
+        family = extras.family_digest_due(s) and bool(svc.family_chat_ids(s))
+    return feed, due_meds, low, family
+
+
+async def _care_meds_stock_family(bot_app) -> None:
+    from telegram import InlineKeyboardButton, InlineKeyboardMarkup
+
+    from . import extras
+
+    feed, due_meds, low, family = await asyncio.to_thread(_collect_misc)
+    if feed:
+        await _broadcast(bot_app.bot, feed)
+    for med_id, text in due_meds:
+        markup = InlineKeyboardMarkup([[InlineKeyboardButton("✅ Given", callback_data=f"md:{med_id}")]])
+        await _broadcast(bot_app.bot, text, markup)
+    for text in low:
+        await _broadcast(bot_app.bot, text + "\nUpdate with /stock <name> +<qty>")
+    if family:
+        with SessionLocal() as s:
+            await extras.send_family_digest(bot_app.bot, s)
 
 
 async def reminder_loop(app) -> None:

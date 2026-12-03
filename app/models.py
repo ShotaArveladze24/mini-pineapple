@@ -103,6 +103,7 @@ class Photo(Base):
     source: Mapped[str] = mapped_column(String(20), default="web")  # web | telegram
     telegram_unique_id: Mapped[str] = mapped_column(String(100), default="", index=True)
     uploaded_at: Mapped[datetime] = mapped_column(DateTime, default=_now, index=True)
+    private: Mapped[bool] = mapped_column(Boolean, default=False)  # hidden from the family digest
 
 
 class VaccineDose(Base):
@@ -135,6 +136,7 @@ class TelegramChat(Base):
     chat_id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
     name: Mapped[str] = mapped_column(String(200), default="")
     approved: Mapped[bool] = mapped_column(Boolean, default=False)
+    role: Mapped[str] = mapped_column(String(20), default="parent")  # parent (full access) | family (digest only)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=_now)
 
 
@@ -142,3 +144,99 @@ class KV(Base):
     __tablename__ = "kv"
     key: Mapped[str] = mapped_column(String(100), primary_key=True)
     value: Mapped[str] = mapped_column(Text, default="")
+
+
+class CareEvent(Base):
+    """Feeding, diaper, sleep, pumping."""
+
+    __tablename__ = "care_event"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    kind: Mapped[str] = mapped_column(String(20), index=True)  # feed | diaper | sleep | pump
+    # feed: breast_left | breast_right | bottle_formula | bottle_breastmilk | solids
+    # diaper: wet | dirty | both
+    detail: Mapped[str] = mapped_column(String(30), default="")
+    start_at: Mapped[datetime] = mapped_column(DateTime, index=True)
+    end_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)  # None = timer running
+    amount_ml: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    notes: Mapped[str] = mapped_column(Text, default="")
+    source: Mapped[str] = mapped_column(String(20), default="web")
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=_now)
+
+
+class Medicine(Base):
+    __tablename__ = "medicine"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    name: Mapped[str] = mapped_column(String(100))
+    kind: Mapped[str] = mapped_column(String(20), default="regular")  # regular | as_needed
+    dose_text: Mapped[str] = mapped_column(String(100), default="")  # e.g. "1 drop", "400 IU"
+    times: Mapped[str] = mapped_column(String(100), default="")  # regular: "08:00,20:00"
+    mg_per_kg: Mapped[float | None] = mapped_column(Float, nullable=True)  # dose per kg, from your doctor
+    max_mg_per_kg_day: Mapped[float | None] = mapped_column(Float, nullable=True)
+    concentration_mg_per_ml: Mapped[float | None] = mapped_column(Float, nullable=True)
+    min_interval_hours: Mapped[float | None] = mapped_column(Float, nullable=True)
+    max_doses_per_day: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    notes: Mapped[str] = mapped_column(Text, default="")
+    active: Mapped[bool] = mapped_column(Boolean, default=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=_now)
+    doses: Mapped[list["MedicineDose"]] = relationship(
+        back_populates="medicine", cascade="all, delete-orphan", order_by="MedicineDose.given_at.desc()"
+    )
+
+
+class MedicineDose(Base):
+    __tablename__ = "medicine_dose"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    medicine_id: Mapped[int] = mapped_column(ForeignKey("medicine.id", ondelete="CASCADE"), index=True)
+    given_at: Mapped[datetime] = mapped_column(DateTime, index=True)
+    amount_text: Mapped[str] = mapped_column(String(100), default="")
+    amount_mg: Mapped[float | None] = mapped_column(Float, nullable=True)
+    notes: Mapped[str] = mapped_column(Text, default="")
+    medicine: Mapped[Medicine] = relationship(back_populates="doses")
+
+
+class HealthEntry(Base):
+    __tablename__ = "health_entry"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    at: Mapped[datetime] = mapped_column(DateTime, index=True)
+    temperature_c: Mapped[float | None] = mapped_column(Float, nullable=True)
+    method: Mapped[str] = mapped_column(String(20), default="")  # rectal | ear | armpit | forehead
+    symptoms: Mapped[str] = mapped_column(String(300), default="")
+    notes: Mapped[str] = mapped_column(Text, default="")
+
+
+class Milestone(Base):
+    __tablename__ = "milestone"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    title: Mapped[str] = mapped_column(String(200))
+    achieved_on: Mapped[date] = mapped_column(Date, index=True)
+    notes: Mapped[str] = mapped_column(Text, default="")
+    photo_id: Mapped[int | None] = mapped_column(ForeignKey("photo.id", ondelete="SET NULL"), nullable=True)
+    photo: Mapped[Photo | None] = relationship()
+
+
+class Document(Base):
+    __tablename__ = "document"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    title: Mapped[str] = mapped_column(String(200))
+    category: Mapped[str] = mapped_column(String(30), default="other")
+    filename: Mapped[str] = mapped_column(String(300))  # relative to documents dir
+    original_name: Mapped[str] = mapped_column(String(300), default="")
+    mime: Mapped[str] = mapped_column(String(100), default="application/octet-stream")
+    size: Mapped[int] = mapped_column(Integer, default=0)
+    notes: Mapped[str] = mapped_column(Text, default="")
+    source: Mapped[str] = mapped_column(String(20), default="web")
+    telegram_unique_id: Mapped[str] = mapped_column(String(100), default="", index=True)
+    uploaded_at: Mapped[datetime] = mapped_column(DateTime, default=_now)
+
+
+class StockItem(Base):
+    __tablename__ = "stock_item"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    name: Mapped[str] = mapped_column(String(100))
+    unit: Mapped[str] = mapped_column(String(30), default="pcs")
+    quantity: Mapped[float] = mapped_column(Float, default=0)
+    low_threshold: Mapped[float] = mapped_column(Float, default=0)
+    step: Mapped[float] = mapped_column(Float, default=1)
+    consume_on: Mapped[str] = mapped_column(String(20), default="")  # "diaper": -1 per diaper logged
+    alerted: Mapped[bool] = mapped_column(Boolean, default=False)
+    notes: Mapped[str] = mapped_column(Text, default="")

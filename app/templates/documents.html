@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% block title %}Documents{% endblock %}
+{% block content %}
+<div class="spread"><h1>📁 Documents</h1><span class="muted">{{ total }} files</span></div>
+
+<div class="card">
+  <form method="post" action="/documents" enctype="multipart/form-data">
+    <div class="fields">
+      <div><label>Files (PDF, photos, scans)</label><input type="file" name="files" multiple required></div>
+      <div><label>Title</label><input name="title" placeholder="e.g. Health insurance card"></div>
+      <div><label>Category</label><select name="category"><option value="">Automatic</option>
+        {% for k, v in categories.items() %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select></div>
+      <div><button type="submit">Upload</button></div>
+    </div>
+  </form>
+  <p class="small muted" style="margin-bottom:0">Telegram: send any file (e.g. a PDF) to the bot, or a photo with the caption <code>#doc Insurance card</code>. <code>/docs</code> lists them, <code>/doc 3</code> sends one back.</p>
+</div>
+
+{% for cat, docs in grouped.items() if docs %}
+<div class="card">
+  <h2>{{ categories[cat] }}</h2>
+  <ul class="list">
+    {% for d in docs %}
+    <li>
+      <div class="spread">
+        <div><a href="/media/doc/{{ d.id }}" target="_blank"><b>{{ d.title }}</b></a>
+          <div class="small muted">#{{ d.id }} · {{ d.original_name }} · {{ size(d.size) }} · {{ d.uploaded_at|d }}{% if d.source == 'telegram' %} · via Telegram{% endif %}</div>
+          {% if d.notes %}<div class="small">📝 {{ d.notes }}</div>{% endif %}</div>
+        <div class="row">
+          <a class="btn ghost tiny" href="/media/doc/{{ d.id }}?download=1">Download</a>
+          <form class="inline" method="post" action="/documents/{{ d.id }}/delete" onsubmit="return confirm('Delete this document?')"><button class="danger tiny">✕</button></form>
+        </div>
+      </div>
+      <details><summary class="small">Edit</summary>
+        <form method="post" action="/documents/{{ d.id }}">
+          <div class="fields">
+            <div><label>Title</label><input name="title" value="{{ d.title }}" required></div>
+            <div><label>Category</label><select name="category">{% for k, v in categories.items() %}<option value="{{ k }}" {{ 'selected' if k == d.category }}>{{ v }}</option>{% endfor %}</select></div>
+            <div class="wide"><label>Notes</label><input name="notes" value="{{ d.notes }}" placeholder="expiry date, policy number…"></div>
+            <div><button type="submit">Save</button></div>
+          </div>
+        </form>
+      </details>
+    </li>
+    {% endfor %}
+  </ul>
+</div>
+{% else %}
+<div class="card empty">No documents yet.</div>
+{% endfor %}
+{% endblock %}

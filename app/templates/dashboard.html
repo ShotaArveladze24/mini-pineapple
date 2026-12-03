@@ -14,7 +14,20 @@
   </div>
 </div>
 
+{% if low_stock %}
+<div class="card" style="margin-top:1rem">⚠️ Running low: {% for i in low_stock %}<a href="/stock#s{{ i.id }}"><b>{{ i.name }}</b></a> ({{ '%g'|format(i.quantity) }} {{ i.unit }}){{ ', ' if not loop.last }}{% endfor %}</div>
+{% endif %}
+
 <div class="grid" style="margin-top:1rem">
+  <div class="card">
+    <div class="spread"><h2>🍼 Care</h2><a class="small" href="/care">Log →</a></div>
+    <div class="small">
+      {% if care_st.feeding %}<div>🤱 <b>Feeding now</b> since {{ care_st.feeding.start_at.strftime('%H:%M') }}</div>{% endif %}
+      <div>🍼 Last feed: {% if care_st.feed %}<b>{{ care_st.feed.start_at.strftime('%H:%M') }}</b> · {{ care_ago(care_st.feed.start_at) }}{% else %}—{% endif %}{% if care_st.next_side %} · next: {{ care_st.next_side }}{% endif %}</div>
+      <div>🧷 Last diaper: {% if care_st.diaper %}<b>{{ care_st.diaper.start_at.strftime('%H:%M') }}</b> · {{ care_ago(care_st.diaper.start_at) }}{% else %}—{% endif %}</div>
+      <div>{% if care_st.sleeping %}😴 <b>Sleeping</b> since {{ care_st.sleep.start_at.strftime('%H:%M') }}{% elif care_st.sleep and care_st.sleep.end_at %}👀 Awake since {{ care_st.sleep.end_at.strftime('%H:%M') }}{% else %}😴 —{% endif %}</div>
+    </div>
+  </div>
   <div class="card">
     <div class="spread"><h2>⚖️ Weight</h2><a class="small" href="/growth">Growth →</a></div>
     {% if last_weight %}
@@ -73,6 +86,13 @@
   </div>
   </div>
 </div>
+
+{% if milestones %}
+<div class="card" style="margin-top:1rem">
+  <div class="spread"><h2>🌟 Latest milestones</h2><a class="small" href="/milestones">All →</a></div>
+  <div class="row">{% for m in milestones %}<span class="pill">{{ m.title }} · {{ m.achieved_on|d }}</span>{% endfor %}</div>
+</div>
+{% endif %}
 
 <div class="card" style="margin-top:1rem">
   <div class="spread"><h2>🖼 Latest photos</h2><a class="small" href="/photos">All photos →</a></div>

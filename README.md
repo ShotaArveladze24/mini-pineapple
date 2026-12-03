@@ -4,27 +4,44 @@ A private baby tracker for a Raspberry Pi 5: a **web app** plus the Telegram bot
 
 | Feature | Web | Telegram |
 |---|---|---|
-| Weight, height, head circumference + chart | Growth page | `/weight 4.2`, `/height 55`, `/head 37`, `/growth` |
+| Feeding (breast timer with side suggestion, bottles), diapers, sleep, pumping | Care page: one-tap buttons, today, 7-day table | `/menu` (one-tap buttons), `/feed`, `/bottle 90`, `/diaper wet`, `/sleep`, `/wake`, `/last`, `/day` |
+| Weight, height, head circumference, **WHO percentiles** (0–24 months) | Growth page: WHO charts P3–P97, percentile per value | `/weight 4.2`, `/height 55`, `/head 37`, `/growth` |
+| Medicines: daily (vitamin D…) and as-needed (fever…), dose by weight, interval and 24 h checks | Meds page | `/meds`, `/give fever`, reminder with ✅ button |
+| Health diary: temperatures, symptoms, **printable summary for the pediatrician** | Health page + Summary | `/temp 38.2`, `/symptom cough`, `/health` |
+| Vaccinations (Swiss plan 2026: basic, complementary, RSV antibody) | Vaccines page: plan from birth date, product/lot, printable record | `/vaccines`, `/vaccinated 12` |
 | Medical & bureaucratic appointments and deadlines, with reminders | Calendar page | `/event`, `/deadline`, `/events`, `/today`, `/done 3` |
-| Vaccinations (Swiss plan 2026: basic, complementary, RSV antibody) | Vaccines page: plan from birth date, mark given with product/lot, skip, print record | `/vaccines`, `/vaccinated 12`, buttons in reminders |
-| Video playlists (YouTube, Instagram, TikTok, Vimeo, any link) | Videos page, embedded players | send a link → pick a playlist; `/playlists`, `/videos name`, `/addvideo` |
+| Milestones linked to photos | Milestones page | photo with caption `#milestone First smile`, `/milestone …` |
+| Documents (insurance card, birth certificate…) | Docs page, by category | send a PDF/file, or a photo with caption `#doc Insurance card`; `/docs`, `/doc 3` |
+| Photos + **weekly family digest** for grandparents | Gallery, hide photos from family | send pictures; family chats get Sunday's digest |
+| Stock (diapers, wipes, formula) with low-stock alert | Stock page, −/+ buttons, diapers auto-decrease | `/stock`, `/stock diapers +50` |
+| Video playlists (YouTube, Instagram, TikTok, Vimeo, any link) | Videos page, embedded players | send a link → pick a playlist; `/playlists`, `/videos name` |
 | Knowledge repositories (notes, advice, procedures) | Knowledge page, full-text search | `/kb fever`, `/article 7`, `/note Repo \| Title \| text` |
-| Photos | Gallery, upload, captions, download | send a picture (the caption is kept); `/photos` |
 
-Telegram reminders: each event sends one reminder (default 1 day before an appointment, 3 days before a deadline; you can change it per event). There's also a morning summary at 08:00 with today's items, the next 7 days and anything overdue.
+Telegram reminders: appointments and deadlines, vaccination visits 14 days ahead, daily medicines, an optional feed reminder,
+low stock, plus a morning summary at 08:00. **Parents** get everything. **Family** chats (approved as "family" in Settings) only
+receive the weekly photo digest.
+
+> Medical features are planning aids, not medical advice. Dosing values must come from your pediatrician or the package leaflet.
+> The vaccination plan follows the Swiss Vaccination Plan 2026 (FOPH/BAG & EKIF). Percentiles use the WHO Child Growth Standards.
 
 ## Bot command examples
 
 ```
+/menu                   → persistent buttons: 🍼 Feed · 🧷 Diaper · 😴 Sleep · 👶 Status · 📊 Today
+/breast left            → starts the timer, /stop ends it   (/breast right 12 @06:10 logs a past feed)
+/bottle 90 m -30m       → 90 ml breast milk, 30 minutes ago
 /weight 4350            → 4.35 kg today (grams or kg both work)
-/weight 4.2 01/12/2026  → for a past date
 /event 12/12/2026 10:30 Pediatrician visit #medical
-/event tomorrow 15:00 Vaccines #medical
 /deadline 31/12/2026 Register birth at the commune #bureaucratic
-/addvideo Bath time | https://youtu.be/xxxx
-/note Health | Fever | Above 38°C under 3 months → call the pediatrician
-/kb fever
+/temp 38.4 after nap
+/give fever             → logs the weight-based dose, warns if too early
+/stock diapers +50
 ```
+
+**Coming from BabyBot?** Import its data in Settings → Care, or run
+`.venv/bin/python -m app.import_babybot /var/lib/babybot/babybot.db`, then stop BabyBot (`sudo systemctl disable --now babybot`).
+
+**Reaching the website from outside home:** see [docs/INTERNET_ACCESS.md](docs/INTERNET_ACCESS.md).
 
 ## Install on the Raspberry Pi 5
 

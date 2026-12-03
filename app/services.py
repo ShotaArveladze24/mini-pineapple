@@ -562,11 +562,22 @@ def photo_count(s: Session) -> int:
 
 # ---------------------------------------------------------------- telegram chats
 
-def chat_is_approved(s: Session, chat_id: int) -> bool:
+def chat_role(s: Session, chat_id: int) -> str | None:
+    """'parent' (full access), 'family' (weekly digest only) or None (not approved)."""
     if chat_id in settings.allowed_chat_ids:
-        return True
+        return "parent"
     c = s.get(TelegramChat, chat_id)
-    return bool(c and c.approved)
+    if not c or not c.approved:
+        return None
+    return c.role or "parent"
+
+
+def chat_is_approved(s: Session, chat_id: int) -> bool:
+    return chat_role(s, chat_id) == "parent"
+
+
+def family_chat_ids(s: Session) -> set[int]:
+    return set(s.scalars(select(TelegramChat.chat_id).where(TelegramChat.approved.is_(True), TelegramChat.role == "family")))
 
 
 def register_chat(s: Session, chat_id: int, name: str) -> TelegramChat:
@@ -580,5 +591,5 @@ def register_chat(s: Session, chat_id: int, name: str) -> TelegramChat:
 
 def approved_chat_ids(s: Session) -> set[int]:
     ids = set(settings.allowed_chat_ids)
-    ids |= set(s.scalars(select(TelegramChat.chat_id).where(TelegramChat.approved.is_(True))))
+    ids |= set(s.scalars(select(TelegramChat.chat_id).where(TelegramChat.approved.is_(True), TelegramChat.role != "family")))
     return ids

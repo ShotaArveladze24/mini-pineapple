@@ -1,0 +1,101 @@
+{% extends "base.html" %}
+{% block title %}Medicines{% endblock %}
+{% block content %}
+{% macro med_fields(m=None) %}
+<div class="fields">
+  <div><label>Name</label><input name="name" required value="{{ m.name if m }}" placeholder="e.g. Vitamin D"></div>
+  <div><label>Type</label><select name="kind">
+    <option value="regular" {{ 'selected' if not m or m.kind == 'regular' }}>Regular (daily)</option>
+    <option value="as_needed" {{ 'selected' if m and m.kind == 'as_needed' }}>As needed</option></select></div>
+  <div><label>Dose description</label><input name="dose_text" value="{{ m.dose_text if m }}" placeholder="e.g. 1 drop / 400 IU"></div>
+  <div><label>Daily times (regular)</label><input name="times" value="{{ m.times if m }}" placeholder="08:00 or 08:00,20:00"></div>
+  <div><label>mg per kg per dose</label><input name="mg_per_kg" inputmode="decimal" value="{{ m.mg_per_kg|num if m }}" placeholder="from your doctor"></div>
+  <div><label>Concentration (mg/ml)</label><input name="concentration" inputmode="decimal" value="{{ m.concentration_mg_per_ml|num if m }}" placeholder="from the label"></div>
+  <div><label>Min. hours between doses</label><input name="min_interval" inputmode="decimal" value="{{ m.min_interval_hours|num if m }}"></div>
+  <div><label>Max doses per 24 h</label><input name="max_doses" inputmode="numeric" value="{{ m.max_doses_per_day if m and m.max_doses_per_day }}"></div>
+  <div><label>Max mg per kg per day</label><input name="max_mg_per_kg_day" inputmode="decimal" value="{{ m.max_mg_per_kg_day|num if m }}"></div>
+  <div class="wide"><label>Notes</label><input name="notes" value="{{ m.notes if m }}" placeholder="prescribed by…, how to give it…"></div>
+</div>
+{% endmacro %}
+
+<h1>💊 Medicines</h1>
+
+{% if warning %}
+<div class="card" style="border-color: var(--red)">
+  <h2>⚠️ Check before giving {{ warning.name }}</h2>
+  <ul>{% for msg in warning.messages %}<li>{{ msg }}</li>{% endfor %}</ul>
+  <div class="row">
+    <form method="post" action="/meds/{{ warning.mid }}/give">
+      <input type="hidden" name="at" value="{{ warning.at }}"><input type="hidden" name="amount_mg" value="{{ warning.amount_mg }}">
+      <input type="hidden" name="amount_text" value="{{ warning.amount_text }}"><input type="hidden" name="notes" value="{{ warning.notes }}">
+      <input type="hidden" name="confirm" value="1">
+      <button class="danger">Log it anyway</button>
+    </form>
+    <a class="btn" href="/meds">Cancel</a>
+  </div>
+</div>
+{% endif %}
+
+<p class="small muted">Weight used for dose calculations: {% if weight %}<b>{{ weight[0]|num }} kg</b> ({{ weight[1]|d }}){% else %}none yet — add one in <a href="/growth">Growth</a>{% endif %}.
+  Only enter doses and limits given by your pediatrician or the package leaflet: this page calculates and warns, it does not prescribe.</p>
+
+{% for m in meds %}
+{% set sug = suggestion(m) %}{% set last = last_dose(m) %}{% set nxt = next_allowed(m) %}
+<div class="card {{ 'done-item' if not m.active }}">
+  <div class="spread" style="align-items:flex-start">
+    <div>
+      <h2 style="margin-bottom:.2rem">{{ m.name }} {% if m.dose_text %}<span class="muted small">· {{ m.dose_text }}</span>{% endif %}</h2>
+      <div class="row small">
+        <span class="pill">{{ 'daily' if m.kind == 'regular' else 'as needed' }}{% if m.times %} · {{ m.times }}{% endif %}</span>
+        {% if m.min_interval_hours %}<span class="pill">min {{ m.min_interval_hours|num }} h apart</span>{% endif %}
+        {% if m.max_doses_per_day %}<span class="pill">max {{ m.max_doses_per_day }}/24 h</span>{% endif %}
+        {% if not m.active %}<span class="pill">paused</span>{% endif %}
+      </div>
+      <div class="small" style="margin-top:.3rem">
+        {% if last %}Last: <b>{{ last.given_at|dt }}</b> · {{ last.amount_text }}{% else %}<span class="muted">Never given</span>{% endif %}
+        {% if nxt and nxt > now %} · <span class="pill bureaucratic">⏳ next allowed {{ nxt.strftime('%H:%M') }}</span>{% endif %}
+      </div>
+      {% if sug %}<div class="small">{% if sug.error %}<span class="muted">{{ sug.error }}</span>{% else %}🧮 Dose for {{ sug.weight|num }} kg: <b>{{ sug.mg|num }} mg</b>{% if sug.ml %} = <b>{{ sug.ml|num }} ml</b>{% endif %}{% if sug.max_day_mg %} · max {{ sug.max_day_mg|num }} mg/day{% endif %}{% if sug.stale_days %} <span class="pill overdue">weight is {{ sug.stale_days }} days old</span>{% endif %}{% endif %}</div>{% endif %}
+      {% if m.notes %}<div class="small muted">📝 {{ m.notes }}</div>{% endif %}
+    </div>
+    <div class="row">
+      <form class="inline" method="post" action="/meds/{{ m.id }}/toggle"><button class="ghost tiny">{{ 'Pause' if m.active else 'Resume' }}</button></form>
+      <form class="inline" method="post" action="/meds/{{ m.id }}/delete" onsubmit="return confirm('Delete this medicine and its history?')"><button class="danger tiny">✕</button></form>
+    </div>
+  </div>
+  {% if m.active %}
+  <form method="post" action="/meds/{{ m.id }}/give" style="margin-top:.6rem">
+    <div class="fields">
+      <div><label>When (empty = now)</label><input type="datetime-local" name="at"></div>
+      {% if m.mg_per_kg or m.max_mg_per_kg_day %}<div><label>Amount (mg)</label><input name="amount_mg" inputmode="decimal" placeholder="{{ sug.mg|num if sug and sug.mg }}"></div>{% endif %}
+      <div><label>Amount (text)</label><input name="amount_text" placeholder="{{ m.dose_text }}"></div>
+      <div><button type="submit">✓ Given</button></div>
+    </div>
+  </form>
+  {% endif %}
+  <details style="margin-top:.4rem"><summary class="small">Edit</summary>
+    <form method="post" action="/meds/{{ m.id }}" class="stack">{{ med_fields(m) }}<button type="submit">Save</button></form>
+  </details>
+</div>
+{% endfor %}
+
+<div class="card">
+  <details {{ 'open' if not meds }}>
+    <summary><b>➕ Add a medicine</b></summary>
+    <form method="post" action="/meds" class="stack">{{ med_fields() }}<button type="submit">Add</button></form>
+  </details>
+  <p class="small muted" style="margin-bottom:0">Regular medicines get a Telegram reminder at each time, with a “Given” button. Telegram: <code>/meds</code>, <code>/give vitamin d</code>.</p>
+</div>
+
+{% if history %}
+<div class="card">
+  <h2>History</h2>
+  <ul class="list">
+    {% for d in history %}
+    <li class="spread"><span><b>{{ d.given_at|dt }}</b> · {{ d.medicine.name }} · {{ d.amount_text }}{% if d.notes %} <span class="muted small">· {{ d.notes }}</span>{% endif %}</span>
+      <form class="inline" method="post" action="/meds/doses/{{ d.id }}/delete" onsubmit="return confirm('Delete this entry?')"><button class="danger tiny">✕</button></form></li>
+    {% endfor %}
+  </ul>
+</div>
+{% endif %}
+{% endblock %}

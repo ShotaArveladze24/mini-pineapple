@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+{% block title %}Health diary{% endblock %}
+{% block content %}
+<div class="spread">
+  <h1>🌡 Health diary</h1>
+  <a class="btn ghost" href="/health/summary">🖨 Summary for the pediatrician</a>
+</div>
+
+<div class="card">
+  <form method="post" action="/health">
+    <div class="fields">
+      <div><label>When (empty = now)</label><input type="datetime-local" name="at"></div>
+      <div><label>Temperature (°C)</label><input name="temperature" inputmode="decimal" placeholder="37.4"></div>
+      <div><label>Measured</label><select name="method"><option value="">—</option><option>rectal</option><option>ear</option><option>armpit</option><option>forehead</option></select></div>
+      <div class="wide"><label>Symptoms</label><input name="symptoms" list="symptoms" placeholder="e.g. cough, runny nose, rash"></div>
+      <div class="wide"><label>Notes</label><input name="notes" placeholder="what happened, what you did, doctor's advice…"></div>
+      <div><button type="submit">Save</button></div>
+    </div>
+    <datalist id="symptoms">
+      {% for x in ['cough', 'runny nose', 'fever', 'vomiting', 'diarrhea', 'constipation', 'rash', 'colic', 'reflux', 'poor feeding', 'unusually sleepy', 'teething', 'ear pain', 'eye discharge'] %}<option value="{{ x }}">{% endfor %}
+    </datalist>
+  </form>
+  <p class="small muted" style="margin-bottom:0">Telegram: <code>/temp 38.2</code>, <code>/symptom cough, runny nose</code>, <code>/health</code>.
+    In a baby under 3 months, a temperature of {{ fever }} °C or more needs a doctor quickly.</p>
+</div>
+
+{% if temps %}
+<div class="card">
+  <h2>Temperature (last 90 days)</h2>
+  <div class="chart-box" style="height:240px"><canvas id="temp"></canvas></div>
+</div>
+{% endif %}
+
+<div class="card">
+  <h2>Entries</h2>
+  {% if entries %}
+  <ul class="list">
+    {% for e in entries %}
+    <li class="spread">
+      <span>{{ e.at|dt }}
+        {% if e.temperature_c is not none %}<span class="pill {{ 'overdue' if e.temperature_c >= fever }}">🌡 {{ '%.1f'|format(e.temperature_c) }} °C{% if e.method %} · {{ e.method }}{% endif %}</span>{% endif %}
+        {% if e.symptoms %}<span class="pill">🤧 {{ e.symptoms }}</span>{% endif %}
+        {% if e.notes %}<div class="small muted">📝 {{ e.notes }}</div>{% endif %}
+      </span>
+      <form class="inline" method="post" action="/health/{{ e.id }}/delete" onsubmit="return confirm('Delete this entry?')"><button class="danger tiny">✕</button></form>
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}<p class="muted">No entries in the last 90 days.</p>{% endif %}
+</div>
+{% endblock %}
+
+{% block scripts %}
+{% if temps %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+<script>
+const pts = {{ temps|tojson }};
+const css = getComputedStyle(document.documentElement);
+const ink = css.getPropertyValue('--muted').trim(), grid = css.getPropertyValue('--line').trim();
+if (window.Chart) new Chart(document.getElementById('temp'), {
+  type: 'line',
+  data: {labels: pts.map(p => p.x.replace('T', ' ').slice(5)), datasets: [
+    {label: '°C', data: pts.map(p => p.y), borderColor: '#c2452d', backgroundColor: '#c2452d', tension: .2},
+    {label: 'fever {{ fever }}', data: pts.map(() => {{ fever }}), borderColor: grid, borderDash: [4, 4], pointRadius: 0},
+  ]},
+  options: {maintainAspectRatio: false, plugins: {legend: {display: false}},
+    scales: {x: {ticks: {color: ink}, grid: {color: grid}}, y: {suggestedMin: 36, suggestedMax: 39.5, ticks: {color: ink}, grid: {color: grid}}}}
+});
+</script>
+{% endif %}
+{% endblock %}

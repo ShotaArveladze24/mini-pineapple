@@ -29,18 +29,25 @@
   {% else %}
     <p class="pill overdue">Bot not connected{% if bot_error %}: {{ bot_error }}{% endif %}</p>
   {% endif %}
-  <p class="small muted">Anyone who writes to the bot appears here. Only approved chats can use it and receive reminders
-    (morning summary at {{ digest_hour }}:00, {{ tz }}).</p>
+  <p class="small muted">Anyone who writes to the bot appears here. <b>Parents</b> can use every command and receive reminders
+    (morning summary at {{ digest_hour }}:00, {{ tz }}). <b>Family</b> (e.g. grandparents) only receive the weekly photo digest.</p>
   {% if chats %}
   <ul class="list">
     {% for c in chats %}
     <li class="spread">
       <div><b>{{ c.name or 'Unknown' }}</b> <span class="small muted">id {{ c.chat_id }}</span>
-        {% if c.approved or c.chat_id in env_ids %}<span class="pill medical">approved</span>{% else %}<span class="pill bureaucratic">waiting</span>{% endif %}</div>
+        {% if c.chat_id in env_ids %}<span class="pill medical">parent</span>
+        {% elif c.approved %}<span class="pill {{ 'bureaucratic' if c.role == 'family' else 'medical' }}">{{ '💛 family (weekly digest)' if c.role == 'family' else 'parent' }}</span>
+        {% else %}<span class="pill">waiting</span>{% endif %}</div>
       <div class="row">
         {% if c.chat_id in env_ids %}<span class="small muted">set in .env</span>
-        {% elif c.approved %}<form class="inline" method="post" action="/settings/chats/{{ c.chat_id }}/revoke"><button class="ghost tiny">Revoke</button></form>
-        {% else %}<form class="inline" method="post" action="/settings/chats/{{ c.chat_id }}/approve"><button class="tiny">Approve</button></form>{% endif %}
+        {% elif c.approved %}
+          <form class="inline" method="post" action="/settings/chats/{{ c.chat_id }}/role/{{ 'parent' if c.role == 'family' else 'family' }}"><button class="ghost tiny">Make {{ 'parent' if c.role == 'family' else 'family' }}</button></form>
+          <form class="inline" method="post" action="/settings/chats/{{ c.chat_id }}/revoke"><button class="ghost tiny">Revoke</button></form>
+        {% else %}
+          <form class="inline" method="post" action="/settings/chats/{{ c.chat_id }}/role/parent"><button class="tiny">Approve as parent</button></form>
+          <form class="inline" method="post" action="/settings/chats/{{ c.chat_id }}/role/family"><button class="ghost tiny">Approve as family</button></form>
+        {% endif %}
         <form class="inline" method="post" action="/settings/chats/{{ c.chat_id }}/delete"><button class="danger tiny">✕</button></form>
       </div>
     </li>
@@ -52,9 +59,37 @@
 </div>
 
 <div class="card">
+  <h2>💛 Family digest</h2>
+  {% set days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'] %}
+  <p class="small">Every <b>{{ days[family_weekday] }} at {{ family_hour }}:00</b>, family chats get up to 10 photos from the week
+    with the baby's age, latest weight and new milestones. {{ week_photos }} photos this week · {{ family_count }} family chat{{ 's' if family_count != 1 }}.
+    Hide a photo from the family in the photo viewer (🔒).</p>
+  <form method="post" action="/settings/family/send" onsubmit="return confirm('Send this week\'s digest to all family chats now?')">
+    <button class="ghost tiny" {{ 'disabled' if not family_count or not bot_username }}>Send this week's digest now</button>
+  </form>
+</div>
+
+<div class="card">
+  <h2>🍼 Care</h2>
+  <form method="post" action="/settings/care" class="row">
+    <label style="margin:0">Feed reminder after</label>
+    <input name="feed_reminder_minutes" type="number" min="0" step="15" value="{{ feed_reminder }}" style="width:6rem">
+    <span class="small muted">minutes from the start of the last feed (0 = off)</span>
+    <button class="tiny">Save</button>
+  </form>
+  <details style="margin-top:.6rem">
+    <summary class="small">Import data from BabyBot</summary>
+    <form method="post" action="/settings/import-babybot" enctype="multipart/form-data" class="row">
+      <input type="file" name="file" required style="width:auto"><button class="tiny">Import</button>
+    </form>
+    <p class="small muted">Upload <code>babybot.db</code> (on the Pi: <code>/var/lib/babybot/babybot.db</code>), or run
+      <code>.venv/bin/python -m app.import_babybot /var/lib/babybot/babybot.db</code>. Importing twice doesn't create duplicates.</p>
+  </details>
+</div>
+
+<div class="card">
   <h2>Data</h2>
-  <p class="muted small">{{ stats.measurements }} measurements · {{ stats.events }} events · {{ stats.videos }} videos ·
-    {{ stats.articles }} articles · {{ stats.photos }} photos</p>
+  <p class="muted small">{% for k, v in stats.items() %}{{ v }} {{ k }}{{ ' · ' if not loop.last }}{% endfor %}</p>
   <p class="small muted">Everything is stored on the Raspberry Pi in the <code>data/</code> folder. See the README for backups.</p>
 </div>
 {% endblock %}

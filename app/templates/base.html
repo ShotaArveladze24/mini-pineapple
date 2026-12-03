@@ -13,12 +13,18 @@
     <a class="brand" href="/">🍍 Mini Pineapple</a>
     <nav class="main">
       <a href="/" class="{{ 'on' if active == 'dashboard' }}">Home</a>
+      <a href="/care" class="{{ 'on' if active == 'care' }}">Care</a>
       <a href="/growth" class="{{ 'on' if active == 'growth' }}">Growth</a>
-      <a href="/events" class="{{ 'on' if active == 'events' }}">Calendar</a>
+      <a href="/health" class="{{ 'on' if active in ('health', 'health_summary') }}">Health</a>
+      <a href="/meds" class="{{ 'on' if active == 'meds' }}">Meds</a>
       <a href="/vaccines" class="{{ 'on' if active == 'vaccines' }}">Vaccines</a>
+      <a href="/events" class="{{ 'on' if active == 'events' }}">Calendar</a>
+      <a href="/milestones" class="{{ 'on' if active == 'milestones' }}">Milestones</a>
+      <a href="/photos" class="{{ 'on' if active == 'photos' }}">Photos</a>
+      <a href="/documents" class="{{ 'on' if active == 'documents' }}">Docs</a>
       <a href="/playlists" class="{{ 'on' if active == 'playlists' }}">Videos</a>
       <a href="/knowledge" class="{{ 'on' if active == 'knowledge' }}">Knowledge</a>
-      <a href="/photos" class="{{ 'on' if active == 'photos' }}">Photos</a>
+      <a href="/stock" class="{{ 'on' if active == 'stock' }}">Stock</a>
       <a href="/settings" class="{{ 'on' if active == 'settings' }}">Settings</a>
       {% if login_enabled %}<a href="/logout">Log out</a>{% endif %}
     </nav>
