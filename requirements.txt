@@ -1,4 +1,6 @@
 fastapi>=0.115
+# opentelemetry-api 1.46.0 made get_logger() keyword-only and breaks FastAPI's built-in telemetry (500 on every page)
+opentelemetry-api!=1.46.0
 uvicorn[standard]>=0.30
 jinja2>=3.1
 python-multipart>=0.0.9
