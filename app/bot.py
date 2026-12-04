@@ -110,7 +110,7 @@ def authorized(func):
         if role == "family":
             if update.effective_message and not update.callback_query:
                 await update.effective_message.reply_text(
-                    "💛 Hi! This chat receives a weekly photo digest of the baby. Nothing else to do here."
+                    "💗 Hi! This chat receives a weekly photo digest of the baby. Nothing else to do here."
                 )
             return
         if not ok:

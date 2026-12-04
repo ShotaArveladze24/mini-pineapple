@@ -37,7 +37,7 @@
     <li class="spread">
       <div><b>{{ c.name or 'Unknown' }}</b> <span class="small muted">id {{ c.chat_id }}</span>
         {% if c.chat_id in env_ids %}<span class="pill medical">parent</span>
-        {% elif c.approved %}<span class="pill {{ 'bureaucratic' if c.role == 'family' else 'medical' }}">{{ '💛 family (weekly digest)' if c.role == 'family' else 'parent' }}</span>
+        {% elif c.approved %}<span class="pill {{ 'bureaucratic' if c.role == 'family' else 'medical' }}">{{ '💗 family (weekly digest)' if c.role == 'family' else 'parent' }}</span>
         {% else %}<span class="pill">waiting</span>{% endif %}</div>
       <div class="row">
         {% if c.chat_id in env_ids %}<span class="small muted">set in .env</span>
@@ -59,7 +59,7 @@
 </div>
 
 <div class="card">
-  <h2>💛 Family digest</h2>
+  <h2>💗 Family digest</h2>
   {% set days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'] %}
   <p class="small">Every <b>{{ days[family_weekday] }} at {{ family_hour }}:00</b>, family chats get up to 10 photos from the week
     with the baby's age, latest weight and new milestones. {{ week_photos }} photos this week · {{ family_count }} family chat{{ 's' if family_count != 1 }}.

@@ -224,7 +224,7 @@ def family_caption(s: Session, days: int = 7) -> str:
     ms = list(s.scalars(select(Milestone).where(Milestone.achieved_on >= since).order_by(Milestone.achieved_on)))
     if ms:
         lines.append("🌟 " + ", ".join(m.title for m in ms))
-    lines.append("With love 💛")
+    lines.append("With love 💗")
     return "\n".join(lines)
 
 

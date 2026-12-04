@@ -75,7 +75,7 @@ if (window.Chart) {
     data: {
       labels: d.labels,
       datasets: [
-        {label: 'Weight (kg)', data: d.weight, yAxisID: 'kg', borderColor: '#e8a317', backgroundColor: '#e8a317', spanGaps: true, tension: .3},
+        {label: 'Weight (kg)', data: d.weight, yAxisID: 'kg', borderColor: '#e8689a', backgroundColor: '#e8689a', spanGaps: true, tension: .3},
         {label: 'Height (cm)', data: d.height, yAxisID: 'cm', borderColor: '#4f8a3c', backgroundColor: '#4f8a3c', spanGaps: true, tension: .3},
         {label: 'Head (cm)', data: d.head, yAxisID: 'cm', borderColor: '#3b78b5', backgroundColor: '#3b78b5', spanGaps: true, tension: .3, hidden: d.head.filter(v => v !== null).length < 2},
       ]
@@ -93,7 +93,7 @@ if (window.Chart) {
 }
 {% if who %}
 const who = {{ who|tojson }};
-const shades = {P3: '#c2452d', P15: '#d9a441', P50: '#4f8a3c', P85: '#d9a441', P97: '#c2452d'};
+const shades = {P3: '#c2452d', P15: '#e891b4', P50: '#4f8a3c', P85: '#e891b4', P97: '#c2452d'};
 if (window.Chart) {
   for (const [metric, d] of Object.entries(who)) {
     const el = document.getElementById('who-' + metric);
