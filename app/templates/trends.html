@@ -1,0 +1,90 @@
+{% extends "base.html" %}
+{% from "_strip.html" import strip, legend %}
+{% block title %}Trends{% endblock %}
+{% block content %}
+<div class="spread">
+  <h1>📈 Trends</h1>
+  <div class="row">
+    {% for n in (7, 14, 30) %}<a class="btn tiny {{ '' if n == days else 'ghost' }}" href="/trends?days={{ n }}">{{ n }} days</a>{% endfor %}
+  </div>
+</div>
+
+<div class="card">
+  <h2>Daily average <span class="small muted">· {{ avg.days }} full day{{ 's' if avg.days != 1 }} with data (today not included)</span></h2>
+  {% if avg.days %}
+  <div class="stats">
+    <div><div class="stat">{{ fmt(avg.sleep_minutes) }}</div><div class="small muted">sleep per day<br>night {{ fmt(avg.night_minutes) }} · naps {{ fmt(avg.day_minutes) }}</div></div>
+    <div><div class="stat">{{ '%.1f'|format(avg.sleeps) }}</div><div class="small muted">sleeps per day<br>average {{ fmt(avg.avg_sleep) }} each</div></div>
+    <div><div class="stat">{{ fmt(avg.longest_sleep) }}</div><div class="small muted">longest stretch<br>(average of each day's longest)</div></div>
+    <div><div class="stat">{{ '%.1f'|format(avg.feeds) }}</div><div class="small muted">feeds per day{% if avg.avg_feed_gap %}<br>one every {{ fmt(avg.avg_feed_gap) }}{% endif %}</div></div>
+    <div><div class="stat">{{ '%.1f'|format(avg.diapers) }}</div><div class="small muted">diapers per day<br>💧 {{ '%.1f'|format(avg.wet) }} · 💩 {{ '%.1f'|format(avg.dirty) }}</div></div>
+  </div>
+  {% else %}<p class="muted" style="margin:0">Averages appear once a full day with feeds or diapers has been logged.</p>{% endif %}
+  <p class="small muted" style="margin-bottom:0">Night = {{ '%02d'|format(night[0]) }}:00–{{ '%02d'|format(night[1]) }}:00. Breast feeds less than 20 minutes apart (switching sides) count as one feed.</p>
+</div>
+
+<div class="card">
+  <h2>Sleep pattern</h2>
+  {{ legend() }}
+  <div class="strips">
+    {% for d0, bars in strips %}
+    <a class="small" href="/diary?day={{ d0.date().isoformat() }}">{{ d0.strftime('%a %d/%m') }}</a>
+    <div>{{ strip(bars, axis=loop.last) }}</div>
+    {% endfor %}
+  </div>
+</div>
+
+<div class="grid">
+  <div class="card"><h2>😴 Sleep (hours)</h2><div class="chart-box"><canvas id="c-sleep"></canvas></div></div>
+  <div class="card"><h2>🍼 Feeds</h2><div class="chart-box"><canvas id="c-feeds"></canvas></div></div>
+  <div class="card"><h2>🧷 Diapers</h2><div class="chart-box"><canvas id="c-diapers"></canvas></div></div>
+</div>
+
+<div class="card">
+  <h2>Day by day</h2>
+  <div class="table-wrap">
+  <table>
+    <tr><th>Day</th><th>Sleep</th><th>Night</th><th>Naps</th><th>Sleeps</th><th>Longest</th><th>Average</th><th>Feeds</th><th>Every</th><th>Bottle</th><th>Diapers</th><th>💧</th><th>💩</th></tr>
+    {% for d0, sm in sums %}
+    <tr>
+      <td><a href="/diary?day={{ d0.date().isoformat() }}">{{ d0.strftime('%a %d/%m') }}</a></td>
+      {% if sm.logged %}
+      <td><b>{{ fmt(sm.sleep_minutes) }}</b></td><td>{{ fmt(sm.night_minutes) }}</td><td>{{ fmt(sm.day_minutes) }}</td>
+      <td>{{ sm.sleeps }}</td><td>{{ fmt(sm.longest_sleep) if sm.longest_sleep else '' }}</td><td>{{ fmt(sm.avg_sleep) if sm.avg_sleep else '' }}</td>
+      <td><b>{{ sm.feeds }}</b></td><td>{{ fmt(sm.avg_feed_gap) if sm.avg_feed_gap else '' }}</td><td>{{ (sm.bottle_ml ~ ' ml') if sm.bottle_ml else '' }}</td>
+      <td><b>{{ sm.diapers }}</b></td><td>{{ sm.wet }}</td><td>{{ sm.dirty }}</td>
+      {% else %}<td colspan="12" class="muted">nothing logged</td>{% endif %}
+    </tr>
+    {% endfor %}
+  </table>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+<script>
+const d = {{ chart|tojson }};
+if (window.Chart) {
+  const css = getComputedStyle(document.documentElement);
+  const v = n => css.getPropertyValue(n).trim();
+  Chart.defaults.color = v('--muted');
+  Chart.defaults.borderColor = v('--line');
+  const opts = (stacked, extra = {}) => ({responsive: true, maintainAspectRatio: false, interaction: {mode: 'index', intersect: false},
+    scales: {x: {stacked}, y: {stacked, beginAtZero: true, ...extra}}, plugins: {legend: {position: 'bottom'}}});
+  new Chart(document.getElementById('c-sleep'), {type: 'bar', data: {labels: d.labels, datasets: [
+    {label: 'Night', data: d.night, backgroundColor: v('--sleep'), stack: 's'},
+    {label: 'Naps', data: d.day, backgroundColor: v('--feed'), stack: 's'},
+    {label: 'Longest stretch', data: d.longest, type: 'line', borderColor: v('--ink'), backgroundColor: v('--ink'), tension: .3, pointRadius: 3},
+  ]}, options: opts(true)});
+  new Chart(document.getElementById('c-feeds'), {type: 'bar', data: {labels: d.labels, datasets: [
+    {label: 'Feeds', data: d.feeds, backgroundColor: v('--feed'), yAxisID: 'y'},
+    {label: 'Bottle ml', data: d.bottle_ml, type: 'line', borderColor: v('--sleep'), backgroundColor: v('--sleep'), yAxisID: 'ml', tension: .3, hidden: !d.bottle_ml.some(x => x)},
+  ]}, options: {...opts(false, {ticks: {precision: 0}}), scales: {y: {beginAtZero: true, ticks: {precision: 0}}, ml: {position: 'right', beginAtZero: true, grid: {drawOnChartArea: false}, display: d.bottle_ml.some(x => x)}}}});
+  new Chart(document.getElementById('c-diapers'), {type: 'bar', data: {labels: d.labels, datasets: [
+    {label: '💧 Wet', data: d.wet, backgroundColor: v('--diaper')},
+    {label: '💩 Dirty', data: d.dirty, backgroundColor: '#b08a5a'},
+  ]}, options: opts(false, {ticks: {precision: 0}})});
+}
+</script>
+{% endblock %}

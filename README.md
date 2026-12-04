@@ -4,7 +4,9 @@ A private baby tracker for a Raspberry Pi 5: a **web app** plus the Telegram bot
 
 | Feature | Web | Telegram |
 |---|---|---|
-| Feeding (breast timer with side suggestion, bottles), diapers, sleep, pumping | Care page: one-tap buttons, today, 7-day table | `/menu` (one-tap buttons), `/feed`, `/bottle 90`, `/diaper wet`, `/sleep`, `/wake`, `/last`, `/day` |
+| Feeding (breast timer with side suggestion, bottles), diapers, sleep, pumping | Care page: one-tap buttons, 24-hour strip, log a past sleep, 7-day table | `/menu` (one-tap buttons), `/feed`, `/bottle 90`, `/diaper wet`, `/sleep`, `/wake`, `/sleep @13:10 @14:40`, `/last`, `/day` |
+| **Trends**: sleep (total, night/naps, number of sleeps, longest stretch, average), feeds per day and interval, diapers per day | Trends page (7/14/30 days): averages, sleep-pattern strips, charts, day-by-day table | `/stats`, `/stats 14` |
+| **Daily diary**: your notes with a mood, plus everything logged that day (care, meds, temperatures, appointments, growth, milestones, vaccines, photos) | Diary page per day, printable | `/diary`, `/diary yesterday`, `/diary 😊 First walk in the park` |
 | Weight, height, head circumference, **WHO percentiles** (0–24 months) | Growth page: WHO charts P3–P97, percentile per value | `/weight 4.2`, `/height 55`, `/head 37`, `/growth` |
 | Medicines: daily (vitamin D…) and as-needed (fever…), dose by weight, interval and 24 h checks | Meds page | `/meds`, `/give fever`, reminder with ✅ button |
 | Health diary: temperatures, symptoms, **printable summary for the pediatrician** | Health page + Summary | `/temp 38.2`, `/symptom cough`, `/health` |
@@ -30,6 +32,9 @@ receive the weekly photo digest.
 /menu                   → persistent buttons: 🍼 Feed · 🧷 Diaper · 😴 Sleep · 👶 Status · 📊 Today
 /breast left            → starts the timer, /stop ends it   (/breast right 12 @06:10 logs a past feed)
 /bottle 90 m -30m       → 90 ml breast milk, 30 minutes ago
+/sleep @13:10 @14:40    → logs a finished nap in one go
+/stats                  → last 7 days: sleep, feeds, diapers + daily averages
+/diary 😊 Grandma came  → adds a note to today's diary; /diary shows the whole day
 /weight 4350            → 4.35 kg today (grams or kg both work)
 /event 12/12/2026 10:30 Pediatrician visit #medical
 /deadline 31/12/2026 Register birth at the commune #bureaucratic

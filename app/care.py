@@ -6,7 +6,7 @@ import re
 import sqlite3
 from datetime import datetime, timedelta
 
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
 from . import services as svc
@@ -19,6 +19,9 @@ FEED_LABELS = {
 }
 DIAPER_LABELS = {"wet": "💧 Wet", "dirty": "💩 Dirty", "both": "💧💩 Both"}
 KIND_ICONS = {"feed": "🍼", "diaper": "🧷", "sleep": "😴", "pump": "🥛"}
+
+NIGHT_START, NIGHT_END = 19, 7  # "night" sleep = 19:00–07:00, the rest counts as naps
+FEED_SESSION_GAP = timedelta(minutes=20)  # feeds closer than this (e.g. switching breast) count as one feed
 
 OFFSET_RE = re.compile(r"^-(?:(\d+)h)?(?:(\d+)m?)?$")
 
@@ -120,6 +123,15 @@ def start_sleep(s: Session, at: datetime | None = None, source: str = "web") -> 
     return _add(s, kind="sleep", start_at=at or svc.now(), end_at=None, source=source)
 
 
+def log_sleep(s: Session, start: datetime, end: datetime, notes: str = "", source: str = "web") -> CareEvent:
+    """Log a finished sleep after the fact (e.g. 13:10–14:40)."""
+    if end <= start:
+        end += timedelta(days=1)  # 21:30–06:10 crosses midnight
+    if end - start > timedelta(hours=16):
+        raise ValueError("A single sleep can't be longer than 16 hours - check the times")
+    return _add(s, kind="sleep", start_at=start, end_at=end, notes=notes, source=source)
+
+
 def log_pump(s: Session, ml: int, at: datetime | None = None, source: str = "web") -> CareEvent:
     at = at or svc.now()
     return _add(s, kind="pump", start_at=at, end_at=at, amount_ml=ml, source=source)
@@ -156,35 +168,150 @@ def events_between(s: Session, start: datetime, end: datetime) -> list[CareEvent
     ))
 
 
-def _overlap_minutes(ev: CareEvent, start: datetime, end: datetime) -> float:
-    a = max(ev.start_at, start)
-    b = min(ev.end_at or svc.now(), end)
+def _end(ev: CareEvent) -> datetime:
+    return ev.end_at or max(svc.now(), ev.start_at)
+
+
+def _minutes(a: datetime, b: datetime) -> float:
     return max((b - a).total_seconds() / 60, 0)
+
+
+def _overlap_minutes(ev: CareEvent, start: datetime, end: datetime) -> float:
+    return _minutes(max(ev.start_at, start), min(_end(ev), end))
+
+
+def _night_minutes(a: datetime, b: datetime, day0: datetime) -> float:
+    """Minutes of [a, b) that fall in the night windows of day0 (00:00–07:00 and 19:00–24:00)."""
+    windows = ((day0, day0 + timedelta(hours=NIGHT_END)), (day0 + timedelta(hours=NIGHT_START), day0 + timedelta(days=1)))
+    return sum(_minutes(max(a, ws), min(b, we)) for ws, we in windows)
+
+
+def is_night(dt: datetime) -> bool:
+    return dt.hour >= NIGHT_START or dt.hour < NIGHT_END
+
+
+def sleeps_overlapping(s: Session, start: datetime, end: datetime) -> list[CareEvent]:
+    evs = s.scalars(
+        select(CareEvent).where(
+            CareEvent.kind == "sleep", CareEvent.start_at < end,
+            or_(CareEvent.end_at.is_(None), CareEvent.end_at > start),
+        ).order_by(CareEvent.start_at)
+    )
+    return [e for e in evs if _end(e) > start]
+
+
+def feed_sessions(feeds: list[CareEvent]) -> list[list[CareEvent]]:
+    """Group feeds that follow each other closely (left + right breast, top-up bottle) into one feed."""
+    sessions: list[list[CareEvent]] = []
+    for e in sorted(feeds, key=lambda e: e.start_at):
+        if sessions and e.start_at - _end(sessions[-1][-1]) <= FEED_SESSION_GAP:
+            sessions[-1].append(e)
+        else:
+            sessions.append([e])
+    return sessions
 
 
 def day_summary(s: Session, day_start: datetime) -> dict:
     day_end = day_start + timedelta(days=1)
-    evs = events_between(s, day_start - timedelta(hours=14), day_end)  # sleep may start the evening before
-    in_day = [e for e in evs if e.start_at >= day_start]
+    in_day = events_between(s, day_start, day_end)
     feeds = [e for e in in_day if e.kind == "feed"]
     breast = [e for e in feeds if e.detail.startswith("breast")]
     diapers = [e for e in in_day if e.kind == "diaper"]
+
+    sessions = feed_sessions(feeds)
+    starts = [ss[0].start_at for ss in sessions]
+    gaps = [_minutes(a, b) for a, b in zip(starts, starts[1:])]
+
+    sleeps = sleeps_overlapping(s, day_start, day_end)
+    sleep_total = night = 0.0
+    for e in sleeps:
+        a, b = max(e.start_at, day_start), min(_end(e), day_end)
+        sleep_total += _minutes(a, b)
+        night += _night_minutes(a, b, day_start)
+    started = [e for e in sleeps if e.start_at >= day_start]
+    finished = [_minutes(e.start_at, e.end_at) for e in started if e.end_at]
     return {
-        "feeds": len(feeds),
+        "feeds": len(sessions),
+        "feed_events": len(feeds),
+        "avg_feed_gap": sum(gaps) / len(gaps) if gaps else 0,
+        "max_feed_gap": max(gaps, default=0),
         "breast_minutes": sum(_overlap_minutes(e, day_start, day_end) for e in breast if e.end_at),
         "bottle_ml": sum(e.amount_ml or 0 for e in feeds if e.detail.startswith("bottle")),
         "bottles": sum(1 for e in feeds if e.detail.startswith("bottle")),
         "diapers": len(diapers),
         "wet": sum(1 for e in diapers if e.detail in ("wet", "both")),
         "dirty": sum(1 for e in diapers if e.detail in ("dirty", "both")),
-        "sleep_minutes": sum(_overlap_minutes(e, day_start, day_end) for e in evs if e.kind == "sleep"),
+        "sleep_minutes": sleep_total,
+        "night_minutes": night,
+        "day_minutes": sleep_total - night,
+        "sleeps": len(started),
+        "naps": sum(1 for e in started if not is_night(e.start_at)),
+        # longest uninterrupted sleep touching this day (a night sleep counts in full)
+        "longest_sleep": max((_minutes(e.start_at, e.end_at) for e in sleeps if e.end_at), default=0),
+        "avg_sleep": sum(finished) / len(finished) if finished else 0,
         "pumped_ml": sum(e.amount_ml or 0 for e in in_day if e.kind == "pump"),
+        "logged": bool(in_day or sleeps),
+        "active": bool(feeds or diapers),  # a day really tracked (used for averages)
     }
 
 
 def week_summaries(s: Session, days: int = 7) -> list[tuple[datetime, dict]]:
+    """Newest first, today included."""
     today0 = datetime.combine(svc.today(), datetime.min.time())
     return [(today0 - timedelta(days=i), day_summary(s, today0 - timedelta(days=i))) for i in range(days)]
+
+
+AVG_KEYS = ("feeds", "avg_feed_gap", "bottle_ml", "diapers", "wet", "dirty", "sleep_minutes", "night_minutes",
+            "day_minutes", "sleeps", "naps", "longest_sleep", "avg_sleep")
+
+
+def averages(summaries: list[tuple[datetime, dict]]) -> dict:
+    """Daily averages over complete days with feeds or diapers logged (today is left out: it isn't over)."""
+    today0 = datetime.combine(svc.today(), datetime.min.time())
+    days = [sm for d0, sm in summaries if d0 < today0 and sm["active"]]
+    out = {k: (sum(sm[k] for sm in days) / len(days) if days else 0) for k in AVG_KEYS}
+    out["days"] = len(days)
+    return out
+
+
+def day_strip(s: Session, day0: datetime) -> list[dict]:
+    """Bars for a 24-hour strip: sleep blocks, breast feeds, bottle/diaper ticks (left/width in % of the day)."""
+    day1 = day0 + timedelta(days=1)
+    pct = lambda dt: round(max(min((dt - day0).total_seconds() / 864, 100), 0), 2)  # 86400 s = 100 %
+    out = []
+    for e in sleeps_overlapping(s, day0, day1):
+        a, b = max(e.start_at, day0), min(_end(e), day1)
+        out.append({"kind": "sleep", "left": pct(a), "width": max(pct(b) - pct(a), 0.3),
+                    "title": f"😴 {e.start_at:%H:%M}–{_end(e):%H:%M} ({fmt_duration(_minutes(e.start_at, _end(e)))})"
+                             + ("" if e.end_at else " sleeping")})
+    for e in events_between(s, day0, day1):
+        if e.kind == "feed":
+            width = max(pct(min(_end(e), day1)) - pct(e.start_at), 0.5) if e.detail.startswith("breast") else 0.5
+            out.append({"kind": "feed", "left": pct(e.start_at), "width": width, "title": describe(e)})
+        elif e.kind == "diaper":
+            out.append({"kind": "diaper", "left": pct(e.start_at), "width": 0.5, "title": describe(e)})
+    return out
+
+
+def stats_text(s: Session, days: int = 7) -> str:
+    sums = week_summaries(s, days)
+    avg = averages(sums)
+    lines = [f"📈 Last {days} days (newest first)", "Day · 🍼 feeds · 🧷 diapers · 😴 sleep (sleeps, longest)"]
+    for d0, sm in sums:
+        if not sm["logged"]:
+            lines.append(f"{d0:%a %d/%m} · —")
+            continue
+        lines.append(f"{d0:%a %d/%m} · 🍼 {sm['feeds']} · 🧷 {sm['diapers']} · 😴 {fmt_duration(sm['sleep_minutes'])}"
+                     f" ({sm['sleeps']}×, longest {fmt_duration(sm['longest_sleep'])})")
+    if avg["days"]:
+        lines += [
+            "", f"Average per day ({avg['days']} full days):",
+            f"🍼 {avg['feeds']:.1f} feeds, one every {fmt_duration(avg['avg_feed_gap'])}" if avg["avg_feed_gap"] else f"🍼 {avg['feeds']:.1f} feeds",
+            f"🧷 {avg['diapers']:.1f} diapers (💧 {avg['wet']:.1f} · 💩 {avg['dirty']:.1f})",
+            f"😴 {fmt_duration(avg['sleep_minutes'])}: night {fmt_duration(avg['night_minutes'])}, naps {fmt_duration(avg['day_minutes'])}",
+            f"   {avg['sleeps']:.1f} sleeps, average {fmt_duration(avg['avg_sleep'])}, longest {fmt_duration(avg['longest_sleep'])}",
+        ]
+    return "\n".join(lines)
 
 
 def describe(ev: CareEvent) -> str:
@@ -234,10 +361,14 @@ def day_text(s: Session, day_offset: int = 0) -> str:
     lines = [
         f"📊 {title} ({day0:%a %d/%m})",
         f"🍼 Feeds: {sm['feeds']}" + (f" · breast {fmt_duration(sm['breast_minutes'])}" if sm["breast_minutes"] else "")
-        + (f" · bottles {sm['bottles']} ({sm['bottle_ml']} ml)" if sm["bottles"] else ""),
+        + (f" · bottles {sm['bottles']} ({sm['bottle_ml']} ml)" if sm["bottles"] else "")
+        + (f" · every {fmt_duration(sm['avg_feed_gap'])}" if sm["avg_feed_gap"] else ""),
         f"🧷 Diapers: {sm['diapers']} (💧 {sm['wet']} · 💩 {sm['dirty']})",
-        f"😴 Sleep: {fmt_duration(sm['sleep_minutes'])}",
+        f"😴 Sleep: {fmt_duration(sm['sleep_minutes'])} (night {fmt_duration(sm['night_minutes'])}, naps {fmt_duration(sm['day_minutes'])})",
     ]
+    if sm["sleeps"] or sm["longest_sleep"]:
+        lines.append(f"   {sm['sleeps']} sleeps · longest {fmt_duration(sm['longest_sleep'])}"
+                     + (f" · average {fmt_duration(sm['avg_sleep'])}" if sm["avg_sleep"] else ""))
     if sm["pumped_ml"]:
         lines.append(f"🥛 Pumped: {sm['pumped_ml']} ml")
     evs = [e for e in events_between(s, day0, day0 + timedelta(days=1))]

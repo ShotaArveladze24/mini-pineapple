@@ -1,0 +1,76 @@
+{% extends "base.html" %}
+{% from "_strip.html" import strip, legend %}
+{% block title %}Diary{% endblock %}
+{% block content %}
+<div class="spread">
+  <h1>📔 {{ 'Today' if day == today else 'Diary' }} <span class="muted small">{{ title }}</span></h1>
+  <div class="row no-print">
+    <a class="btn ghost tiny" href="/diary?day={{ prev_day.isoformat() }}">← Previous</a>
+    {% if day < today %}<a class="btn ghost tiny" href="/diary?day={{ next_day.isoformat() }}">Next →</a>
+    <a class="btn ghost tiny" href="/diary">Today</a>{% endif %}
+    <form class="inline" method="get" action="/diary"><input type="date" name="day" value="{{ day.isoformat() }}" max="{{ today.isoformat() }}" onchange="this.form.submit()" aria-label="Go to day" style="width:auto"></form>
+    <button class="ghost tiny" onclick="window.print()">🖨 Print</button>
+  </div>
+</div>
+
+<div class="card">
+  <div class="stats">
+    <div><div class="stat">{{ summary.feeds }}</div><div class="small muted">feeds{% if summary.avg_feed_gap %} · every {{ fmt(summary.avg_feed_gap) }}{% endif %}</div></div>
+    <div><div class="stat">{{ summary.diapers }}</div><div class="small muted">diapers · 💧 {{ summary.wet }} · 💩 {{ summary.dirty }}</div></div>
+    <div><div class="stat">{{ fmt(summary.sleep_minutes) }}</div><div class="small muted">sleep · night {{ fmt(summary.night_minutes) }} · naps {{ fmt(summary.day_minutes) }}</div></div>
+    <div><div class="stat">{{ summary.sleeps }}</div><div class="small muted">sleeps{% if summary.longest_sleep %} · longest {{ fmt(summary.longest_sleep) }}{% endif %}</div></div>
+  </div>
+  <div style="margin-top:.8rem">{{ legend() }}{{ strip(bars) }}</div>
+</div>
+
+<div class="grid-2">
+  <div class="card">
+    <h2>Timeline</h2>
+    {% if items %}
+    <ul class="timeline">
+      {% for i in items %}
+      <li class="{{ i.kind }}{{ ' fever' if i.fever }}">
+        <span class="t">{{ i.at.strftime('%H:%M') if i.at else '' }}</span>
+        <span>{{ i.icon }}</span>
+        <span class="txt">{% if i.kind == 'photo' %}<a href="/media/photo/{{ i.id }}">{{ i.text }}</a>{% else %}{{ i.text }}{% endif %}</span>
+        <span>{% if i.kind == 'note' %}<form class="inline no-print" method="post" action="/diary/{{ i.id }}/delete" onsubmit="return confirm('Delete this note?')"><button class="danger tiny" aria-label="Delete note">✕</button></form>{% endif %}</span>
+      </li>
+      {% endfor %}
+    </ul>
+    {% else %}<p class="muted">Nothing logged on this day.</p>{% endif %}
+  </div>
+
+  <div>
+    <div class="card no-print">
+      <h2>Add a note</h2>
+      <form method="post" action="/diary" class="stack">
+        <input type="hidden" name="day" value="{{ day.isoformat() }}">
+        <div class="moods" role="radiogroup" aria-label="Mood">
+          {% for m, name in moods.items() %}<label title="{{ name }}"><input type="radio" name="mood" value="{{ m }}"><span>{{ m }}</span></label>{% endfor %}
+        </div>
+        <textarea name="text" rows="4" placeholder="How was the day? First bath, visit from grandma, very fussy in the evening…" aria-label="Note"></textarea>
+        <div class="row">
+          <label class="small muted" for="note-time">Time</label>
+          <input id="note-time" name="time" type="time" style="width:auto" value="{{ now.strftime('%H:%M') if day == today else '' }}">
+          <button>Save note</button>
+        </div>
+      </form>
+      <p class="small muted" style="margin-bottom:0">Telegram: <code>/diary 😊 First walk in the park</code> adds a note, <code>/diary</code> shows today.</p>
+    </div>
+
+    {% if photos %}
+    <div class="card">
+      <h2>Photos</h2>
+      <div class="gallery">
+        {% for p in photos %}<figure><a href="/media/photo/{{ p.id }}"><img src="/media/thumb/{{ p.id }}" alt="{{ p.caption }}" loading="lazy"></a>{% if p.caption %}<figcaption>{{ p.caption }}</figcaption>{% endif %}</figure>{% endfor %}
+      </div>
+    </div>
+    {% endif %}
+
+    <div class="card no-print">
+      <h2>More</h2>
+      <p class="small" style="margin:0"><a href="/care?day={{ day.isoformat() }}">🍼 Edit this day's care log</a> · <a href="/trends">📈 Trends</a></p>
+    </div>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,14 @@
+{# 24-hour strip: sleep blocks, feeds and diapers. bars = care.day_strip(...) #}
+{% macro strip(bars, axis=true) %}
+<div class="strip" role="img" aria-label="Sleep, feeds and diapers over 24 hours">
+  {% for h in (6, 12, 18) %}<span class="strip-hour" style="left:{{ h * 100 / 24 }}%"></span>{% endfor %}
+  {% for b in bars %}<span class="strip-bar {{ b.kind }}" style="left:{{ b.left }}%;width:{{ b.width }}%" title="{{ b.title }}"></span>{% endfor %}
+</div>
+{% if axis %}<div class="strip-axis small muted"><span>00</span><span>06</span><span>12</span><span>18</span><span>24</span></div>{% endif %}
+{% endmacro %}
+
+{% macro legend() %}
+<div class="row small muted strip-legend">
+  <span><i class="dot sleep"></i>Sleep</span><span><i class="dot feed"></i>Feed</span><span><i class="dot diaper"></i>Diaper</span>
+</div>
+{% endmacro %}

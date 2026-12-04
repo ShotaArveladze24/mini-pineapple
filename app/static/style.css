@@ -156,7 +156,33 @@ th { color: var(--muted); font-weight: 500; font-size: .85rem; border-top: 0; }
   .pill.st-overdue { background: #3a1f1a; border-color: #5a2d24; color: #f0a593; }
 }
 
-/* print (vaccination record) */
+/* 24-hour strip (care, diary, trends) */
+:root { --sleep: #8e7cc3; --feed: #e8689a; --diaper: #4f9fb8; }
+@media (prefers-color-scheme: dark) { :root { --sleep: #a898dc; --feed: #f48fb1; --diaper: #7cc4da; } }
+.strip { position: relative; height: 22px; background: var(--bg); border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
+.strip-hour { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--line); }
+.strip-bar { position: absolute; top: 3px; bottom: 3px; border-radius: 3px; min-width: 3px; }
+.strip-bar.sleep { background: var(--sleep); top: 2px; bottom: 2px; }
+.strip-bar.feed { background: var(--feed); top: 7px; bottom: 7px; }
+.strip-bar.diaper { background: var(--diaper); top: 0; bottom: 14px; width: 3px !important; }
+.strip-axis { display: flex; justify-content: space-between; margin-top: .15rem; }
+.strip-legend { gap: 1rem; margin-bottom: .4rem; }
+.dot { display: inline-block; width: .7rem; height: .7rem; border-radius: 3px; margin-right: .3rem; vertical-align: -1px; }
+.dot.sleep { background: var(--sleep); } .dot.feed { background: var(--feed); } .dot.diaper { background: var(--diaper); }
+.strips { display: grid; grid-template-columns: max-content 1fr; gap: .35rem .7rem; align-items: center; }
+.stats { display: flex; flex-wrap: wrap; gap: 1.5rem; }
+.timeline { list-style: none; padding: 0; margin: 0; }
+.timeline li { display: grid; grid-template-columns: 3.2rem 1.6rem 1fr auto; gap: .4rem; padding: .4rem 0; border-top: 1px solid var(--line); align-items: start; }
+.timeline .t { color: var(--muted); font-variant-numeric: tabular-nums; }
+.timeline li.note { background: color-mix(in srgb, var(--accent) 10%, transparent); border-radius: 8px; }
+.timeline li.fever .txt { color: var(--red); font-weight: 600; }
+.moods { display: flex; gap: .3rem; flex-wrap: wrap; }
+.moods label { cursor: pointer; font-size: 1.4rem; padding: .1rem .35rem; border-radius: 8px; border: 1px solid transparent; }
+.moods input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.moods input:checked + span { outline: 2px solid var(--accent-strong); border-radius: 6px; }
+.moods input:focus-visible + span { outline: 2px dashed var(--accent-strong); border-radius: 6px; }
+
+/* print (vaccination record, diary) */
 @media print {
   :root { --bg: #fff; --card: #fff; --ink: #000; --muted: #444; --line: #bbb; color-scheme: light; }
   header.top, .no-print, details { display: none !important; }

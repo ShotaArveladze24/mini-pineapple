@@ -240,3 +240,15 @@ class StockItem(Base):
     consume_on: Mapped[str] = mapped_column(String(20), default="")  # "diaper": -1 per diaper logged
     alerted: Mapped[bool] = mapped_column(Boolean, default=False)
     notes: Mapped[str] = mapped_column(Text, default="")
+
+
+class DiaryEntry(Base):
+    """A free-text note in the daily diary (the rest of the diary is built from the other logs)."""
+
+    __tablename__ = "diary_entry"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    at: Mapped[datetime] = mapped_column(DateTime, index=True)
+    text: Mapped[str] = mapped_column(Text, default="")
+    mood: Mapped[str] = mapped_column(String(10), default="")  # emoji, see diary.MOODS
+    source: Mapped[str] = mapped_column(String(20), default="web")
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=_now)

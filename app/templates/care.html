@@ -1,7 +1,11 @@
 {% extends "base.html" %}
+{% from "_strip.html" import strip, legend %}
 {% block title %}Care{% endblock %}
 {% block content %}
-<h1>🍼 Feeding, sleep &amp; diapers</h1>
+<div class="spread">
+  <h1>🍼 Feeding, sleep &amp; diapers</h1>
+  <div class="row"><a class="btn ghost tiny" href="/trends">📈 Trends</a><a class="btn ghost tiny" href="/diary">📔 Diary</a></div>
+</div>
 
 <div class="grid">
   <div class="card">
@@ -46,6 +50,14 @@
         <button class="ghost" name="action" value="pump">🥛 Pumped</button>
       </div>
     </form>
+    <details style="margin-top:.6rem">
+      <summary class="small">😴 Log a past sleep (from – to)</summary>
+      <form method="post" action="/care/action" class="fields" style="margin-top:.5rem">
+        <div><label for="sl-from">Fell asleep</label><input id="sl-from" type="datetime-local" name="at" required></div>
+        <div><label for="sl-to">Woke up</label><input id="sl-to" type="datetime-local" name="until" required></div>
+        <div><button name="action" value="sleep_log">Save sleep</button></div>
+      </form>
+    </details>
     <p class="small muted" style="margin-bottom:0">Telegram: <code>/feed</code>, <code>/bottle 90</code>, <code>/diaper wet</code>, <code>/sleep</code>, <code>/wake</code>, <code>/last</code>, <code>/menu</code> for one-tap buttons.</p>
   </div>
 </div>
@@ -58,12 +70,14 @@
       {% if day < today %}<a class="btn ghost tiny" href="/care?day={{ next_day.isoformat() }}">Next →</a>{% endif %}
     </div>
   </div>
-  <div class="row" style="gap:1.5rem; margin-bottom:.6rem">
-    <div><div class="stat">{{ summary.feeds }}</div><div class="small muted">feeds{% if summary.breast_minutes %} · {{ fmt(summary.breast_minutes) }} breast{% endif %}{% if summary.bottles %} · {{ summary.bottle_ml }} ml{% endif %}</div></div>
+  <div class="stats" style="margin-bottom:.8rem">
+    <div><div class="stat">{{ summary.feeds }}</div><div class="small muted">feeds{% if summary.avg_feed_gap %} · every {{ fmt(summary.avg_feed_gap) }}{% endif %}{% if summary.breast_minutes %} · {{ fmt(summary.breast_minutes) }} breast{% endif %}{% if summary.bottles %} · {{ summary.bottle_ml }} ml{% endif %}</div></div>
     <div><div class="stat">{{ summary.diapers }}</div><div class="small muted">diapers · 💧 {{ summary.wet }} · 💩 {{ summary.dirty }}</div></div>
-    <div><div class="stat">{{ fmt(summary.sleep_minutes) }}</div><div class="small muted">sleep</div></div>
+    <div><div class="stat">{{ fmt(summary.sleep_minutes) }}</div><div class="small muted">sleep · night {{ fmt(summary.night_minutes) }} · naps {{ fmt(summary.day_minutes) }}</div></div>
+    <div><div class="stat">{{ summary.sleeps }}</div><div class="small muted">sleeps{% if summary.longest_sleep %} · longest {{ fmt(summary.longest_sleep) }}{% endif %}{% if summary.avg_sleep %} · avg {{ fmt(summary.avg_sleep) }}{% endif %}</div></div>
     {% if summary.pumped_ml %}<div><div class="stat">{{ summary.pumped_ml }}</div><div class="small muted">ml pumped</div></div>{% endif %}
   </div>
+  <div style="margin-bottom:.6rem">{{ legend() }}{{ strip(bars) }}</div>
   {% if events %}
   <ul class="list">
     {% for e in events %}
@@ -75,14 +89,15 @@
 </div>
 
 <div class="card">
-  <h2>Last 7 days</h2>
+  <div class="spread"><h2>Last 7 days</h2><a class="small" href="/trends">More in 📈 Trends →</a></div>
   <div class="table-wrap">
   <table>
-    <tr><th>Day</th><th>Feeds</th><th>Breast</th><th>Bottle</th><th>Diapers</th><th>💧</th><th>💩</th><th>Sleep</th></tr>
+    <tr><th>Day</th><th>Feeds</th><th>Breast</th><th>Bottle</th><th>Diapers</th><th>💧</th><th>💩</th><th>Sleep</th><th>Sleeps</th><th>Longest</th></tr>
     {% for d0, sm in week %}
     <tr><td><a href="/care?day={{ d0.date().isoformat() }}">{{ d0.strftime('%a %d/%m') }}</a></td><td>{{ sm.feeds }}</td>
       <td>{{ fmt(sm.breast_minutes) if sm.breast_minutes else '' }}</td><td>{{ (sm.bottle_ml ~ ' ml') if sm.bottle_ml else '' }}</td>
-      <td>{{ sm.diapers }}</td><td>{{ sm.wet }}</td><td>{{ sm.dirty }}</td><td>{{ fmt(sm.sleep_minutes) }}</td></tr>
+      <td>{{ sm.diapers }}</td><td>{{ sm.wet }}</td><td>{{ sm.dirty }}</td><td>{{ fmt(sm.sleep_minutes) }}</td>
+      <td>{{ sm.sleeps }}</td><td>{{ fmt(sm.longest_sleep) if sm.longest_sleep else '' }}</td></tr>
     {% endfor %}
   </table>
   </div>

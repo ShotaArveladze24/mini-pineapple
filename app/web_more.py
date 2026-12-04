@@ -12,13 +12,14 @@ from fastapi import APIRouter, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import FileResponse
 from sqlalchemy import select
 
-from . import care, extras, meds
+from . import care, diary, extras, meds
 from . import services as svc
 from . import vaccines as vx
 from .config import settings
 from .db import SessionLocal
 from .models import (
     CareEvent,
+    DiaryEntry,
     Document,
     HealthEntry,
     Measurement,
@@ -60,7 +61,7 @@ def care_page(request: Request, s: DB, day: str = ""):
         request, "care.html", st=care.status(s), now=svc.now(), day=d, today=svc.today(),
         summary=care.day_summary(s, day0), events=care.events_between(s, day0, day0 + timedelta(days=1)),
         week=care.week_summaries(s), describe=care.describe, ago=care.ago, fmt=care.fmt_duration,
-        feed_labels=care.FEED_LABELS, diaper_labels=care.DIAPER_LABELS,
+        feed_labels=care.FEED_LABELS, diaper_labels=care.DIAPER_LABELS, bars=care.day_strip(s, day0),
         prev_day=d - timedelta(days=1), next_day=d + timedelta(days=1),
     )
 
@@ -70,11 +71,21 @@ def care_action(
     s: DB,
     action: Annotated[str, Form()],
     at: Annotated[str, Form()] = "",
+    until: Annotated[str, Form()] = "",
     ml: Annotated[str, Form()] = "",
     minutes: Annotated[str, Form()] = "",
     notes: Annotated[str, Form()] = "",
 ):
     when = _dt(at)
+    if action == "sleep_log":
+        end = _dt(until)
+        if not when or not end:
+            raise HTTPException(400, "Enter when the sleep started and ended")
+        try:
+            ev = care.log_sleep(s, when, end, notes)
+        except ValueError as exc:
+            raise HTTPException(400, str(exc))
+        return go(f"/care?day={ev.start_at.date().isoformat()}")
     if action in ("breast_left", "breast_right"):
         side = action.split("_")[1]
         if minutes.strip():
@@ -109,6 +120,77 @@ def care_delete(s: DB, eid: int):
     s.delete(ev)
     s.commit()
     return go(f"/care?day={day}")
+
+
+# ---------------------------------------------------------------- trends
+
+@router.get("/trends")
+def trends_page(request: Request, s: DB, days: int = 7):
+    days = days if days in (7, 14, 30) else 7
+    sums = list(reversed(care.week_summaries(s, days)))  # oldest first, for charts
+    chart = {
+        "labels": [d0.strftime("%a %d/%m") for d0, _ in sums],
+        "night": [round(sm["night_minutes"] / 60, 2) for _, sm in sums],
+        "day": [round(sm["day_minutes"] / 60, 2) for _, sm in sums],
+        "sleeps": [sm["sleeps"] for _, sm in sums],
+        "longest": [round(sm["longest_sleep"] / 60, 2) for _, sm in sums],
+        "feeds": [sm["feeds"] for _, sm in sums],
+        "bottle_ml": [sm["bottle_ml"] for _, sm in sums],
+        "wet": [sm["wet"] for _, sm in sums],
+        "dirty": [sm["dirty"] for _, sm in sums],
+    }
+    strips = [(d0, care.day_strip(s, d0)) for d0, _ in reversed(sums)]  # newest first
+    return render(
+        request, "trends.html", days=days, sums=list(reversed(sums)), avg=care.averages(sums), chart=chart,
+        strips=strips, fmt=care.fmt_duration, night=(care.NIGHT_START, care.NIGHT_END),
+    )
+
+
+# ---------------------------------------------------------------- daily diary
+
+@router.get("/diary")
+def diary_page(request: Request, s: DB, day: str = ""):
+    d = _date(day, svc.today())
+    day0 = datetime.combine(d, datetime.min.time())
+    items = diary.timeline(s, d)
+    return render(
+        request, "diary.html", day=d, today=svc.today(), title=diary.title(s, d), summary=care.day_summary(s, day0),
+        items=items, notes=[i for i in items if i["kind"] == "note"], photos=diary.photos(s, d),
+        bars=care.day_strip(s, day0), moods=diary.MOODS, fmt=care.fmt_duration,
+        prev_day=d - timedelta(days=1), next_day=d + timedelta(days=1), now=svc.now(),
+    )
+
+
+@router.post("/diary")
+def diary_add(
+    s: DB,
+    text: Annotated[str, Form()] = "",
+    mood: Annotated[str, Form()] = "",
+    day: Annotated[str, Form()] = "",
+    time: Annotated[str, Form()] = "",
+):
+    d = _date(day, svc.today())
+    if time.strip():
+        try:
+            at = datetime.combine(d, svc.parse_time(time))
+        except ValueError as exc:
+            raise HTTPException(400, str(exc))
+    else:
+        at = svc.now() if d == svc.today() else datetime.combine(d, datetime.min.time()).replace(hour=12)
+    try:
+        diary.add_entry(s, text, at, mood)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc))
+    return go(f"/diary?day={d.isoformat()}")
+
+
+@router.post("/diary/{nid}/delete")
+def diary_delete(s: DB, nid: int):
+    n = get_or_404(s, DiaryEntry, nid)
+    day = n.at.date().isoformat()
+    s.delete(n)
+    s.commit()
+    return go(f"/diary?day={day}")
 
 
 # ---------------------------------------------------------------- medicines

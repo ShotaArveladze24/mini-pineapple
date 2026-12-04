@@ -4,11 +4,12 @@ from __future__ import annotations
 
 import asyncio
 import re
+from datetime import timedelta
 
 from telegram import InlineKeyboardButton, InlineKeyboardMarkup, KeyboardButton, ReplyKeyboardMarkup, ReplyKeyboardRemove, Update
 from telegram.ext import Application, CallbackQueryHandler, CommandHandler, ContextTypes, MessageHandler, filters
 
-from . import care, extras, meds
+from . import care, diary, extras, meds
 from . import services as svc
 from .bot import authorized, reply
 from .config import settings
@@ -19,7 +20,13 @@ HELP_MORE = """
 <b>Care</b>  (add a time: <code>@14:30</code> or <code>-20m</code>)
 /feed — buttons · /breast left [min] · /bottle 90 [f|m] · /stop
 /diaper wet|dirty|both · /sleep · /wake · /pump 120
+/sleep @13:10 @14:40 — log a past sleep
 /last — status · /day — today's summary · /menu — one-tap buttons
+/stats [7|14|30] — sleep, feeds and diapers per day, with averages
+
+<b>Daily diary</b>
+/diary — today's diary (notes + everything logged) · /diary yesterday · /diary 03/12
+/diary 😊 <i>First walk in the park</i> — add a note (start with 😊 😌 😐 😢 😴 🤒 for the mood)
 
 <b>Health</b>
 /temp 38.2 [notes] · /symptom cough, runny nose · /health
@@ -34,10 +41,11 @@ Send a PDF/file, or a photo with caption <code>#doc Insurance card</code> · /do
 
 MENU = ReplyKeyboardMarkup(
     [[KeyboardButton("🍼 Feed"), KeyboardButton("🧷 Diaper"), KeyboardButton("😴 Sleep")],
-     [KeyboardButton("👶 Status"), KeyboardButton("📊 Today")]],
+     [KeyboardButton("👶 Status"), KeyboardButton("📊 Today"), KeyboardButton("📔 Diary")]],
     resize_keyboard=True, is_persistent=True,
 )
-MENU_TEXTS = {"🍼 Feed", "🧷 Diaper", "😴 Sleep", "👶 Status", "📊 Today"}
+MENU_TEXTS = {"🍼 Feed", "🧷 Diaper", "😴 Sleep", "👶 Status", "📊 Today", "📔 Diary"}
+DATE_ARG_RE = re.compile(r"^\d{1,2}[/.]\d{1,2}(?:[/.]\d{2,4})?$")
 
 
 def _src() -> str:
@@ -139,10 +147,25 @@ async def cmd_diaper(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None
 
 @authorized
 async def cmd_sleep(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
-    when, _ = care.split_when(context.args or [])
+    args = context.args or []
+    times = [t for t in (care.parse_when_token(a) for a in args if a[:1] in "@-") if t]
     with SessionLocal() as s:
-        ev = care.start_sleep(s, when, _src())
-    await reply(update, f"😴 Sleep started at {ev.start_at:%H:%M}. /wake when the baby wakes up.")
+        if len(times) >= 2:  # /sleep @13:10 @14:40 -> finished sleep
+            start, end = times[0], times[1]
+            if start > end and start - end < timedelta(hours=12) and start.date() == end.date():
+                start, end = end, start  # times given in the wrong order
+            elif start.date() > end.date():
+                start -= timedelta(days=1)  # @22:00 @06:00: 22:00 was the evening before
+            try:
+                ev = care.log_sleep(s, start, end, source=_src())
+            except ValueError as exc:
+                await reply(update, f"❌ {exc}")
+                return
+            await reply(update, f"✅ {care.describe(ev)}")
+            return
+        ev = care.start_sleep(s, times[0] if times else None, _src())
+    await reply(update, f"😴 Sleep started at {ev.start_at:%H:%M}. /wake when the baby wakes up.\n"
+                        "Already over? /sleep @13:10 @14:40 logs it in one go.")
 
 
 @authorized
@@ -184,6 +207,40 @@ async def cmd_yesterday(update: Update, context: ContextTypes.DEFAULT_TYPE) -> N
 
 
 @authorized
+async def cmd_stats(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    days = int(context.args[0]) if context.args and context.args[0].isdigit() else 7
+    days = min(max(days, 1), 31)
+    with SessionLocal() as s:
+        await reply(update, care.stats_text(s, days))
+
+
+@authorized
+async def cmd_diary(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    parts = (update.effective_message.text or "").split(maxsplit=1)
+    text = parts[1].strip() if len(parts) > 1 else ""
+    day = svc.today()
+    if text.lower() in ("yesterday", "ieri"):
+        day, text = day - timedelta(days=1), ""
+    elif text.lower() in ("today", "oggi"):
+        text = ""
+    elif DATE_ARG_RE.match(text):
+        try:
+            day, text = svc.parse_date(text), ""
+        except ValueError:
+            pass
+    with SessionLocal() as s:
+        if text:
+            try:
+                e = diary.add_entry(s, text, source=_src())
+            except ValueError as exc:
+                await reply(update, f"❌ {exc}")
+                return
+            await reply(update, f"📔 Saved in today's diary at {e.at:%H:%M}{(' ' + e.mood) if e.mood else ''}. /diary shows the whole day.")
+            return
+        await reply(update, diary.diary_text(s, day))
+
+
+@authorized
 async def on_menu_text(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     text = update.effective_message.text
     if text == "🍼 Feed":
@@ -205,6 +262,9 @@ async def on_menu_text(update: Update, context: ContextTypes.DEFAULT_TYPE) -> No
     elif text == "📊 Today":
         with SessionLocal() as s:
             await reply(update, care.day_text(s))
+    elif text == "📔 Diary":
+        with SessionLocal() as s:
+            await reply(update, diary.diary_text(s, svc.today()))
 
 
 @authorized
@@ -472,6 +532,7 @@ def register(app: Application) -> None:
         ("bottle", "biberon"): cmd_bottle, ("stop",): cmd_stop, ("diaper", "pannolino"): cmd_diaper,
         ("sleep", "nanna"): cmd_sleep, ("wake", "sveglia"): cmd_wake, ("pump", "tiralatte"): cmd_pump,
         ("last", "ultimo"): cmd_last, ("day",): cmd_day, ("yesterday", "ieri"): cmd_yesterday,
+        ("stats", "statistiche"): cmd_stats, ("diary", "diario"): cmd_diary,
         ("meds",): cmd_meds, ("give",): cmd_give, ("temp", "febbre"): cmd_temp, ("symptom",): cmd_symptom,
         ("health",): cmd_health, ("milestone",): cmd_milestone, ("docs",): cmd_docs, ("doc",): cmd_doc,
         ("stock",): cmd_stock,
@@ -487,6 +548,7 @@ def register(app: Application) -> None:
 COMMANDS_MORE = [
     ("menu", "One-tap care buttons"), ("feed", "Log a feed"), ("diaper", "Log a diaper"), ("sleep", "Baby fell asleep"),
     ("wake", "Baby woke up"), ("last", "Last feed, diaper, sleep"), ("day", "Today's care summary"),
+    ("diary", "Daily diary, or add a note"), ("stats", "Sleep, feeds, diapers per day"),
     ("temp", "Record a temperature"), ("symptom", "Record symptoms"), ("health", "Health diary"),
     ("meds", "Medicines"), ("give", "Log a medicine dose"), ("milestone", "Record a milestone"),
     ("docs", "List documents"), ("stock", "Stock levels"),

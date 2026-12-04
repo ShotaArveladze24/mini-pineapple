@@ -13,7 +13,9 @@
     <a class="brand" href="/">🍍 Mini Pineapple</a>
     <nav class="main">
       <a href="/" class="{{ 'on' if active == 'dashboard' }}">Home</a>
+      <a href="/diary" class="{{ 'on' if active == 'diary' }}">Diary</a>
       <a href="/care" class="{{ 'on' if active == 'care' }}">Care</a>
+      <a href="/trends" class="{{ 'on' if active == 'trends' }}">Trends</a>
       <a href="/growth" class="{{ 'on' if active == 'growth' }}">Growth</a>
       <a href="/health" class="{{ 'on' if active in ('health', 'health_summary') }}">Health</a>
       <a href="/meds" class="{{ 'on' if active == 'meds' }}">Meds</a>
