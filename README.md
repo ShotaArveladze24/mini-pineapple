@@ -47,14 +47,27 @@ receive the weekly photo digest.
 
 Requires Raspberry Pi OS (Bookworm or newer, 64-bit), which already has Python 3.11+.
 
-1. **Copy the folder** to the Pi from Windows PowerShell, leaving out the Windows virtualenv and local data (replace `pi` with your Pi user name). This also copies your `.env` with the token:
+1. **Get the code onto the Pi.** Choose one:
+
+   **A. From GitHub (recommended, easy updates).** The repository is private, so the Pi must sign in to GitHub once.
+   On the Pi (`ssh pi@raspberrypi.local`):
+   ```bash
+   sudo apt update && sudo apt install -y git gh
+   gh auth login          # GitHub.com → HTTPS → Yes (authenticate Git) → Login with a web browser
+   git clone https://github.com/ShotaArveladze24/mini-pineapple.git ~/mini-pineapple
+   cp ~/mini-pineapple/.env.example ~/mini-pineapple/.env
+   ```
+   `gh auth login` shows an 8-character code: open <https://github.com/login/device> on your phone or PC, enter it and approve.
+   `.env` is not on GitHub (it holds the token), so you create it here and fill it in at step 2.
+
+   **B. Copy from your PC** (Windows PowerShell). This also copies your `.env` with the token:
    ```powershell
    tar -czf $env:TEMP\mini-pineapple.tgz --exclude=.venv --exclude=.git --exclude=mini-pineapple/data --exclude=__pycache__ -C E:\CLAUDE_Projects mini-pineapple
    scp $env:TEMP\mini-pineapple.tgz pi@raspberrypi.local:~/
    ssh pi@raspberrypi.local "tar -xzf mini-pineapple.tgz"
    ```
    Use `--exclude=mini-pineapple/data`, not `--exclude=data`: the short form would also drop `app/data/who_lms.json` (WHO curves).
-2. **Check `.env`** on the Pi (`nano ~/mini-pineapple/.env`):
+2. **Fill in `.env`** on the Pi (`nano ~/mini-pineapple/.env`, save with Ctrl+O, Enter, exit with Ctrl+X):
    - `TELEGRAM_BOT_TOKEN`: the token from @BotFather
    - `APP_PASSWORD`: the web login password (**change `change-me`**)
    - `TZ_NAME` (default `Europe/Zurich`), `DAILY_DIGEST_HOUR`
@@ -70,9 +83,11 @@ Requires Raspberry Pi OS (Bookworm or newer, 64-bit), which already has Python 3
 and restarts within 5 seconds if it crashes. You don't need to log in or keep a terminal open. Test it with `sudo reboot`
 and open the site again after about a minute.
 
-**Updating later:** copy the new version with the commands from step 1, adding `--exclude=mini-pineapple/.env` to the `tar`
-line so the `.env` you edited on the Pi is kept (the `data/` folder on the Pi is never touched). Then run
-`bash deploy/install.sh` again: it reinstalls dependencies and restarts the service.
+**Updating later:**
+- Installed from GitHub (A): run `cd ~/mini-pineapple && bash deploy/update.sh`. It backs up the data, downloads the latest
+  version with `git pull`, reinstalls dependencies and restarts the service. `.env` and `data/` are kept.
+- Copied from the PC (B): repeat step 1B, adding `--exclude=mini-pineapple/.env` to the `tar` line so the `.env` on the Pi
+  is kept, then run `bash deploy/install.sh` again.
 
 Useful commands:
 
