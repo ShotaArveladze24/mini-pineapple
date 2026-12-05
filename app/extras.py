@@ -222,9 +222,9 @@ def week_photos(s: Session, days: int = 7, limit: int = 10) -> list[Photo]:
 
 def family_caption(s: Session, days: int = 7) -> str:
     profile = svc.get_profile(s)
-    lines = [f"🍍 {profile.name}'s week"]
+    lines = ["🍍 " + t("{name}'s week", name=profile.name)]
     if profile.birth_date:
-        lines[0] += f" · {svc.age_str(profile.birth_date)} old"
+        lines[0] += " · " + t("{age} old", age=svc.age_str(profile.birth_date))
     w = s.scalar(select(Measurement).where(Measurement.weight_kg.is_not(None)).order_by(Measurement.measured_on.desc()).limit(1))
     h = s.scalar(select(Measurement).where(Measurement.height_cm.is_not(None)).order_by(Measurement.measured_on.desc()).limit(1))
     if w or h:
@@ -233,8 +233,40 @@ def family_caption(s: Session, days: int = 7) -> str:
     ms = list(s.scalars(select(Milestone).where(Milestone.achieved_on >= since).order_by(Milestone.achieved_on)))
     if ms:
         lines.append("🌟 " + ", ".join(m.title for m in ms))
-    lines.append("With love 💗")
+    lines.append(t("With love 💗"))
     return "\n".join(lines)
+
+
+def week_photos_zip(s: Session, ids: list[int]) -> bytes:
+    """The chosen photos of the week in one zip (for computers, where the share menu cannot send files)."""
+    import io
+    import zipfile
+
+    wanted = set(ids)
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_STORED) as z:
+        for n, p in enumerate((p for p in week_photos(s, limit=100) if p.id in wanted), 1):
+            path = settings.photo_dir / p.filename
+            if path.is_file():
+                z.write(path, f"{p.uploaded_at:%Y-%m-%d}_{n:02d}{path.suffix.lower() or '.jpg'}")
+    return buf.getvalue()
+
+
+WHATSAPP_REMIND_KEY = "whatsapp_share_reminder"
+
+
+def whatsapp_reminder_on(s: Session) -> bool:
+    return svc.kv_get(s, WHATSAPP_REMIND_KEY, "1") != "0"
+
+
+def whatsapp_reminder_text(s: Session) -> str | None:
+    """Weekly nudge to the parents: the photos are ready to share in the family WhatsApp group."""
+    n = photo_count_week(s)
+    if not n or not whatsapp_reminder_on(s):
+        return None
+    link = f"{settings.public_url}/photos/week" if settings.public_url else t("🖼 Photos → 📤 Share this week's photos")
+    return t("📸 This week's photos ({n}) are ready for the family WhatsApp group: open {link} on your phone and tap Share.",
+             n=n, link=link)
 
 
 def family_digest_due(s: Session) -> bool:

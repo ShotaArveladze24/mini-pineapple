@@ -345,3 +345,16 @@ a.fav { display: flex; justify-content: space-between; gap: .6rem; align-items: 
 a.fav .meta { margin-top: .15rem; }
 .save-search > summary { list-style: none; }
 .save-search > summary::-webkit-details-marker { display: none; }
+
+/* Share this week's photos (WhatsApp) */
+.share-pick { grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); }
+.pick { position: relative; display: block; cursor: pointer; border-radius: 10px; overflow: hidden; border: 3px solid transparent; }
+.pick img { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; opacity: .45; transition: opacity .15s; }
+.pick span { position: absolute; left: 0; right: 0; bottom: 0; padding: .1rem .35rem; background: rgba(0,0,0,.55); color: #fff; }
+.pick input { position: absolute; top: .35rem; left: .35rem; width: 1.25rem; height: 1.25rem; margin: 0; accent-color: #25d366; z-index: 1; }
+.pick:has(input:checked) { border-color: #25d366; }
+.pick:has(input:checked) img { opacity: 1; }
+.pick:has(input:focus-visible) { outline: 3px solid var(--accent-strong); outline-offset: 2px; }
+button.wa { background: #1da851; border-color: #1da851; color: #fff; }
+button.wa:disabled { opacity: .6; }
+.btn.disabled { opacity: .5; pointer-events: auto; }

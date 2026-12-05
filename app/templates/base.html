@@ -25,7 +25,7 @@
     ('/knowledge', 'knowledge', '📚', 'Knowledge'), ('/playlists', 'playlists', '🎬', 'Videos')]),
   ('/stock', 'stock', '📦', 'Stock'),
 ] %}
-{% set section = {'doctor': 'doctors', 'backups': 'settings', 'health_summary': 'health', 'playlist': 'playlists', 'repo': 'knowledge', 'article': 'knowledge'}.get(active, active) %}
+{% set section = {'photos_week': 'photos', 'doctor': 'doctors', 'backups': 'settings', 'health_summary': 'health', 'playlist': 'playlists', 'repo': 'knowledge', 'article': 'knowledge'}.get(active, active) %}
 <header class="top">
   <div class="top-inner">
     <button type="button" class="icon-btn" id="menu-open" aria-controls="drawer" aria-expanded="false" aria-label="Open menu">☰</button>

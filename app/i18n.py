@@ -123,7 +123,7 @@ _CONFIRM = re.compile(r"confirm\('((?:[^'\\]|\\.)*)'\)")
 _CORE = re.compile(r"^([\W_]*)(.*?)([\W_]*)$", re.S)
 _LETTER = re.compile(r"[^\W\d_]")
 _TAG_START = re.compile(r"<[A-Za-z/!]")
-KEEP = {"Mini Pineapple", "Telegram", "ml", "kg", "cm", "OK", "WHO", "P3", "P97", "C", "id", "mg", "ℹ", "P", "GB", "MB", "KB"}  # same in every language
+KEEP = {"Mini Pineapple", "Telegram", "ml", "kg", "cm", "OK", "WHO", "P3", "P97", "C", "id", "mg", "ℹ", "P", "GB", "MB", "KB", "WhatsApp"}  # same in every language
 
 
 def split_text(s: str) -> tuple[str, str, str]:

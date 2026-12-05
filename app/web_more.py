@@ -559,6 +559,33 @@ def settings_care(s: DB, feed_reminder_minutes: Annotated[str, Form()] = "0"):
     return go("/settings")
 
 
+@router.get("/photos/week")
+def photos_week(request: Request, s: DB):
+    """This week's photos with the family caption, to share in a WhatsApp group from the phone's share menu."""
+    photos = extras.week_photos(s, limit=30)
+    chosen = {p.id for p in extras.week_photos(s)}  # the same 10 the Telegram digest sends
+    return render(request, "photos_week.html", active="photos_week", photos=photos, chosen=chosen,
+                  caption=extras.family_caption(s), remind=extras.whatsapp_reminder_on(s))
+
+
+@router.get("/photos/week/download")
+def photos_week_download(s: DB, ids: str = ""):
+    from fastapi.responses import Response
+
+    wanted = [int(x) for x in ids.split(",") if x.strip().isdigit()][:100]
+    if not wanted:
+        raise HTTPException(400, t("Choose at least one photo"))
+    name = f"photos-{svc.today():%Y-%m-%d}.zip"
+    return Response(extras.week_photos_zip(s, wanted), media_type="application/zip",
+                    headers={"Content-Disposition": f'attachment; filename="{name}"'})
+
+
+@router.post("/photos/week/reminder")
+def photos_week_reminder(s: DB, on: Annotated[str, Form()] = ""):
+    svc.kv_set(s, extras.WHATSAPP_REMIND_KEY, "1" if on else "0")
+    return go("/photos/week")
+
+
 @router.post("/settings/family/send")
 async def settings_family_send(request: Request):
     bot_app = getattr(request.app.state, "bot", None)

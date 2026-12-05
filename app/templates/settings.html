@@ -119,6 +119,7 @@
   <form method="post" action="/settings/family/send" onsubmit="return confirm('Send this week\'s digest to all family chats now?')">
     <button class="ghost tiny" {{ 'disabled' if not family_count or not bot_username }}>Send this week's digest now</button>
   </form>
+  <p class="small" style="margin-bottom:0">💬 WhatsApp: <a href="/photos/week">{{ _("Share this week's photos") }} →</a></p>
 </div>
 
 <div class="card">

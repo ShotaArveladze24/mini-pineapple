@@ -54,6 +54,13 @@ appointment in the Calendar (with the usual Telegram reminder); a date in the pa
 Each visit has a notes field for what the doctor said. Appointments already in the Calendar (also from Google Calendar)
 can be linked to a doctor. Deleting a doctor keeps the visits in the Calendar.
 
+**WhatsApp:** Photos → *📤 Share this week's photos* shows the week's photos (the same ones the Telegram family digest
+sends, 🔒 hidden ones excluded) with the caption in the site language. Untick photos, edit the text, tap **Share on
+WhatsApp** and pick the family group in the phone's share menu: it is sent from your own WhatsApp (no bot, no WhatsApp
+account rules broken). It needs the https address, e.g. the Tailscale one. On a computer, *Download photos* gives a zip to
+drag into WhatsApp Web. Every week at the family digest time the parents get a Telegram message with the link (switch
+it off on that page).
+
 **Backups:** every day at 03:00 the app writes all its data to `data/backups/data-….json.gz` (14 kept), and every week
 the photos, documents and attachments to `media-….zip` (4 kept). Settings → Backups lists them, makes one now, downloads,
 uploads and restores. Every record has a permanent unique id, so a restore **only adds what is missing**: existing records

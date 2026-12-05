@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% block title %}Share this week's photos{% endblock %}
+{% block content %}
+<p class="small"><a href="/photos">← Photos</a></p>
+<h1>📤 Share this week's photos</h1>
+
+{% if photos %}
+<div class="card">
+  <p style="margin-top:0">{{ _('Choose the photos, check the text, then tap <b>Share</b> and pick WhatsApp and the family group. It is sent from your own WhatsApp.') }}</p>
+  <form id="week-share" data-t-preparing="{{ _('Preparing the photos…') }}" data-t-ready="{{ _('Share on WhatsApp') }}"
+        data-t-none="{{ _('Choose at least one photo') }}" data-t-copied="{{ _('Text copied: if WhatsApp does not show it, paste it in the chat.') }}"
+        data-t-unsupported="{{ _('This browser cannot share photos. Open this page on your phone (with the https address), or download the photos and the text.') }}"
+        data-t-retry="{{ _('Tap Share again.') }}" data-t-failed="{{ _('Could not load a photo. Reload the page and try again.') }}">
+    <div class="gallery share-pick">
+      {% for p in photos %}
+      <label class="pick">
+        <input type="checkbox" name="photo" value="{{ p.id }}" data-src="/media/photo/{{ p.id }}" data-name="{{ p.uploaded_at.strftime('%Y-%m-%d') }}_{{ loop.index }}" {{ 'checked' if p.id in chosen }}>
+        <img src="/media/thumb/{{ p.id }}" alt="{{ p.caption }}" loading="lazy">
+        <span class="small">{{ p.uploaded_at|fmt('%a %d/%m') }}</span>
+      </label>
+      {% endfor %}
+    </div>
+    <p class="small muted"><span id="pick-count"></span> · {{ _('WhatsApp sends up to 30 photos at a time.') }}</p>
+    <label for="share-text"><b>Text</b></label>
+    <textarea id="share-text" rows="5">{{ caption }}</textarea>
+    <div class="row" style="margin-top:.8rem">
+      <button type="button" id="share-btn" class="wa" disabled>📤 <span>{{ _('Preparing the photos…') }}</span></button>
+      <button type="button" id="copy-btn" class="ghost">📋 Copy text</button>
+      <a id="zip-btn" class="btn ghost" href="/photos/week/download">⬇ Download photos</a>
+    </div>
+    <p id="share-msg" class="small" role="status" aria-live="polite"></p>
+  </form>
+  <details class="small muted">
+    <summary>{{ _('On a computer') }}</summary>
+    <p>{{ _('Download the photos, open WhatsApp Web or the desktop app, open the family group, drag the photos into the chat and paste the text.') }}</p>
+  </details>
+</div>
+{% else %}
+<div class="card"><p class="muted" style="margin:0">{{ _('No photos from the last 7 days yet. Upload some in Photos or send them to the Telegram bot.') }}</p></div>
+{% endif %}
+
+<div class="card">
+  <form method="post" action="/photos/week/reminder" class="row">
+    <label class="row" style="flex:1; gap:.5rem; align-items:center"><input type="checkbox" name="on" value="1" {{ 'checked' if remind }} onchange="this.form.submit()" style="width:auto">
+      {{ _('Remind me on Telegram every week, when the family digest is sent, with a link to this page') }}</label>
+    <noscript><button class="tiny">Save</button></noscript>
+  </form>
+  <p class="small muted" style="margin-bottom:0">{{ _('Photos hidden from the family (🔒) are never listed here.') }}</p>
+</div>
+<script src="/static/week_share.js?v={{ css_version }}" defer></script>
+{% endblock %}

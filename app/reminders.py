@@ -151,7 +151,7 @@ async def check_once(app) -> None:
     await _care_meds_stock_family(bot_app)
 
 
-def _collect_misc() -> tuple[str | None, list[tuple[int, str]], list[str], bool]:
+def _collect_misc() -> tuple[str | None, list[tuple[int, str]], list[str], bool, str | None]:
     from . import care, extras, meds
 
     with SessionLocal() as s:
@@ -159,8 +159,10 @@ def _collect_misc() -> tuple[str | None, list[tuple[int, str]], list[str], bool]
         due_meds = [(m.id, f"💊 Time for {m.name}" + (f" ({m.dose_text})" if m.dose_text else "") + f" — {slot}")
                     for m, slot in meds.due_regular(s)]
         low = [f"📦 Running low: {i.name} — {extras.qty(i.quantity)} {i.unit} left" for i in extras.low_stock_alerts(s)]
-        family = extras.family_digest_due(s) and bool(svc.family_chat_ids(s))
-    return feed, due_meds, low, family
+        week_due = extras.family_digest_due(s)  # once a week, at the family digest time
+        family = week_due and bool(svc.family_chat_ids(s))
+        whatsapp = extras.whatsapp_reminder_text(s) if week_due else None
+    return feed, due_meds, low, family, whatsapp
 
 
 async def _care_meds_stock_family(bot_app) -> None:
@@ -168,7 +170,7 @@ async def _care_meds_stock_family(bot_app) -> None:
 
     from . import extras
 
-    feed, due_meds, low, family = await asyncio.to_thread(_collect_misc)
+    feed, due_meds, low, family, whatsapp = await asyncio.to_thread(_collect_misc)
     if feed:
         await _broadcast(bot_app.bot, feed)
     for med_id, text in due_meds:
@@ -176,6 +178,8 @@ async def _care_meds_stock_family(bot_app) -> None:
         await _broadcast(bot_app.bot, text, markup)
     for text in low:
         await _broadcast(bot_app.bot, text + "\nUpdate with /stock <name> +<qty>")
+    if whatsapp:
+        await _broadcast(bot_app.bot, whatsapp)
     if family:
         with SessionLocal() as s:
             await extras.send_family_digest(bot_app.bot, s)
