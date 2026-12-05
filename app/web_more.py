@@ -16,6 +16,7 @@ from . import care, diary, extras, meds
 from . import services as svc
 from . import vaccines as vx
 from .config import settings
+from .i18n import t
 from .db import SessionLocal
 from .models import (
     CareEvent,
@@ -41,7 +42,7 @@ def _dt(value: str, default: datetime | None = None) -> datetime | None:
     try:
         return datetime.fromisoformat(value)
     except ValueError:
-        raise HTTPException(400, "Invalid date/time")
+        raise HTTPException(400, t("Invalid date/time"))
 
 
 def _float(value: str) -> float | None:
@@ -80,7 +81,7 @@ def care_action(
     if action == "sleep_log":
         end = _dt(until)
         if not when or not end:
-            raise HTTPException(400, "Enter when the sleep started and ended")
+            raise HTTPException(400, t("Enter when the sleep started and ended"))
         try:
             ev = care.log_sleep(s, when, end, notes)
         except ValueError as exc:
@@ -96,7 +97,7 @@ def care_action(
         care.stop_running(s, "feed", when)
     elif action in ("bottle_formula", "bottle_breastmilk"):
         if not ml.strip().isdigit():
-            raise HTTPException(400, "Enter the amount in ml")
+            raise HTTPException(400, t("Enter the amount in ml"))
         care.log_bottle(s, int(ml), "breastmilk" if action == "bottle_breastmilk" else "formula", when, notes)
     elif action in ("wet", "dirty", "both"):
         care.log_diaper(s, action, when, notes)
@@ -106,10 +107,10 @@ def care_action(
         care.stop_running(s, "sleep", when)
     elif action == "pump":
         if not ml.strip().isdigit():
-            raise HTTPException(400, "Enter the amount in ml")
+            raise HTTPException(400, t("Enter the amount in ml"))
         care.log_pump(s, int(ml), when)
     else:
-        raise HTTPException(400, "Unknown action")
+        raise HTTPException(400, t("Unknown action"))
     return go("/care")
 
 
@@ -505,7 +506,7 @@ def stock_adjust(s: DB, sid: int, change: Annotated[str, Form()]):
     try:
         extras.adjust_stock(s, get_or_404(s, StockItem, sid), change)
     except ValueError:
-        raise HTTPException(400, "Use +10, -1 or a number")
+        raise HTTPException(400, t("Use +10, -1 or a number"))
     return go(f"/stock#s{sid}")
 
 
@@ -562,10 +563,10 @@ def settings_care(s: DB, feed_reminder_minutes: Annotated[str, Form()] = "0"):
 async def settings_family_send(request: Request):
     bot_app = getattr(request.app.state, "bot", None)
     if bot_app is None:
-        raise HTTPException(400, "The Telegram bot is not running")
+        raise HTTPException(400, t("The Telegram bot is not running"))
     with SessionLocal() as s:
         if not svc.family_chat_ids(s):
-            raise HTTPException(400, "No family chats approved yet")
+            raise HTTPException(400, t("No family chats approved yet"))
         await extras.send_family_digest(bot_app.bot, s)
     return go("/settings")
 
@@ -584,5 +585,5 @@ async def settings_import_babybot(file: Annotated[UploadFile, File()]):
         try:
             await asyncio.to_thread(_run)
         except Exception as exc:
-            raise HTTPException(400, f"Not a BabyBot database: {exc}")
+            raise HTTPException(400, t("Not a BabyBot database: {error}", error=exc))
     return go("/care")

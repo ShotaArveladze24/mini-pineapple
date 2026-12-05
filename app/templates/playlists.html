@@ -18,7 +18,7 @@
 <div class="grid" style="margin-top:1rem">
   {% for p in playlists %}
   <a class="card" href="/playlists/{{ p.id }}" style="text-decoration:none">
-    <div class="spread"><h2>{{ p.name }}</h2><span class="pill">{{ p.videos|length }} videos</span></div>
+    <div class="spread"><h2>{{ p.name }}</h2><span class="pill">{{ _n('{n} video', '{n} videos', p.videos|length) }}</span></div>
     {% if p.description %}<p class="muted small">{{ p.description }}</p>{% endif %}
   </a>
   {% endfor %}

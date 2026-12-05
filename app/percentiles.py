@@ -9,7 +9,7 @@ from functools import lru_cache
 from pathlib import Path
 
 DATA_FILE = Path(__file__).parent / "data" / "who_lms.json"
-METRICS = {"weight": "Weight (kg)", "length": "Length / height (cm)", "head": "Head circumference (cm)"}
+METRICS = {"weight": "Weight (kg)", "length": "Length / height (cm)", "head": "Head circumference (cm)"}  # translated in the template
 CURVES = [3, 15, 50, 85, 97]  # percentiles drawn on the charts
 DAYS_PER_MONTH = 30.4375
 MAX_MONTHS = 24

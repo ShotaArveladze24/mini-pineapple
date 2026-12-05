@@ -12,7 +12,7 @@
 
 {% if results is not none %}
 <div class="card">
-  <h2>Results for “{{ q }}”</h2>
+  <h2>{{ _('Results for “{q}”', q=q) }}</h2>
   {% if results %}
   <ul class="list">
     {% for a in results %}
@@ -38,7 +38,7 @@
 <div class="grid" style="margin-top:1rem">
   {% for r in repos %}
   <a class="card" href="/knowledge/{{ r.id }}" style="text-decoration:none">
-    <div class="spread"><h2>{{ r.name }}</h2><span class="pill">{{ r.articles|length }} articles</span></div>
+    <div class="spread"><h2>{{ r.name }}</h2><span class="pill">{{ _n('{n} article', '{n} articles', r.articles|length) }}</span></div>
     {% if r.description %}<p class="muted small">{{ r.description }}</p>{% endif %}
   </a>
   {% endfor %}

@@ -15,9 +15,10 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from . import services as svc
-from . import care, extras
+from . import care, diary, extras, i18n
 from . import vaccines as vx
 from .config import settings
+from .i18n import t
 from .db import SessionLocal
 from .models import (
     Article, CareEvent, Document, Event, KnowledgeRepo, Measurement, Photo, Playlist, TelegramChat, VaccineDose, Video,
@@ -25,14 +26,20 @@ from .models import (
 
 router = APIRouter()
 templates = Jinja2Templates(directory=str(Path(__file__).parent / "templates"))
+templates.env.add_extension(i18n.AutoTranslate)
+# ?v=… on the stylesheet so browsers fetch the new one after an update
+CSS_VERSION = int((Path(__file__).parent / "static" / "style.css").stat().st_mtime)
 templates.env.globals.update(
+    css_version=CSS_VERSION, _=i18n.tm, _n=i18n.tmn, _t=i18n.tm, _js=i18n.js, lang=i18n.get_lang, LANGUAGES=i18n.LANGUAGES,
     CATEGORIES=svc.CATEGORIES, KINDS=svc.KINDS, REMIND_OPTIONS=svc.REMIND_OPTIONS,
     embed_url=svc.embed_url, humanize=svc.humanize_delta, age_str=svc.age_str,
     login_enabled=bool(settings.app_password),
     vx_status=vx.status, vx_labels=vx.STATUS_LABELS, vx_categories=vx.CATEGORY_LABELS, vx_days=vx.days_text,
 )
 templates.env.filters["d"] = lambda v: v.strftime("%d/%m/%Y") if v else ""
-templates.env.filters["dt"] = lambda v: v.strftime("%a %d/%m/%Y %H:%M") if v else ""
+templates.env.filters["dt"] = lambda v: i18n.fmt(v, "%a %d/%m/%Y %H:%M")
+templates.env.filters["fmt"] = i18n.fmt  # strftime with translated day/month names: {{ day|fmt('%A %d/%m') }}
+templates.env.filters["tr"] = i18n.tm  # translate stored English text (vaccine names, labels…)
 templates.env.filters["dtlocal"] = lambda v: v.strftime("%Y-%m-%dT%H:%M") if v else ""
 templates.env.filters["num"] = lambda v: f"{v:g}" if v is not None else ""
 
@@ -79,7 +86,7 @@ async def login(request: Request, password: Annotated[str, Form()] = ""):
     ip = request.client.host if request.client else "?"
     recent = [t for t in _failed_logins.get(ip, []) if time.time() - t < WINDOW_SECONDS]
     if len(recent) >= MAX_FAILURES:
-        return render(request, "login.html", error="Too many attempts. Try again in 15 minutes.")
+        return render(request, "login.html", error=i18n.t("Too many attempts. Try again in 15 minutes."))
     if settings.app_password and secrets.compare_digest(password.encode(), settings.app_password.encode()):
         _failed_logins.pop(ip, None)
         request.session.clear()
@@ -87,7 +94,7 @@ async def login(request: Request, password: Annotated[str, Form()] = ""):
         return go("/")
     _failed_logins[ip] = recent + [time.time()]
     await asyncio.sleep(1)  # slow down guessing
-    return render(request, "login.html", error="Wrong password")
+    return render(request, "login.html", error=i18n.t("Wrong password"))
 
 
 @router.get("/logout")
@@ -119,6 +126,8 @@ def dashboard(request: Request, s: DB):
         care_st=care.status(s), care_ago=care.ago, care_fmt=care.fmt_duration,
         low_stock=[i for i in extras.stock_items(s) if extras.is_low(i)],
         milestones=extras.milestones(s)[:3],
+        today_sum=care.day_summary(s, datetime.combine(svc.today(), datetime.min.time())),
+        notes_today=len(diary.entries(s, svc.today())),
     )
 
 
@@ -194,7 +203,7 @@ def _event_form(title, kind, category, starts_at, location, notes, remind):
     try:
         when = datetime.fromisoformat(starts_at)
     except ValueError:
-        raise HTTPException(400, "Invalid date/time")
+        raise HTTPException(400, t("Invalid date/time"))
     return dict(
         title=title.strip(), kind=kind, category=category, starts_at=when,
         location=location, notes=notes, remind_minutes_before=int(remind),
@@ -259,7 +268,7 @@ def _date(value: str, default=None):
     try:
         return datetime.strptime(value, "%Y-%m-%d").date()
     except ValueError:
-        raise HTTPException(400, "Invalid date")
+        raise HTTPException(400, t("Invalid date"))
 
 
 @router.get("/vaccines")
@@ -276,7 +285,7 @@ def vaccines(request: Request, s: DB):
 def vaccines_load(s: DB):
     profile = svc.get_profile(s)
     if not profile.birth_date:
-        raise HTTPException(400, "Set the birth date in Settings first")
+        raise HTTPException(400, t("Set the birth date in Settings first"))
     vx.load_schedule(s, profile.birth_date)
     return go("/vaccines")
 
@@ -408,7 +417,7 @@ def video_add(
 ):
     pl = get_or_404(s, Playlist, pid)
     if not svc.URL_RE.match(url.strip()):
-        raise HTTPException(400, "Please enter a full link starting with http(s)://")
+        raise HTTPException(400, t("Please enter a full link starting with http(s)://"))
     svc.add_video(s, pl, url, title.strip() or svc.fetch_title(url.strip()), notes)
     return go(f"/playlists/{pid}")
 
@@ -597,6 +606,7 @@ def settings_page(request: Request, s: DB):
         feed_reminder=care.feed_reminder_minutes(s), family_weekday=settings.family_digest_weekday,
         family_hour=settings.family_digest_hour, week_photos=extras.photo_count_week(s),
         family_count=len(svc.family_chat_ids(s)),
+        language=i18n.site_language,
     )
 
 
@@ -614,6 +624,15 @@ def settings_profile(
     s.commit()
     vx.recalculate(s, p.birth_date)  # keep planned vaccination dates in sync
     return go("/settings")
+
+
+@router.post("/settings/language")
+def settings_language(s: DB, language: Annotated[str, Form()] = "en"):
+    if language not in i18n.LANGUAGES:
+        raise HTTPException(400, i18n.t("Unknown language"))
+    svc.kv_set(s, "language", language)
+    i18n.set_site_language(language)
+    return go("/settings#language")
 
 
 @router.post("/settings/chats/{chat_id}/{action}")

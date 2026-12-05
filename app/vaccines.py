@@ -11,16 +11,17 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from . import services as svc
+from .i18n import LabelDict, N_, t, tn
 from .models import VaccineDose
 
 SCHEDULE_NAME = "Swiss Vaccination Plan 2026 (FOPH/BAG & EKIF)"
 SCHEDULE_URL = "https://www.bag.admin.ch/de/schweizerischer-impfplan"
-CATEGORY_LABELS = {
-    "basic": "basic",
-    "complementary": "complementary",
-    "passive": "passive immunisation",
-    "custom": "added by you",
-}
+CATEGORY_LABELS = LabelDict({
+    "basic": N_("basic"),
+    "complementary": N_("complementary"),
+    "passive": N_("passive immunisation"),
+    "custom": N_("added by you"),
+})
 
 HEXA = ("DTPa-IPV-Hib-HBV", "6-in-1: diphtheria, tetanus, whooping cough, polio, Hib, hepatitis B")
 PCV = ("PCV", "Pneumococcal")
@@ -118,16 +119,24 @@ def doses(s: Session) -> list[VaccineDose]:
     return list(s.scalars(select(VaccineDose).order_by(VaccineDose.due_date, VaccineDose.sort, VaccineDose.id)))
 
 
+RSV_TEXTS = (("RSV mAb", "RSV antibody (e.g. nirsevimab), one injection"), "Single dose", "passive", "1st RSV season",
+             "Not needed if the mother received the RSV vaccine in pregnancy (births October–March). "
+             "Born Oct–Mar: in the first week of life. Born Apr–Sep: in October.")
+
+
+def translatable_texts() -> list[str]:
+    """Plan texts are stored in English in the database and translated when shown."""
+    out = [RSV_TEXTS[0][1], RSV_TEXTS[1], RSV_TEXTS[3], RSV_TEXTS[4]]
+    for it in SWISS_2026:
+        out += [it.vaccine[1], it.dose, it.age_label, it.guidance]
+    return [x for x in dict.fromkeys(out) if x]
+
+
 def load_schedule(s: Session, birth: date) -> int:
     """Add missing schedule doses and recalculate dates of planned ones. Returns number added."""
     existing = {d.schedule_key: d for d in s.scalars(select(VaccineDose).where(VaccineDose.schedule_key != ""))}
     added = 0
-    rows = [
-        ("rsv-1", ("RSV mAb", "RSV antibody (e.g. nirsevimab), one injection"), "Single dose", "passive",
-         "1st RSV season", *rsv_dates(birth),
-         "Not needed if the mother received the RSV vaccine in pregnancy (births October–March). "
-         "Born Oct–Mar: in the first week of life. Born Apr–Sep: in October."),
-    ] + [
+    rows = [("rsv-1", *RSV_TEXTS[:4], *rsv_dates(birth), RSV_TEXTS[4])] + [
         (it.key, it.vaccine, it.dose, it.category, it.age_label, *planned_dates(it, birth), it.guidance)
         for it in SWISS_2026
     ]
@@ -170,10 +179,10 @@ def status(d: VaccineDose, today: date | None = None) -> str:
     return "planned"
 
 
-STATUS_LABELS = {
-    "given": "✅ given", "skipped": "⏭ skipped", "overdue": "⚠️ overdue",
-    "due": "💉 due now", "soon": "🔜 due soon", "planned": "🗓 planned",
-}
+STATUS_LABELS = LabelDict({
+    "given": N_("✅ given"), "skipped": N_("⏭ skipped"), "overdue": N_("⚠️ overdue"),
+    "due": N_("💉 due now"), "soon": N_("🔜 due soon"), "planned": N_("🗓 planned"),
+})
 
 
 def open_doses(s: Session) -> list[VaccineDose]:
@@ -258,15 +267,15 @@ def dose_line(d: VaccineDose, with_id: bool = True) -> str:
 def days_text(d: date) -> str:
     n = (d - svc.today()).days
     if n == 0:
-        return "today"
+        return t("today")
     if n == 1:
-        return "tomorrow"
+        return t("tomorrow")
     if n == -1:
-        return "yesterday"
+        return t("yesterday")
     if abs(n) < 60:
-        return f"in {n} days" if n > 0 else f"{-n} days ago"
+        return t("in {n} days", n=n) if n > 0 else t("{n} days ago", n=-n)
     months = round(abs(n) / 30.4)
-    return f"in {months} months" if n > 0 else f"{months} months ago"
+    return t("in {n} months", n=months) if n > 0 else t("{n} months ago", n=months)
 
 
 def visit_text(due: date, items: list[VaccineDose], title: str) -> str:

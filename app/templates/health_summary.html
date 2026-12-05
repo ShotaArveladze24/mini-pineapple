@@ -10,11 +10,11 @@
   </form>
 </div>
 
-<h1>{{ profile.name }} — health summary</h1>
+<h1>{{ _('{name} — health summary', name=profile.name) }}</h1>
 <p class="muted">
-  {% if profile.birth_date %}Born {{ profile.birth_date|d }} · {{ age_str(profile.birth_date) }} old · {% endif %}
-  {% if profile.sex %}{{ 'Boy' if profile.sex == 'male' else 'Girl' }} · {% endif %}
-  Period {{ start|d }} – {{ end|d }} · printed {{ today|d }}
+  {% if profile.birth_date %}{{ _('Born {date} · <b>{age}</b> old', date=profile.birth_date|d, age=age_str(profile.birth_date)) }} · {% endif %}
+  {% if profile.sex %}{{ _('Boy') if profile.sex == 'male' else _('Girl') }} · {% endif %}
+  {{ _('Period {start} – {end} · printed {today}', start=start|d, end=end|d, today=today|d) }}
 </p>
 
 <div class="card">
@@ -24,7 +24,7 @@
     <tr><th>When</th><th>Temp.</th><th>Symptoms</th><th>Notes</th></tr>
     {% for e in entries %}
     <tr><td>{{ e.at|dt }}</td>
-      <td>{% if e.temperature_c is not none %}<b>{{ '%.1f'|format(e.temperature_c) }} °C</b>{% if e.temperature_c >= fever %} 🔥{% endif %}{% if e.method %} <span class="small muted">{{ e.method }}</span>{% endif %}{% endif %}</td>
+      <td>{% if e.temperature_c is not none %}<b>{{ '%.1f'|format(e.temperature_c) }} °C</b>{% if e.temperature_c >= fever %} 🔥{% endif %}{% if e.method %} <span class="small muted">{{ _(e.method) }}</span>{% endif %}{% endif %}</td>
       <td>{{ e.symptoms }}</td><td class="small">{{ e.notes }}</td></tr>
     {% endfor %}
   </table>
@@ -69,9 +69,9 @@
   {% if vaccines %}
   <table>
     <tr><th>Date</th><th>Vaccine</th><th>Dose</th><th>Product / lot</th></tr>
-    {% for d in vaccines|sort(attribute='given_on') %}<tr><td>{{ d.given_on|d }}</td><td>{{ d.name }}</td><td>{{ d.dose_label }}</td><td class="small">{{ d.product }}{% if d.lot %} · {{ d.lot }}{% endif %}</td></tr>{% endfor %}
+    {% for d in vaccines|sort(attribute='given_on') %}<tr><td>{{ d.given_on|d }}</td><td>{{ d.name|tr }}</td><td>{{ d.dose_label|tr }}</td><td class="small">{{ d.product }}{% if d.lot %} · {{ d.lot }}{% endif %}</td></tr>{% endfor %}
   </table>
   {% else %}<p class="muted">None recorded.</p>{% endif %}
-  {% if next_vax %}<p class="small">Next planned: {{ next_vax[0]|d }} — {% for d in next_vax[1] %}{{ d.name }}{{ ', ' if not loop.last }}{% endfor %}</p>{% endif %}
+  {% if next_vax %}<p class="small">Next planned: {{ next_vax[0]|d }} — {% for d in next_vax[1] %}{{ d.name|tr }}{{ ', ' if not loop.last }}{% endfor %}</p>{% endif %}
 </div>
 {% endblock %}

@@ -1,11 +1,11 @@
 {% macro event_pills(e, now) -%}
-  <span class="pill {{ e.category }}">{{ CATEGORIES[e.category] }} {{ e.category }}</span>
+  <span class="pill {{ e.category }}">{{ CATEGORIES[e.category] }} {{ _(e.category) }}</span>
   {% if e.kind == 'deadline' %}<span class="pill">⏳ deadline</span>{% endif %}
   {% if not e.done and e.kind == 'deadline' and e.starts_at < now %}<span class="pill overdue">overdue</span>{% endif %}
 {%- endmacro %}
 
 {% macro event_when(e) -%}
-  {% if e.kind == 'deadline' %}{{ e.starts_at.strftime('%a %d/%m/%Y') }}{% else %}{{ e.starts_at|dt }}{% endif %}
+  {% if e.kind == 'deadline' %}{{ e.starts_at|fmt('%a %d/%m/%Y') }}{% else %}{{ e.starts_at|dt }}{% endif %}
 {%- endmacro %}
 
 {% macro event_fields(e=None) -%}
@@ -14,7 +14,7 @@
   <div><label>Type</label>
     <select name="kind">{% for k, v in KINDS.items() %}<option value="{{ k }}" {{ 'selected' if e and e.kind == k }}>{{ v }}</option>{% endfor %}</select></div>
   <div><label>Category</label>
-    <select name="category">{% for k, v in CATEGORIES.items() %}<option value="{{ k }}" {{ 'selected' if (e and e.category == k) or (not e and k == 'medical') }}>{{ v }} {{ k }}</option>{% endfor %}</select></div>
+    <select name="category">{% for k, v in CATEGORIES.items() %}<option value="{{ k }}" {{ 'selected' if (e and e.category == k) or (not e and k == 'medical') }}>{{ v }} {{ _(k) }}</option>{% endfor %}</select></div>
   <div><label>Date and time</label><input type="datetime-local" name="starts_at" required value="{{ e.starts_at|dtlocal if e }}"></div>
   <div><label>Reminder</label>
     <select name="remind">{% for k, v in REMIND_OPTIONS.items() %}<option value="{{ k }}" {{ 'selected' if (e and e.remind_minutes_before == k) or (not e and k == 1440) }}>{{ v }}</option>{% endfor %}</select></div>

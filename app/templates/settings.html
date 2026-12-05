@@ -20,29 +20,39 @@
   </form>
 </div>
 
+<div class="card" id="language">
+  <h2>🌐 Language</h2>
+  <form method="post" action="/settings/language" class="row">
+    <select name="language" style="width:auto" aria-label="Language">
+      {% for code, name in LANGUAGES.items() %}<option value="{{ code }}" {{ 'selected' if code == language }}>{{ name }}</option>{% endfor %}
+    </select>
+    <button class="tiny">Save</button>
+  </form>
+  <p class="small muted" style="margin-bottom:0">For the whole website and everyone who uses it. The Telegram bot stays in English.</p>
+</div>
+
 <div class="card">
   <h2>Telegram</h2>
   {% if not bot_enabled %}
     <p class="muted">The bot is disabled (no token or TELEGRAM_ENABLED=false in <code>.env</code>).</p>
   {% elif bot_username %}
-    <p>✅ Bot running as <a href="https://t.me/{{ bot_username }}" target="_blank" rel="noopener">@{{ bot_username }}</a></p>
+    <p>✅ {{ _('Bot running as') }} <a href="https://t.me/{{ bot_username }}" target="_blank" rel="noopener">@{{ bot_username }}</a></p>
   {% else %}
     <p class="pill overdue">Bot not connected{% if bot_error %}: {{ bot_error }}{% endif %}</p>
   {% endif %}
-  <p class="small muted">Anyone who writes to the bot appears here. <b>Parents</b> can use every command and receive reminders
-    (morning summary at {{ digest_hour }}:00, {{ tz }}). <b>Family</b> (e.g. grandparents) only receive the weekly photo digest.</p>
+  <p class="small muted">{{ _('Anyone who writes to the bot appears here. <b>Parents</b> can use every command and receive reminders (morning summary at {hour}:00, {tz}). <b>Family</b> (e.g. grandparents) only receive the weekly photo digest.', hour=digest_hour, tz=tz) }}</p>
   {% if chats %}
   <ul class="list">
     {% for c in chats %}
     <li class="spread">
-      <div><b>{{ c.name or 'Unknown' }}</b> <span class="small muted">id {{ c.chat_id }}</span>
+      <div><b>{{ c.name or _('Unknown') }}</b> <span class="small muted">id {{ c.chat_id }}</span>
         {% if c.chat_id in env_ids %}<span class="pill medical">parent</span>
-        {% elif c.approved %}<span class="pill {{ 'bureaucratic' if c.role == 'family' else 'medical' }}">{{ '💗 family (weekly digest)' if c.role == 'family' else 'parent' }}</span>
+        {% elif c.approved %}<span class="pill {{ 'bureaucratic' if c.role == 'family' else 'medical' }}">{{ '💗 ' ~ _('family (weekly digest)') if c.role == 'family' else _('parent') }}</span>
         {% else %}<span class="pill">waiting</span>{% endif %}</div>
       <div class="row">
         {% if c.chat_id in env_ids %}<span class="small muted">set in .env</span>
         {% elif c.approved %}
-          <form class="inline" method="post" action="/settings/chats/{{ c.chat_id }}/role/{{ 'parent' if c.role == 'family' else 'family' }}"><button class="ghost tiny">Make {{ 'parent' if c.role == 'family' else 'family' }}</button></form>
+          <form class="inline" method="post" action="/settings/chats/{{ c.chat_id }}/role/{{ 'parent' if c.role == 'family' else 'family' }}"><button class="ghost tiny">{{ _('Make parent') if c.role == 'family' else _('Make family') }}</button></form>
           <form class="inline" method="post" action="/settings/chats/{{ c.chat_id }}/revoke"><button class="ghost tiny">Revoke</button></form>
         {% else %}
           <form class="inline" method="post" action="/settings/chats/{{ c.chat_id }}/role/parent"><button class="tiny">Approve as parent</button></form>
@@ -61,8 +71,8 @@
 <div class="card">
   <h2>💗 Family digest</h2>
   {% set days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'] %}
-  <p class="small">Every <b>{{ days[family_weekday] }} at {{ family_hour }}:00</b>, family chats get up to 10 photos from the week
-    with the baby's age, latest weight and new milestones. {{ week_photos }} photos this week · {{ family_count }} family chat{{ 's' if family_count != 1 }}.
+  <p class="small">{{ _("Every <b>{day} at {hour}:00</b>, family chats get up to 10 photos from the week with the baby's age, latest weight and new milestones.", day=_(days[family_weekday]), hour=family_hour) }}
+    {{ _n('{n} photo this week', '{n} photos this week', week_photos) }} · {{ _n('{n} family chat', '{n} family chats', family_count) }}.
     Hide a photo from the family in the photo viewer (🔒).</p>
   <form method="post" action="/settings/family/send" onsubmit="return confirm('Send this week\'s digest to all family chats now?')">
     <button class="ghost tiny" {{ 'disabled' if not family_count or not bot_username }}>Send this week's digest now</button>
@@ -89,7 +99,7 @@
 
 <div class="card">
   <h2>Data</h2>
-  <p class="muted small">{% for k, v in stats.items() %}{{ v }} {{ k }}{{ ' · ' if not loop.last }}{% endfor %}</p>
+  <p class="muted small">{% for k, v in stats.items() %}{{ v }} {{ _(k) }}{{ ' · ' if not loop.last }}{% endfor %}</p>
   <p class="small muted">Everything is stored on the Raspberry Pi in the <code>data/</code> folder. See the README for backups.</p>
 </div>
 {% endblock %}

@@ -13,6 +13,8 @@ from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from .config import settings
+from .i18n import LabelDict, N_, tn
+from .i18n import t as tr  # "t" is used as a variable name in this module
 from .models import (
     KV,
     Article,
@@ -29,17 +31,17 @@ from .models import (
 log = logging.getLogger(__name__)
 
 CATEGORIES = {"medical": "🩺", "bureaucratic": "📄", "other": "📌"}
-KINDS = {"appointment": "Appointment", "deadline": "Deadline"}
+KINDS = LabelDict({"appointment": N_("Appointment"), "deadline": N_("Deadline")})
 CATEGORY_ALIASES = {
     "medical": "medical", "med": "medical", "medico": "medical", "doctor": "medical",
     "bureaucratic": "bureaucratic", "bur": "bureaucratic", "admin": "bureaucratic",
     "burocrazia": "bureaucratic", "office": "bureaucratic",
     "other": "other", "altro": "other",
 }
-REMIND_OPTIONS = {
-    0: "At the time", 60: "1 hour before", 180: "3 hours before", 1440: "1 day before",
-    2880: "2 days before", 4320: "3 days before", 10080: "1 week before", 20160: "2 weeks before",
-}
+REMIND_OPTIONS = LabelDict({
+    0: N_("At the time"), 60: N_("1 hour before"), 180: N_("3 hours before"), 1440: N_("1 day before"),
+    2880: N_("2 days before"), 4320: N_("3 days before"), 10080: N_("1 week before"), 20160: N_("2 weeks before"),
+})
 
 
 # ---------------------------------------------------------------- time helpers
@@ -74,13 +76,13 @@ def parse_date(text: str) -> date:
     m = SHORT_DATE_RE.match(t)
     if m:
         return date(today().year, int(m.group(2)), int(m.group(1)))
-    raise ValueError(f"Unrecognised date: {text!r} (use dd/mm/yyyy)")
+    raise ValueError(tr("Unrecognised date: {text} (use dd/mm/yyyy)", text=repr(text)))
 
 
 def parse_time(text: str) -> time:
     m = TIME_RE.match(text.strip().lower())
     if not m:
-        raise ValueError(f"Unrecognised time: {text!r} (use HH:MM)")
+        raise ValueError(tr("Unrecognised time: {text} (use HH:MM)", text=repr(text)))
     return time(int(m.group(1)), int(m.group(2)))
 
 
@@ -88,7 +90,7 @@ def parse_when(text: str, default_time: time = time(9, 0)) -> tuple[datetime, st
     """Parse '<date> [time] rest...' and return (datetime, rest)."""
     parts = text.split()
     if not parts:
-        raise ValueError("Missing date")
+        raise ValueError(tr("Missing date"))
     d = parse_date(parts[0])
     if SHORT_DATE_RE.match(parts[0]) and d < today():
         d = d.replace(year=d.year + 1)  # "05/01" in December means next January
@@ -107,7 +109,7 @@ def parse_number(text: str) -> float:
     try:
         return float(text.strip().replace(",", "."))
     except ValueError:
-        raise ValueError(f"“{text}” is not a number") from None
+        raise ValueError(tr("“{text}” is not a number", text=text)) from None
 
 
 def parse_weight(text: str) -> float:
@@ -122,7 +124,7 @@ def parse_weight(text: str) -> float:
         if v > 100:  # obviously grams
             v /= 1000
     if not 0.3 <= v <= 60:
-        raise ValueError("Weight out of range")
+        raise ValueError(tr("Weight out of range"))
     return round(v, 3)
 
 
@@ -138,12 +140,12 @@ def age_str(birth: date | None, on: date | None = None) -> str:
     on = on or today()
     days = (on - birth).days
     if days < 0:
-        return f"{-days} days before birth"
+        return tr("{n} days before birth", n=-days)
     if days < 14:
-        return f"{days} day{'s' if days != 1 else ''}"
+        return tn("{n} day", "{n} days", days)
     if days < 91:
         w, d = divmod(days, 7)
-        return f"{w} weeks" + (f" {d} d" if d else "")
+        return tr("{n} weeks", n=w) + (f" {d} d" if d else "")
     months = (on.year - birth.year) * 12 + on.month - birth.month - (1 if on.day < birth.day else 0)
     anchor_month = birth.month - 1 + months
     anchor_year = birth.year + anchor_month // 12
@@ -156,9 +158,9 @@ def age_str(birth: date | None, on: date | None = None) -> str:
     years, months = divmod(months, 12)
     parts = []
     if years:
-        parts.append(f"{years} year{'s' if years > 1 else ''}")
+        parts.append(tn("{n} year", "{n} years", years))
     if months:
-        parts.append(f"{months} month{'s' if months > 1 else ''}")
+        parts.append(tn("{n} month", "{n} months", months))
     if rem and not years:
         parts.append(f"{rem} d")
     return " ".join(parts)
@@ -174,8 +176,8 @@ def humanize_delta(dt: datetime) -> str:
     elif secs < 86400 * 2:
         txt = f"{int(secs // 3600)} h"
     else:
-        txt = f"{int(secs // 86400)} days"
-    return f"in {txt}" if future else f"{txt} ago"
+        txt = tr("{n} days", n=int(secs // 86400))
+    return tr("in {time}", time=txt) if future else tr("{duration} ago", duration=txt)
 
 
 # ---------------------------------------------------------------- key/value

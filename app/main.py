@@ -12,9 +12,12 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import FastAPI, Request
-from fastapi.responses import RedirectResponse
+from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
+from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.middleware.sessions import SessionMiddleware
+
+from . import i18n
 
 from .config import settings
 from .db import init_db
@@ -72,6 +75,11 @@ async def bot_supervisor(app: FastAPI) -> None:
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     init_db()
+    from .db import SessionLocal
+    from .services import kv_get
+
+    with SessionLocal() as s:
+        i18n.set_site_language(kv_get(s, "language", "en"))
     app.state.bot = None
     app.state.bot_username = ""
     app.state.bot_error = ""
@@ -103,6 +111,14 @@ PUBLIC_PREFIXES = ("/login", "/static", "/healthz")
 
 @app.middleware("http")
 async def require_login(request: Request, call_next):
+    lang = i18n.use(i18n.site_language)  # the web follows the language chosen in Settings; the bot stays English
+    try:
+        return await _guarded(request, call_next)
+    finally:
+        i18n._current.reset(lang)
+
+
+async def _guarded(request: Request, call_next):
     if settings.app_password and not request.url.path.startswith(PUBLIC_PREFIXES):
         if not request.session.get("auth"):
             return RedirectResponse("/login", status_code=303)
@@ -115,6 +131,30 @@ async def require_login(request: Request, call_next):
     if settings.cookie_secure:
         response.headers.setdefault("Strict-Transport-Security", "max-age=31536000")
     return response
+
+
+@app.exception_handler(StarletteHTTPException)
+async def http_error(request: Request, exc: StarletteHTTPException):
+    """Errors as a small page in the chosen language instead of raw JSON (JSON for API-like callers)."""
+    if "text/html" not in request.headers.get("accept", ""):
+        return JSONResponse({"detail": exc.detail}, status_code=exc.status_code, headers=getattr(exc, "headers", None))
+    from html import escape
+
+    titles = {400: i18n.N_("Something is not right"), 404: i18n.N_("Not found"), 405: i18n.N_("Not allowed"),
+              413: i18n.N_("File too large")}
+    title = i18n.t(titles.get(exc.status_code, i18n.N_("Something went wrong")))
+    detail = exc.detail if exc.detail and exc.detail != title and isinstance(exc.detail, str) else ""
+    if detail in ("Not Found", "Method Not Allowed", "Bad Request"):
+        detail = ""
+    body = (
+        f'<!doctype html><html lang="{i18n.get_lang()}"><head><meta charset="utf-8">'
+        f'<meta name="viewport" content="width=device-width, initial-scale=1"><title>{escape(title)} · 🍍</title>'
+        f'<link rel="stylesheet" href="/static/style.css"></head><body><main><div class="card" style="margin-top:2rem">'
+        f"<h1>🍍 {escape(title)}</h1>{f'<p>{escape(detail)}</p>' if detail else ''}"
+        f'<p><a class="btn" href="javascript:history.back()">← {escape(i18n.t("Back"))}</a> '
+        f'<a class="btn ghost" href="/">{escape(i18n.t("Home"))}</a></p></div></main></body></html>'
+    )
+    return HTMLResponse(body, status_code=exc.status_code, headers=getattr(exc, "headers", None))
 
 
 # Added after the auth middleware so it wraps it (sessions are available inside)

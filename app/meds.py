@@ -12,6 +12,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from . import services as svc
+from .i18n import LabelDict, N_, t, tn
 from .models import Measurement, Medicine, MedicineDose
 
 
@@ -26,7 +27,7 @@ def suggestion(s: Session, med: Medicine) -> dict | None:
         return None
     w = latest_weight(s)
     if not w:
-        return {"error": "Add a weight measurement to calculate the dose."}
+        return {"error": t("Add a weight measurement to calculate the dose.")}
     mg = round(w[0] * med.mg_per_kg, 1)
     out = {"mg": mg, "weight": w[0], "weight_date": w[1]}
     if med.concentration_mg_per_ml:
@@ -67,20 +68,22 @@ def check(s: Session, med: Medicine, at: datetime, amount_mg: float | None) -> l
     if last and med.min_interval_hours:
         gap = (at - last.given_at).total_seconds() / 3600
         if gap < med.min_interval_hours:
-            warnings.append(
-                f"Only {gap:.1f} h since the last dose ({last.given_at:%H:%M}); minimum interval is {med.min_interval_hours:g} h "
-                f"(next at {last.given_at + timedelta(hours=med.min_interval_hours):%H:%M})."
-            )
+            warnings.append(t(
+                "Only {gap} h since the last dose ({last}); minimum interval is {min} h (next at {next}).",
+                gap=f"{gap:.1f}", last=f"{last.given_at:%H:%M}", min=f"{med.min_interval_hours:g}",
+                next=f"{last.given_at + timedelta(hours=med.min_interval_hours):%H:%M}",
+            ))
     day = [d for d in doses_since(s, med, at - timedelta(hours=24)) if d.given_at <= at]
     if med.max_doses_per_day and len(day) + 1 > med.max_doses_per_day:
-        warnings.append(f"This would be dose {len(day) + 1} in 24 h; maximum is {med.max_doses_per_day}.")
+        warnings.append(t("This would be dose {n} in 24 h; maximum is {max}.", n=len(day) + 1, max=med.max_doses_per_day))
     if med.max_mg_per_kg_day and amount_mg:
         w = latest_weight(s)
         if w:
             limit = w[0] * med.max_mg_per_kg_day
             total = sum(d.amount_mg or 0 for d in day) + amount_mg
             if total > limit:
-                warnings.append(f"{total:g} mg in 24 h exceeds the maximum of {limit:.0f} mg ({med.max_mg_per_kg_day:g} mg/kg/day × {w[0]:g} kg).")
+                warnings.append(t("{total} mg in 24 h exceeds the maximum of {limit} mg ({per_kg} mg/kg/day × {kg} kg).",
+                                  total=f"{total:g}", limit=f"{limit:.0f}", per_kg=f"{med.max_mg_per_kg_day:g}", kg=f"{w[0]:g}"))
     return warnings
 
 

@@ -18,7 +18,7 @@
         <div class="wide"><label>Notes</label><input name="notes" placeholder="the story behind it"></div>
         <div><button type="submit">Save</button></div>
       </div>
-      <datalist id="ms-suggestions">{% for t in suggestions %}<option value="{{ t }}">{% endfor %}</datalist>
+      <datalist id="ms-suggestions">{% for t in suggestions %}<option value="{{ _(t) }}">{% endfor %}</datalist>
     </form>
   </details>
   <p class="small muted" style="margin-bottom:0">Telegram: send a photo with the caption <code>#milestone First smile</code>, or reply to a photo with <code>/milestone First smile</code>.</p>
@@ -33,7 +33,7 @@
         {% if m.photo_id %}<a href="/media/photo/{{ m.photo_id }}" target="_blank"><img src="/media/thumb/{{ m.photo_id }}" alt="" style="width:96px;height:96px;object-fit:cover;border-radius:10px"></a>{% endif %}
         <div style="flex:1">
           <div class="spread">
-            <div><b>{{ m.title }}</b><div class="small muted">{{ m.achieved_on|d }}{% if profile.birth_date %} · at {{ age_str(profile.birth_date, m.achieved_on) }}{% endif %}</div></div>
+            <div><b>{{ m.title }}</b><div class="small muted">{{ m.achieved_on|d }}{% if profile.birth_date %} · {{ _('at {age}', age=age_str(profile.birth_date, m.achieved_on)) }}{% endif %}</div></div>
             <form class="inline" method="post" action="/milestones/{{ m.id }}/delete" onsubmit="return confirm('Delete this milestone?')"><button class="danger tiny">✕</button></form>
           </div>
           {% if m.notes %}<div class="small">{{ m.notes }}</div>{% endif %}
@@ -62,7 +62,7 @@
 {% if suggestions %}
 <div class="card">
   <h2>Ideas to record</h2>
-  <div class="row">{% for t in suggestions %}<span class="pill">{{ t }}</span>{% endfor %}</div>
+  <div class="row">{% for t in suggestions %}<span class="pill">{{ _(t) }}</span>{% endfor %}</div>
   <p class="small muted" style="margin-bottom:0">Every baby has their own pace. These are moments to remember, not a checklist.</p>
 </div>
 {% endif %}

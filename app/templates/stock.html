@@ -10,9 +10,9 @@
     <li id="s{{ i.id }}">
       <div class="spread">
         <div>
-          <b>{{ i.name }}</b> {% if is_low(i) %}<span class="pill overdue">⚠️ low</span>{% endif %}
+          <b>{{ i.name|tr }}</b> {% if is_low(i) %}<span class="pill overdue">⚠️ low</span>{% endif %}
           {% if i.consume_on == 'diaper' %}<span class="pill">−1 per diaper logged</span>{% endif %}
-          <div class="stat" style="font-size:1.4rem">{{ qty(i.quantity) }} <small>{{ i.unit }}{% if i.low_threshold %} · alert at {{ qty(i.low_threshold) }}{% endif %}</small></div>
+          <div class="stat" style="font-size:1.4rem">{{ qty(i.quantity) }} <small>{{ i.unit|tr }}{% if i.low_threshold %} · {{ _('alert at {n}', n=qty(i.low_threshold)) }}{% endif %}</small></div>
         </div>
         <div class="row">
           <form class="inline" method="post" action="/stock/{{ i.id }}/adjust"><input type="hidden" name="change" value="-{{ qty(i.step) }}"><button class="ghost">−{{ qty(i.step) }}</button></form>
@@ -46,10 +46,10 @@
   <div class="row" style="margin-bottom:.6rem">
     {% for name, unit, low, step, consume in presets %}
     <form class="inline" method="post" action="/stock">
-      <input type="hidden" name="name" value="{{ name }}"><input type="hidden" name="unit" value="{{ unit }}">
+      <input type="hidden" name="name" value="{{ _(name) }}"><input type="hidden" name="unit" value="{{ _(unit) }}">
       <input type="hidden" name="low_threshold" value="{{ low }}"><input type="hidden" name="step" value="{{ step }}">
       <input type="hidden" name="consume_on" value="{{ consume }}">
-      <button class="ghost tiny">+ {{ name }}</button>
+      <button class="ghost tiny">+ {{ _(name) }}</button>
     </form>
     {% endfor %}
   </div>
@@ -57,7 +57,7 @@
   <form method="post" action="/stock">
     <div class="fields">
       <div><label>Name</label><input name="name" required placeholder="e.g. Diapers size 2"></div>
-      <div><label>Unit</label><input name="unit" value="pcs"></div>
+      <div><label>Unit</label><input name="unit" value="{{ _('pcs') }}"></div>
       <div><label>Quantity now</label><input name="quantity" value="0"></div>
       <div><label>Alert when ≤</label><input name="low_threshold" value="0"></div>
       <div><label>Button step</label><input name="step" value="1"></div>

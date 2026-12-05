@@ -3,7 +3,7 @@
 {% block title %}Diary{% endblock %}
 {% block content %}
 <div class="spread">
-  <h1>📔 {{ 'Today' if day == today else 'Diary' }} <span class="muted small">{{ title }}</span></h1>
+  <h1>📔 {{ _('Today') if day == today else _('Diary') }} <span class="muted small">{{ title }}</span></h1>
   <div class="row no-print">
     <a class="btn ghost tiny" href="/diary?day={{ prev_day.isoformat() }}">← Previous</a>
     {% if day < today %}<a class="btn ghost tiny" href="/diary?day={{ next_day.isoformat() }}">Next →</a>
@@ -46,7 +46,7 @@
       <form method="post" action="/diary" class="stack">
         <input type="hidden" name="day" value="{{ day.isoformat() }}">
         <div class="moods" role="radiogroup" aria-label="Mood">
-          {% for m, name in moods.items() %}<label title="{{ name }}"><input type="radio" name="mood" value="{{ m }}"><span>{{ m }}</span></label>{% endfor %}
+          {% for m, name in moods.items() %}<label title="{{ _(name) }}"><input type="radio" name="mood" value="{{ m }}"><span>{{ m }}</span></label>{% endfor %}
         </div>
         <textarea name="text" rows="4" placeholder="How was the day? First bath, visit from grandma, very fussy in the evening…" aria-label="Note"></textarea>
         <div class="row">

@@ -22,7 +22,7 @@
 
 {% if warning %}
 <div class="card" style="border-color: var(--red)">
-  <h2>⚠️ Check before giving {{ warning.name }}</h2>
+  <h2>⚠️ {{ _('Check before giving {name}', name=warning.name) }}</h2>
   <ul>{% for msg in warning.messages %}<li>{{ msg }}</li>{% endfor %}</ul>
   <div class="row">
     <form method="post" action="/meds/{{ warning.mid }}/give">
@@ -36,7 +36,7 @@
 </div>
 {% endif %}
 
-<p class="small muted">Weight used for dose calculations: {% if weight %}<b>{{ weight[0]|num }} kg</b> ({{ weight[1]|d }}){% else %}none yet — add one in <a href="/growth">Growth</a>{% endif %}.
+<p class="small muted">{{ _('Weight used for dose calculations:') }} {% if weight %}<b>{{ weight[0]|num }} kg</b> ({{ weight[1]|d }}){% else %}none yet — add one in <a href="/growth">Growth</a>{% endif %}.
   Only enter doses and limits given by your pediatrician or the package leaflet: this page calculates and warns, it does not prescribe.</p>
 
 {% for m in meds %}
@@ -46,20 +46,20 @@
     <div>
       <h2 style="margin-bottom:.2rem">{{ m.name }} {% if m.dose_text %}<span class="muted small">· {{ m.dose_text }}</span>{% endif %}</h2>
       <div class="row small">
-        <span class="pill">{{ 'daily' if m.kind == 'regular' else 'as needed' }}{% if m.times %} · {{ m.times }}{% endif %}</span>
-        {% if m.min_interval_hours %}<span class="pill">min {{ m.min_interval_hours|num }} h apart</span>{% endif %}
-        {% if m.max_doses_per_day %}<span class="pill">max {{ m.max_doses_per_day }}/24 h</span>{% endif %}
+        <span class="pill">{{ _('daily') if m.kind == 'regular' else _('as needed') }}{% if m.times %} · {{ m.times }}{% endif %}</span>
+        {% if m.min_interval_hours %}<span class="pill">{{ _('min {h} h apart', h=m.min_interval_hours|num) }}</span>{% endif %}
+        {% if m.max_doses_per_day %}<span class="pill">{{ _('max {n}/24 h', n=m.max_doses_per_day) }}</span>{% endif %}
         {% if not m.active %}<span class="pill">paused</span>{% endif %}
       </div>
       <div class="small" style="margin-top:.3rem">
         {% if last %}Last: <b>{{ last.given_at|dt }}</b> · {{ last.amount_text }}{% else %}<span class="muted">Never given</span>{% endif %}
-        {% if nxt and nxt > now %} · <span class="pill bureaucratic">⏳ next allowed {{ nxt.strftime('%H:%M') }}</span>{% endif %}
+        {% if nxt and nxt > now %} · <span class="pill bureaucratic">⏳ {{ _('next allowed {time}', time=nxt.strftime('%H:%M')) }}</span>{% endif %}
       </div>
-      {% if sug %}<div class="small">{% if sug.error %}<span class="muted">{{ sug.error }}</span>{% else %}🧮 Dose for {{ sug.weight|num }} kg: <b>{{ sug.mg|num }} mg</b>{% if sug.ml %} = <b>{{ sug.ml|num }} ml</b>{% endif %}{% if sug.max_day_mg %} · max {{ sug.max_day_mg|num }} mg/day{% endif %}{% if sug.stale_days %} <span class="pill overdue">weight is {{ sug.stale_days }} days old</span>{% endif %}{% endif %}</div>{% endif %}
+      {% if sug %}<div class="small">{% if sug.error %}<span class="muted">{{ sug.error }}</span>{% else %}🧮 {{ _('Dose for {kg} kg:', kg=sug.weight|num) }} <b>{{ sug.mg|num }} mg</b>{% if sug.ml %} = <b>{{ sug.ml|num }} ml</b>{% endif %}{% if sug.max_day_mg %} · {{ _('max {mg} mg/day', mg=sug.max_day_mg|num) }}{% endif %}{% if sug.stale_days %} <span class="pill overdue">{{ _('weight is {n} days old', n=sug.stale_days) }}</span>{% endif %}{% endif %}</div>{% endif %}
       {% if m.notes %}<div class="small muted">📝 {{ m.notes }}</div>{% endif %}
     </div>
     <div class="row">
-      <form class="inline" method="post" action="/meds/{{ m.id }}/toggle"><button class="ghost tiny">{{ 'Pause' if m.active else 'Resume' }}</button></form>
+      <form class="inline" method="post" action="/meds/{{ m.id }}/toggle"><button class="ghost tiny">{{ _('Pause') if m.active else _('Resume') }}</button></form>
       <form class="inline" method="post" action="/meds/{{ m.id }}/delete" onsubmit="return confirm('Delete this medicine and its history?')"><button class="danger tiny">✕</button></form>
     </div>
   </div>

@@ -30,7 +30,7 @@
   </div>
   <div class="row small muted" style="margin-bottom:.8rem">
     {% for t in a.tags.split(',') if t.strip() %}<span class="pill">{{ t.strip() }}</span>{% endfor %}
-    <span>Updated {{ a.updated_at|dt }}</span>
+    <span>{{ _('Updated {date}', date=a.updated_at|dt) }}</span>
   </div>
   <div class="article-body">{{ a.content }}</div>
   {% if a.source_url %}<p><a href="{{ a.source_url }}" target="_blank" rel="noopener">🔗 {{ a.source_url }}</a></p>{% endif %}

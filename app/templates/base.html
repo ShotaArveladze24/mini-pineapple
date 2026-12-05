@@ -1,40 +1,60 @@
 <!doctype html>
-<html lang="en">
+<html lang="{{ lang() }}">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}Mini Pineapple{% endblock %} · 🍍</title>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🍍</text></svg>">
-  <link rel="stylesheet" href="/static/style.css">
+  <link rel="stylesheet" href="/static/style.css?v={{ css_version }}">
 </head>
 <body>
+{% set pages = [
+  ('/', 'dashboard', '🏠', 'Home'), ('/diary', 'diary', '📔', 'Diary'), ('/care', 'care', '🍼', 'Care'),
+  ('/trends', 'trends', '📈', 'Trends'), ('/growth', 'growth', '⚖️', 'Growth'), ('/health', 'health', '🌡️', 'Health'),
+  ('/meds', 'meds', '💊', 'Meds'), ('/vaccines', 'vaccines', '💉', 'Vaccines'), ('/events', 'events', '🗓', 'Calendar'),
+  ('/milestones', 'milestones', '🌟', 'Milestones'), ('/photos', 'photos', '🖼', 'Photos'),
+  ('/documents', 'documents', '📄', 'Docs'), ('/playlists', 'playlists', '🎬', 'Videos'),
+  ('/knowledge', 'knowledge', '📚', 'Knowledge'), ('/stock', 'stock', '📦', 'Stock'),
+] %}
+{% set section = {'health_summary': 'health', 'playlist': 'playlists', 'repo': 'knowledge', 'article': 'knowledge'}.get(active, active) %}
 <header class="top">
   <div class="top-inner">
+    <button type="button" class="icon-btn" id="menu-open" aria-controls="drawer" aria-expanded="false" aria-label="Open menu">☰</button>
     <a class="brand" href="/">🍍 Mini Pineapple</a>
-    <nav class="main">
-      <a href="/" class="{{ 'on' if active == 'dashboard' }}">Home</a>
-      <a href="/diary" class="{{ 'on' if active == 'diary' }}">Diary</a>
-      <a href="/care" class="{{ 'on' if active == 'care' }}">Care</a>
-      <a href="/trends" class="{{ 'on' if active == 'trends' }}">Trends</a>
-      <a href="/growth" class="{{ 'on' if active == 'growth' }}">Growth</a>
-      <a href="/health" class="{{ 'on' if active in ('health', 'health_summary') }}">Health</a>
-      <a href="/meds" class="{{ 'on' if active == 'meds' }}">Meds</a>
-      <a href="/vaccines" class="{{ 'on' if active == 'vaccines' }}">Vaccines</a>
-      <a href="/events" class="{{ 'on' if active == 'events' }}">Calendar</a>
-      <a href="/milestones" class="{{ 'on' if active == 'milestones' }}">Milestones</a>
-      <a href="/photos" class="{{ 'on' if active == 'photos' }}">Photos</a>
-      <a href="/documents" class="{{ 'on' if active == 'documents' }}">Docs</a>
-      <a href="/playlists" class="{{ 'on' if active == 'playlists' }}">Videos</a>
-      <a href="/knowledge" class="{{ 'on' if active == 'knowledge' }}">Knowledge</a>
-      <a href="/stock" class="{{ 'on' if active == 'stock' }}">Stock</a>
-      <a href="/settings" class="{{ 'on' if active == 'settings' }}">Settings</a>
-      {% if login_enabled %}<a href="/logout">Log out</a>{% endif %}
-    </nav>
   </div>
 </header>
+
+<dialog class="drawer" id="drawer" aria-label="Menu">
+  <div class="drawer-inner">
+    <div class="drawer-head">
+      <a class="brand" href="/">🍍 Mini Pineapple</a>
+      <button type="button" class="icon-btn" id="menu-close" aria-label="Close menu">✕</button>
+    </div>
+    <nav>
+      {% for href, key, icon, label in pages %}
+      <a class="item {{ 'on' if section == key }}" href="{{ href }}"{% if section == key %} aria-current="page"{% endif %}><span class="ico">{{ icon }}</span>{{ _(label) }}</a>
+      {% endfor %}
+    </nav>
+    <div class="drawer-foot">
+      <a class="item {{ 'on' if section == 'settings' }}" href="/settings"><span class="ico">⚙️</span>Settings</a>
+      {% if login_enabled %}<a class="item" href="/logout"><span class="ico">🚪</span>Log out</a>{% endif %}
+    </div>
+  </div>
+</dialog>
+
 <main>
 {% block content %}{% endblock %}
 </main>
+<script>
+(() => {
+  const d = document.getElementById('drawer'), open = document.getElementById('menu-open');
+  const setOpen = on => { on ? d.showModal() : d.close(); open.setAttribute('aria-expanded', on); };
+  open.addEventListener('click', () => setOpen(true));
+  document.getElementById('menu-close').addEventListener('click', () => setOpen(false));
+  d.addEventListener('click', e => { if (e.target === d) setOpen(false); });  // tap outside the panel
+  d.addEventListener('close', () => open.setAttribute('aria-expanded', 'false'));
+})();
+</script>
 {% block scripts %}{% endblock %}
 </body>
 </html>

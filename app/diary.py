@@ -9,10 +9,11 @@ from sqlalchemy.orm import Session, selectinload
 
 from . import care
 from . import services as svc
+from .i18n import LabelDict, N_, fmt, t, tn
 from .extras import health_line
 from .models import DiaryEntry, Event, HealthEntry, Measurement, MedicineDose, Milestone, Photo, VaccineDose
 
-MOODS = {"😊": "happy", "😌": "calm", "😐": "so-so", "😢": "fussy", "😴": "sleepy", "🤒": "unwell"}
+MOODS = {"😊": N_("happy"), "😌": N_("calm"), "😐": N_("so-so"), "😢": N_("fussy"), "😴": N_("sleepy"), "🤒": N_("unwell")}
 
 
 def day_bounds(d: date) -> tuple[datetime, datetime]:
@@ -34,7 +35,7 @@ def add_entry(s: Session, text: str, at: datetime | None = None, mood: str = "",
         mood, text = split_mood(text)
     text = text.strip()
     if not text and not mood:
-        raise ValueError("Write something for the diary")
+        raise ValueError(t("Write something for the diary"))
     e = DiaryEntry(at=at or svc.now(), text=text[:4000], mood=mood if mood in MOODS else "", source=source)
     s.add(e)
     s.commit()
@@ -63,7 +64,8 @@ def timeline(s: Session, d: date) -> list[dict]:
     # care log
     for e in care.events_between(s, a, b):
         if e.kind == "sleep" and e.end_at:
-            text = f"😴 Sleep until {e.end_at:%H:%M} ({care.fmt_duration(care._minutes(e.start_at, e.end_at))})"
+            text = "😴 " + t("Sleep until {time} ({duration})", time=f"{e.end_at:%H:%M}",
+                             duration=care.fmt_duration(care._minutes(e.start_at, e.end_at)))
         else:
             text = care.describe(e).split(" ", 1)[1]
         if e.notes and not e.notes.startswith("babybot#"):
@@ -71,8 +73,9 @@ def timeline(s: Session, d: date) -> list[dict]:
         items.append(_item(e.start_at, "", text, "care", care_kind=e.kind))
     for e in care.sleeps_overlapping(s, a, b):  # night sleep that began the evening before
         if e.start_at < a and e.end_at and e.end_at < b:
-            items.append(_item(e.end_at, "👀", f"Woke up after {care.fmt_duration(care._minutes(e.start_at, e.end_at))}"
-                               f" (asleep since {e.start_at:%H:%M} the day before)", "care", care_kind="sleep"))
+            items.append(_item(e.end_at, "👀", t("Woke up after {duration} (asleep since {time} the day before)",
+                                                 duration=care.fmt_duration(care._minutes(e.start_at, e.end_at)),
+                                                 time=f"{e.start_at:%H:%M}"), "care", care_kind="sleep"))
 
     for dose in s.scalars(select(MedicineDose).options(selectinload(MedicineDose.medicine))
                           .where(MedicineDose.given_at >= a, MedicineDose.given_at < b)):
@@ -88,20 +91,20 @@ def timeline(s: Session, d: date) -> list[dict]:
 
     for m in s.scalars(select(Measurement).where(Measurement.measured_on == d)):
         parts = [f"{m.weight_kg:.2f} kg" if m.weight_kg else "", f"{m.height_cm:g} cm" if m.height_cm else "",
-                 f"head {m.head_cm:g} cm" if m.head_cm else ""]
+                 t("head {cm} cm", cm=f"{m.head_cm:g}") if m.head_cm else ""]
         items.append(_item(None, "📏", " · ".join(p for p in parts if p), "growth"))
 
     for ms in s.scalars(select(Milestone).where(Milestone.achieved_on == d)):
         items.append(_item(None, "🌟", ms.title, "milestone"))
 
     for v in s.scalars(select(VaccineDose).where(VaccineDose.given_on == d)):
-        items.append(_item(None, "💉", f"{v.name} — {v.dose_label}".strip(" —"), "vaccine"))
+        items.append(_item(None, "💉", f"{t(v.name) if v.name else ''} — {t(v.dose_label) if v.dose_label else ''}".strip(" —"), "vaccine"))
 
     for n in entries(s, d):
         items.append(_item(n.at, n.mood or "📝", n.text, "note", id=n.id))
 
     for p in photos(s, d):
-        items.append(_item(p.uploaded_at, "📷", p.caption or "Photo", "photo", id=p.id))
+        items.append(_item(p.uploaded_at, "📷", p.caption or t("Photo"), "photo", id=p.id))
 
     return sorted(items, key=lambda i: (i["at"] is not None, i["at"] or a))
 
@@ -109,7 +112,7 @@ def timeline(s: Session, d: date) -> list[dict]:
 def title(s: Session, d: date) -> str:
     profile = svc.get_profile(s)
     age = f" · {svc.age_str(profile.birth_date, d)}" if profile.birth_date and d >= profile.birth_date else ""
-    return f"{d:%A %d/%m/%Y}{age}"
+    return f"{fmt(d, '%A %d/%m/%Y')}{age}"
 
 
 def diary_text(s: Session, d: date) -> str:

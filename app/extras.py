@@ -11,15 +11,16 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from . import services as svc
+from .i18n import LabelDict, N_, t, tn
 from .config import settings
 from .models import Document, HealthEntry, Measurement, Milestone, Photo, StockItem
 
 # ---------------------------------------------------------------- documents
 
-DOC_CATEGORIES = {
-    "identity": "🪪 Identity & civil status", "insurance": "🛡 Insurance", "medical": "🩺 Medical",
-    "administration": "🏛 Administration", "other": "📁 Other",
-}
+DOC_CATEGORIES = LabelDict({
+    "identity": N_("🪪 Identity & civil status"), "insurance": N_("🛡 Insurance"), "medical": N_("🩺 Medical"),
+    "administration": N_("🏛 Administration"), "other": N_("📁 Other"),
+})
 DOC_KEYWORDS = {
     "insurance": ("insurance", "assicura", "assurance", "versicher", "lamal", "card", "tessera"),
     "identity": ("birth", "nascita", "naissance", "geburt", "passport", "passaporto", "id ", "identity", "permit", "permis"),
@@ -82,10 +83,10 @@ def human_size(n: int) -> str:
 # ---------------------------------------------------------------- milestones
 
 MILESTONE_SUGGESTIONS = [
-    "First smile", "First laugh", "Holds head up", "Follows objects with eyes", "Grasps a toy",
-    "Rolls over (tummy to back)", "Rolls over (back to tummy)", "Sleeps through the night", "First solid food",
-    "Sits without support", "First tooth", "Crawls", "Says \"mama\" / \"papa\"", "Waves bye-bye",
-    "Pulls to stand", "First steps", "First word", "First haircut", "First bath", "First trip",
+    N_("First smile"), N_("First laugh"), N_("Holds head up"), N_("Follows objects with eyes"), N_("Grasps a toy"),
+    N_("Rolls over (tummy to back)"), N_("Rolls over (back to tummy)"), N_("Sleeps through the night"), N_("First solid food"),
+    N_("Sits without support"), N_("First tooth"), N_("Crawls"), N_("Says \"mama\" / \"papa\""), N_("Waves bye-bye"),
+    N_("Pulls to stand"), N_("First steps"), N_("First word"), N_("First haircut"), N_("First bath"), N_("First trip"),
 ]
 
 
@@ -117,7 +118,7 @@ def health_entries(s: Session, since: datetime | None = None, until: datetime | 
 def add_health(s: Session, temperature: float | None = None, symptoms: str = "", notes: str = "",
                at: datetime | None = None, method: str = "") -> HealthEntry:
     if temperature is not None and not 30 <= temperature <= 45:
-        raise ValueError("Temperature should be in °C (30–45)")
+        raise ValueError(t("Temperature should be in °C (30–45)"))
     e = HealthEntry(at=at or svc.now(), temperature_c=temperature, symptoms=symptoms.strip()[:300],
                     notes=notes.strip(), method=method)
     s.add(e)
@@ -125,10 +126,18 @@ def add_health(s: Session, temperature: float | None = None, symptoms: str = "",
     return e
 
 
+HEALTH_METHODS = (N_("rectal"), N_("ear"), N_("armpit"), N_("forehead"))
+SYMPTOMS = (
+    N_("cough"), N_("runny nose"), N_("fever"), N_("vomiting"), N_("diarrhea"), N_("constipation"), N_("rash"),
+    N_("colic"), N_("reflux"), N_("poor feeding"), N_("unusually sleepy"), N_("teething"), N_("ear pain"),
+    N_("eye discharge"),
+)
+
+
 def health_line(e: HealthEntry) -> str:
     parts = [f"{e.at:%d/%m %H:%M}"]
     if e.temperature_c is not None:
-        parts.append(f"🌡 {e.temperature_c:.1f} °C" + (" 🔥" if e.temperature_c >= FEVER_C else "") + (f" ({e.method})" if e.method else ""))
+        parts.append(f"🌡 {e.temperature_c:.1f} °C" + (" 🔥" if e.temperature_c >= FEVER_C else "") + (f" ({t(e.method)})" if e.method else ""))
     if e.symptoms:
         parts.append(f"🤧 {e.symptoms}")
     if e.notes:
@@ -139,8 +148,8 @@ def health_line(e: HealthEntry) -> str:
 # ---------------------------------------------------------------- stock
 
 STOCK_PRESETS = [
-    ("Diapers", "pcs", 30, 1, "diaper"), ("Wipes", "packs", 2, 1, ""), ("Formula", "boxes", 1, 1, ""),
-    ("Diaper cream", "tubes", 1, 1, ""), ("Vitamin D drops", "bottles", 1, 1, ""),
+    (N_("Diapers"), N_("pcs"), 30, 1, "diaper"), (N_("Wipes"), N_("packs"), 2, 1, ""), (N_("Formula"), N_("boxes"), 1, 1, ""),
+    (N_("Diaper cream"), N_("tubes"), 1, 1, ""), (N_("Vitamin D drops"), N_("bottles"), 1, 1, ""),
 ]
 
 

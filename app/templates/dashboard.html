@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_event_macros.html" import event_pills, event_when %}
+{% from "_event_macros.html" import event_when %}
 {% block title %}Home{% endblock %}
 {% block content %}
 <div class="card hero">
@@ -7,99 +7,108 @@
   <div>
     <h1>{{ profile.name }}</h1>
     {% if profile.birth_date %}
-      <div class="muted">Born {{ profile.birth_date|d }} · <b>{{ age_str(profile.birth_date) }}</b> old</div>
+      <div class="muted">{{ _('Born {date} · <b>{age}</b> old', date=profile.birth_date|d, age=age_str(profile.birth_date)) }}</div>
     {% else %}
-      <div class="muted">Set the birth date in <a href="/settings">Settings</a> to see the age.</div>
+      <div class="muted">{{ _('Set the birth date in <a href="/settings">Settings</a> to see the age.') }}</div>
     {% endif %}
   </div>
 </div>
 
-{% if low_stock %}
-<div class="card" style="margin-top:1rem">⚠️ Running low: {% for i in low_stock %}<a href="/stock#s{{ i.id }}"><b>{{ i.name }}</b></a> ({{ '%g'|format(i.quantity) }} {{ i.unit }}){{ ', ' if not loop.last }}{% endfor %}</div>
-{% endif %}
+<div class="tiles">
+  {% if low_stock %}
+  <a class="card tile wide alert" href="/stock">
+    <h2>⚠️ Running low</h2>
+    <div class="small">{% for i in low_stock %}<b>{{ i.name }}</b> ({{ '%g'|format(i.quantity) }} {{ i.unit }}){{ ', ' if not loop.last }}{% endfor %}</div>
+  </a>
+  {% endif %}
 
-<div class="grid" style="margin-top:1rem">
-  <div class="card">
-    <div class="spread"><h2>🍼 Care</h2><a class="small" href="/care">Log →</a></div>
-    <div class="small">
-      {% if care_st.feeding %}<div>🤱 <b>Feeding now</b> since {{ care_st.feeding.start_at.strftime('%H:%M') }}</div>{% endif %}
-      <div>🍼 Last feed: {% if care_st.feed %}<b>{{ care_st.feed.start_at.strftime('%H:%M') }}</b> · {{ care_ago(care_st.feed.start_at) }}{% else %}—{% endif %}{% if care_st.next_side %} · next: {{ care_st.next_side }}{% endif %}</div>
-      <div>🧷 Last diaper: {% if care_st.diaper %}<b>{{ care_st.diaper.start_at.strftime('%H:%M') }}</b> · {{ care_ago(care_st.diaper.start_at) }}{% else %}—{% endif %}</div>
-      <div>{% if care_st.sleeping %}😴 <b>Sleeping</b> since {{ care_st.sleep.start_at.strftime('%H:%M') }}{% elif care_st.sleep and care_st.sleep.end_at %}👀 Awake since {{ care_st.sleep.end_at.strftime('%H:%M') }}{% else %}😴 —{% endif %}</div>
+  <a class="card tile" href="/care">
+    <h2>🍼 Care</h2>
+    <div class="small lines">
+      {% if care_st.feeding %}<div>🤱 <b>Feeding now</b> · {{ care_st.feeding.start_at.strftime('%H:%M') }}</div>{% endif %}
+      <div>🍼 {% if care_st.feed %}<b>{{ care_st.feed.start_at.strftime('%H:%M') }}</b> · {{ care_ago(care_st.feed.start_at) }}{% else %}—{% endif %}</div>
+      {% if care_st.next_side %}<div class="muted">{{ _('next: {side}', side=_(care_st.next_side)) }}</div>{% endif %}
+      <div>🧷 {% if care_st.diaper %}<b>{{ care_st.diaper.start_at.strftime('%H:%M') }}</b> · {{ care_ago(care_st.diaper.start_at) }}{% else %}—{% endif %}</div>
+      <div>{% if care_st.sleeping %}😴 <b>{{ _('Sleeping since {time}', time=care_st.sleep.start_at.strftime('%H:%M')) }}</b>{% elif care_st.sleep and care_st.sleep.end_at %}👀 {{ _('Awake since {time}', time=care_st.sleep.end_at.strftime('%H:%M')) }}{% else %}😴 —{% endif %}</div>
     </div>
-  </div>
-  <div class="card">
-    <div class="spread"><h2>⚖️ Weight</h2><a class="small" href="/growth">Growth →</a></div>
-    {% if last_weight %}
-      <div class="stat">{{ last_weight.weight_kg|num }} <small>kg · {{ last_weight.measured_on|d }}</small></div>
-    {% else %}<p class="muted">No weight yet</p>{% endif %}
-  </div>
-  <div class="card">
-    <div class="spread"><h2>📏 Height</h2><a class="small" href="/growth">Growth →</a></div>
-    {% if last_height %}
-      <div class="stat">{{ last_height.height_cm|num }} <small>cm · {{ last_height.measured_on|d }}</small></div>
-    {% else %}<p class="muted">No height yet</p>{% endif %}
-  </div>
-</div>
+  </a>
 
-<div class="grid-2" style="margin-top:1rem">
-  <div class="card">
-    <div class="spread"><h2>🗓 Coming up</h2><a class="small" href="/events">Calendar →</a></div>
+  <a class="card tile" href="/trends">
+    <h2>📊 Today</h2>
+    <div class="small lines">
+      <div>🍼 {{ _n('{n} feed', '{n} feeds', today_sum.feeds) }}</div>
+      <div>🧷 {{ _n('{n} diaper', '{n} diapers', today_sum.diapers) }}</div>
+      <div>😴 {{ care_fmt(today_sum.sleep_minutes) if today_sum.sleep_minutes else '—' }}</div>
+    </div>
+  </a>
+
+  <a class="card tile" href="/diary">
+    <h2>📔 Diary</h2>
+    <div class="small muted">{% if notes_today %}{{ _n('{n} note today', '{n} notes today', notes_today) }}{% else %}Write how the day went{% endif %}</div>
+  </a>
+
+  <a class="card tile" href="/growth">
+    <h2>⚖️ Growth</h2>
+    {% if last_weight %}<div class="stat">{{ last_weight.weight_kg|num }} <small>kg</small></div>{% endif %}
+    {% if last_height %}<div class="small">📏 {{ last_height.height_cm|num }} cm</div>{% endif %}
+    {% if last_weight or last_height %}<div class="small muted">{{ (last_weight or last_height).measured_on|d }}</div>
+    {% else %}<div class="small muted">No measurements yet</div>{% endif %}
+  </a>
+
+  <a class="card tile" href="/events">
+    <h2>🗓 Coming up</h2>
     {% if events %}
-    <ul class="list">
-      {% for e in events %}
-      <li class="spread">
-        <div>
-          <div class="title"><b>{{ e.title }}</b></div>
-          <div class="small muted">{{ event_when(e) }} · {{ humanize(e.starts_at) }}{% if e.location %} · {{ e.location }}{% endif %}</div>
-        </div>
-        <div class="row">{{ event_pills(e, now) }}</div>
-      </li>
+    <div class="small lines">
+      {% for e in events[:3] %}
+      <div><b>{{ e.title }}</b><br><span class="muted">{{ event_when(e) }}</span></div>
       {% endfor %}
-    </ul>
-    {% else %}<p class="muted">Nothing planned 🎉</p>{% endif %}
-  </div>
-  <div>
-  <div class="card">
-    <div class="spread"><h2>💉 Vaccines</h2><a class="small" href="/vaccines">All →</a></div>
+    </div>
+    {% else %}<div class="small muted">Nothing planned 🎉</div>{% endif %}
+  </a>
+
+  <a class="card tile" href="/vaccines">
+    <h2>💉 Vaccines</h2>
+    <div class="small">
     {% if not vax_counts.total %}
-      <p class="muted small">No plan yet. <a href="/vaccines">Create it from the Swiss schedule</a>.</p>
+      <span class="muted">No plan yet: create it from the Swiss schedule.</span>
     {% else %}
-      {% if vax_overdue %}<p><span class="pill overdue">⚠️ {{ vax_overdue|length }} overdue</span></p>{% endif %}
+      {% if vax_overdue %}<div><span class="pill overdue">⚠️ {{ _n('{n} overdue', '{n} overdue', vax_overdue|length) }}</span></div>{% endif %}
       {% if vax_next %}
-        <div class="small muted">Next visit · {{ vax_next[1][0].age_label }}</div>
         <div><b>{{ vax_next[0]|d }}</b> · {{ vx_days(vax_next[0]) }}</div>
-        <ul class="small" style="margin:.3rem 0 0; padding-left:1.1rem">
-          {% for d in vax_next[1] %}<li>{{ d.name }}</li>{% endfor %}
-        </ul>
-      {% else %}<p class="muted">All planned doses done 🎉</p>{% endif %}
-      <div class="small muted" style="margin-top:.4rem">{{ vax_counts.given }} of {{ vax_counts.total - vax_counts.skipped }} given</div>
+        <div class="muted">{{ vax_next[1][0].age_label|tr }}</div>
+      {% else %}<div class="muted">All planned doses done 🎉</div>{% endif %}
+      <div class="muted">{{ _('{given} of {total} given', given=vax_counts.given, total=vax_counts.total - vax_counts.skipped) }}</div>
     {% endif %}
-  </div>
-  <div class="card">
-    <h2>Shortcuts</h2>
-    <ul class="list">
-      <li class="spread"><a href="/playlists">🎬 Video playlists</a><span class="pill">{{ playlists|length }}</span></li>
-      <li class="spread"><a href="/knowledge">📚 Knowledge</a><span class="pill">{{ repos|length }}</span></li>
-      <li class="spread"><a href="/photos">🖼 Photos</a><span class="pill">{{ photo_total }}</span></li>
-    </ul>
-  </div>
-  </div>
+    </div>
+  </a>
+
+  <a class="card tile" href="/milestones">
+    <h2>🌟 Milestones</h2>
+    {% if milestones %}
+    <div class="small lines">{% for m in milestones %}<div>{{ m.title }}</div>{% endfor %}</div>
+    {% else %}<div class="small muted">First smile, first steps…</div>{% endif %}
+  </a>
+
+  <a class="card tile" href="/playlists">
+    <h2>🎬 Videos</h2>
+    <div class="small muted">{{ _n('{n} playlist', '{n} playlists', playlists|length) }}</div>
+  </a>
+
+  <a class="card tile" href="/knowledge">
+    <h2>📚 Knowledge</h2>
+    <div class="small muted">{{ _n('{n} repository', '{n} repositories', repos|length) }}</div>
+  </a>
+
+  <a class="card tile" href="/photos">
+    <h2>🖼 Photos <span class="small muted" style="margin-left:auto">{{ photo_total }}</span></h2>
+    {% if photos %}
+    <div class="thumbs">{% for p in photos[:4] %}<img src="/media/thumb/{{ p.id }}" alt="" loading="lazy">{% endfor %}</div>
+    {% else %}<div class="small muted">Send a picture to the Telegram bot or upload one here.</div>{% endif %}
+  </a>
 </div>
 
-{% if milestones %}
-<div class="card" style="margin-top:1rem">
-  <div class="spread"><h2>🌟 Latest milestones</h2><a class="small" href="/milestones">All →</a></div>
-  <div class="row">{% for m in milestones %}<span class="pill">{{ m.title }} · {{ m.achieved_on|d }}</span>{% endfor %}</div>
-</div>
-{% endif %}
-
-<div class="card" style="margin-top:1rem">
-  <div class="spread"><h2>🖼 Latest photos</h2><a class="small" href="/photos">All photos →</a></div>
-  {% if photos %}
-  <div class="gallery">
-    {% for p in photos %}<a href="/photos#p{{ p.id }}"><img src="/media/thumb/{{ p.id }}" alt="{{ p.caption }}" loading="lazy"></a>{% endfor %}
-  </div>
-  {% else %}<p class="muted">Send a picture to the Telegram bot or upload one in Photos.</p>{% endif %}
+<div class="home-foot">
+  <a class="btn ghost" href="/settings">⚙️ Settings</a>
+  {% if login_enabled %}<a class="btn ghost" href="/logout">🚪 Log out</a>{% endif %}
 </div>
 {% endblock %}

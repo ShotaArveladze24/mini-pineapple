@@ -10,14 +10,16 @@ from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
 from . import services as svc
+from .i18n import LabelDict, N_, t, tn
 from .config import settings
 from .models import CareEvent, StockItem
 
-FEED_LABELS = {
-    "breast_left": "🤱 Breast left", "breast_right": "🤱 Breast right",
-    "bottle_formula": "🍼 Bottle (formula)", "bottle_breastmilk": "🍼 Bottle (breast milk)", "solids": "🥣 Solids",
-}
-DIAPER_LABELS = {"wet": "💧 Wet", "dirty": "💩 Dirty", "both": "💧💩 Both"}
+FEED_LABELS = LabelDict({
+    "breast_left": N_("🤱 Breast left"), "breast_right": N_("🤱 Breast right"),
+    "bottle_formula": N_("🍼 Bottle (formula)"), "bottle_breastmilk": N_("🍼 Bottle (breast milk)"), "solids": N_("🥣 Solids"),
+})
+DIAPER_LABELS = LabelDict({"wet": N_("💧 Wet"), "dirty": N_("💩 Dirty"), "both": N_("💧💩 Both")})
+SIDES = (N_("left"), N_("right"))
 KIND_ICONS = {"feed": "🍼", "diaper": "🧷", "sleep": "😴", "pump": "🥛"}
 
 NIGHT_START, NIGHT_END = 19, 7  # "night" sleep = 19:00–07:00, the rest counts as naps
@@ -60,7 +62,7 @@ def fmt_duration(minutes: float) -> str:
 
 def ago(dt: datetime) -> str:
     mins = (svc.now() - dt).total_seconds() / 60
-    return "just now" if mins < 1 else fmt_duration(mins) + " ago"
+    return t("just now") if mins < 1 else t("{duration} ago", duration=fmt_duration(mins))
 
 
 # ---------------------------------------------------------------- logging
@@ -128,7 +130,7 @@ def log_sleep(s: Session, start: datetime, end: datetime, notes: str = "", sourc
     if end <= start:
         end += timedelta(days=1)  # 21:30–06:10 crosses midnight
     if end - start > timedelta(hours=16):
-        raise ValueError("A single sleep can't be longer than 16 hours - check the times")
+        raise ValueError(t("A single sleep can't be longer than 16 hours - check the times"))
     return _add(s, kind="sleep", start_at=start, end_at=end, notes=notes, source=source)
 
 
@@ -283,7 +285,7 @@ def day_strip(s: Session, day0: datetime) -> list[dict]:
         a, b = max(e.start_at, day0), min(_end(e), day1)
         out.append({"kind": "sleep", "left": pct(a), "width": max(pct(b) - pct(a), 0.3),
                     "title": f"😴 {e.start_at:%H:%M}–{_end(e):%H:%M} ({fmt_duration(_minutes(e.start_at, _end(e)))})"
-                             + ("" if e.end_at else " sleeping")})
+                             + ("" if e.end_at else " " + t("sleeping"))})
     for e in events_between(s, day0, day1):
         if e.kind == "feed":
             width = max(pct(min(_end(e), day1)) - pct(e.start_at), 0.5) if e.detail.startswith("breast") else 0.5
@@ -315,23 +317,23 @@ def stats_text(s: Session, days: int = 7) -> str:
 
 
 def describe(ev: CareEvent) -> str:
-    t = ev.start_at.strftime("%H:%M")
+    hm = ev.start_at.strftime("%H:%M")
     if ev.kind == "feed":
-        label = FEED_LABELS.get(ev.detail, "🍼 Feed")
+        label = FEED_LABELS.get(ev.detail, t("🍼 Feed"))
         if ev.detail.startswith("breast"):
-            extra = f" {fmt_duration((ev.end_at - ev.start_at).total_seconds() / 60)}" if ev.end_at else " (running)"
+            extra = f" {fmt_duration((ev.end_at - ev.start_at).total_seconds() / 60)}" if ev.end_at else " " + t("(running)")
         else:
             extra = f" {ev.amount_ml} ml" if ev.amount_ml else ""
-        return f"{t} {label}{extra}"
+        return f"{hm} {label}{extra}"
     if ev.kind == "diaper":
-        return f"{t} 🧷 Diaper {DIAPER_LABELS.get(ev.detail, ev.detail)}"
+        return f"{hm} 🧷 " + t("Diaper {kind}", kind=DIAPER_LABELS.get(ev.detail, ev.detail))
     if ev.kind == "sleep":
         if ev.end_at:
-            return f"{t}–{ev.end_at:%H:%M} 😴 Sleep {fmt_duration((ev.end_at - ev.start_at).total_seconds() / 60)}"
-        return f"{t} 😴 Sleeping…"
+            return f"{hm}–{ev.end_at:%H:%M} 😴 " + t("Sleep {duration}", duration=fmt_duration((ev.end_at - ev.start_at).total_seconds() / 60))
+        return f"{hm} 😴 " + t("Sleeping…")
     if ev.kind == "pump":
-        return f"{t} 🥛 Pumped {ev.amount_ml or 0} ml"
-    return f"{t} {ev.kind}"
+        return f"{hm} 🥛 " + t("Pumped {ml} ml", ml=ev.amount_ml or 0)
+    return f"{hm} {ev.kind}"
 
 
 def status_text(s: Session) -> str:

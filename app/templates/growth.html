@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block title %}Growth{% endblock %}
 {% block content %}
-{% macro pbadge(p) %}{% if p %}<span class="pill {{ 'overdue' if p.flag }}" title="WHO percentile{% if p.flag %} — outside P3–P97, worth discussing with your pediatrician{% endif %}">{{ p.label }}</span>{% endif %}{% endmacro %}
+{% macro pbadge(p) %}{% if p %}<span class="pill {{ 'overdue' if p.flag }}" title="{{ _('WHO percentile') }}{% if p.flag %} — {{ _('outside P3–P97, worth discussing with your pediatrician') }}{% endif %}">{{ p.label }}</span>{% endif %}{% endmacro %}
 <h1>📈 Growth</h1>
 
 <div class="card">
@@ -22,10 +22,10 @@
 {% if rows %}
 {% if who %}
 <div class="card">
-  <div class="spread"><h2>WHO growth charts</h2><span class="small muted">{{ 'Boy' if profile.sex == 'male' else 'Girl' }} · 0–24 months · lines P3 · P15 · P50 · P85 · P97</span></div>
+  <div class="spread"><h2>WHO growth charts</h2><span class="small muted">{{ _('Boy') if profile.sex == 'male' else _('Girl') }} · 0–24 months · lines P3 · P15 · P50 · P85 · P97</span></div>
   <div class="grid">
     {% for metric, d in who.items() %}{% if d.points %}
-    <div><h3>{{ d.title }}</h3><div class="chart-box" style="height:260px"><canvas id="who-{{ metric }}"></canvas></div></div>
+    <div><h3>{{ _(d.title) }}</h3><div class="chart-box" style="height:260px"><canvas id="who-{{ metric }}"></canvas></div></div>
     {% endif %}{% endfor %}
   </div>
   <p class="small muted" style="margin-bottom:0">WHO Child Growth Standards. A single value outside P3–P97, or a curve that crosses several lines, is worth discussing with your pediatrician. Percentiles are a screening aid, not a diagnosis.</p>
@@ -75,9 +75,9 @@ if (window.Chart) {
     data: {
       labels: d.labels,
       datasets: [
-        {label: 'Weight (kg)', data: d.weight, yAxisID: 'kg', borderColor: '#e8689a', backgroundColor: '#e8689a', spanGaps: true, tension: .3},
-        {label: 'Height (cm)', data: d.height, yAxisID: 'cm', borderColor: '#4f8a3c', backgroundColor: '#4f8a3c', spanGaps: true, tension: .3},
-        {label: 'Head (cm)', data: d.head, yAxisID: 'cm', borderColor: '#3b78b5', backgroundColor: '#3b78b5', spanGaps: true, tension: .3, hidden: d.head.filter(v => v !== null).length < 2},
+        {label: {{ _('Weight (kg)')|tojson }}, data: d.weight, yAxisID: 'kg', borderColor: '#e8689a', backgroundColor: '#e8689a', spanGaps: true, tension: .3},
+        {label: {{ _('Height (cm)')|tojson }}, data: d.height, yAxisID: 'cm', borderColor: '#4f8a3c', backgroundColor: '#4f8a3c', spanGaps: true, tension: .3},
+        {label: {{ _('Head (cm)')|tojson }}, data: d.head, yAxisID: 'cm', borderColor: '#3b78b5', backgroundColor: '#3b78b5', spanGaps: true, tension: .3, hidden: d.head.filter(v => v !== null).length < 2},
       ]
     },
     options: {
@@ -102,7 +102,7 @@ if (window.Chart) {
       label: name, data: pts, borderColor: shades[name], borderWidth: name === 'P50' ? 2 : 1,
       borderDash: name === 'P50' ? [] : [4, 3], pointRadius: 0, tension: .3, fill: false,
     }));
-    datasets.push({label: 'Baby', data: d.points, type: 'scatter', borderColor: '#3b78b5', backgroundColor: '#3b78b5', pointRadius: 4, showLine: true, borderWidth: 2});
+    datasets.push({label: {{ _('Baby')|tojson }}, data: d.points, type: 'scatter', borderColor: '#3b78b5', backgroundColor: '#3b78b5', pointRadius: 4, showLine: true, borderWidth: 2});
     new Chart(el, {
       type: 'line', data: {datasets},
       options: {

@@ -6,16 +6,16 @@
 <li class="{{ 'done-item' if e.done }}">
   <div class="spread">
     <div class="row" style="flex-wrap:nowrap; align-items:flex-start">
-      <div class="event-date"><b>{{ e.starts_at.strftime('%d/%m') }}</b><span class="small muted">{{ e.starts_at.strftime('%a') }}{% if e.kind != 'deadline' %} {{ e.starts_at.strftime('%H:%M') }}{% endif %}</span></div>
+      <div class="event-date"><b>{{ e.starts_at.strftime('%d/%m') }}</b><span class="small muted">{{ e.starts_at|fmt('%a') }}{% if e.kind != 'deadline' %} {{ e.starts_at.strftime('%H:%M') }}{% endif %}</span></div>
       <div>
         <div class="title"><b>{{ e.title }}</b></div>
         <div class="small muted">{{ event_when(e) }} · {{ humanize(e.starts_at) }}{% if e.location %} · 📍 {{ e.location }}{% endif %}</div>
         {% if e.notes %}<div class="small">📝 {{ e.notes }}</div>{% endif %}
-        <div class="row" style="margin-top:.3rem">{{ event_pills(e, now) }}<span class="pill">🔔 {{ REMIND_OPTIONS.get(e.remind_minutes_before, e.remind_minutes_before ~ ' min before') }}</span></div>
+        <div class="row" style="margin-top:.3rem">{{ event_pills(e, now) }}<span class="pill">🔔 {{ REMIND_OPTIONS.get(e.remind_minutes_before) or _('{n} min before', n=e.remind_minutes_before) }}</span></div>
       </div>
     </div>
     <div class="row">
-      <form class="inline" method="post" action="/events/{{ e.id }}/toggle"><button class="ghost tiny">{{ '↩ Reopen' if e.done else '✓ Done' }}</button></form>
+      <form class="inline" method="post" action="/events/{{ e.id }}/toggle"><button class="ghost tiny">{{ '↩ ' ~ _('Reopen') if e.done else '✓ ' ~ _('Done') }}</button></form>
       <form class="inline" method="post" action="/events/{{ e.id }}/delete" onsubmit="return confirm('Delete this item?')"><button class="danger tiny">✕</button></form>
     </div>
   </div>

@@ -19,6 +19,10 @@ A private baby tracker for a Raspberry Pi 5: a **web app** plus the Telegram bot
 | Video playlists (YouTube, Instagram, TikTok, Vimeo, any link) | Videos page, embedded players | send a link → pick a playlist; `/playlists`, `/videos name` |
 | Knowledge repositories (notes, advice, procedures) | Knowledge page, full-text search | `/kb fever`, `/article 7`, `/note Repo \| Title \| text` |
 
+**Website:** a ☰ button opens the side menu with every section (Settings and Log out at the bottom). Home shows tiles,
+two per row on a phone; tap anywhere on a tile to open that page. The website can be shown in **English, Italian or
+Spanish** (Settings → Language, for everyone); the Telegram bot always answers in English.
+
 Telegram reminders: appointments and deadlines, vaccination visits 14 days ahead, daily medicines, an optional feed reminder,
 low stock, plus a morning summary at 08:00. **Parents** get everything. **Family** chats (approved as "family" in Settings) only
 receive the weekly photo digest.
@@ -120,6 +124,10 @@ py -3.13 -m venv .venv
 .venv\Scripts\uvicorn app.main:app --port 8000
 ```
 
+**Changing a text or adding a page:** write it in English in the template or in `t("...")` in Python, add the Italian
+and Spanish versions to `app/locales/it.json` and `es.json`, then run `.venv\Scripts\python -m app.i18n_check`
+(it lists anything missing).
+
 ## Project layout
 
 ```
@@ -130,7 +138,8 @@ app/
   reminders.py   reminders + morning summary
   web.py         web routes
   models.py      database tables (SQLite, data/baby.db)
-  templates/     HTML pages
+  templates/     HTML pages (written in English, translated automatically when shown)
+  i18n.py        translations; texts in locales/it.json and locales/es.json (English text = key)
 deploy/          systemd service, install and backup scripts
 data/            database, photos, thumbnails (created on first run)
 ```

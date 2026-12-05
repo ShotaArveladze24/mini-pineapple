@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block title %}Photos{% endblock %}
 {% block content %}
-<div class="spread"><h1>🖼 Photos</h1><span class="muted">{{ total }} pictures</span></div>
+<div class="spread"><h1>🖼 Photos</h1><span class="muted">{{ _n('{n} picture', '{n} pictures', total) }}</span></div>
 
 <div class="card">
   <form method="post" action="/photos" enctype="multipart/form-data">
@@ -28,7 +28,7 @@
 {% if pages > 1 %}
 <div class="row" style="justify-content:center; margin-top:1rem">
   {% if page > 1 %}<a class="btn ghost" href="?page={{ page - 1 }}">← Newer</a>{% endif %}
-  <span class="muted">Page {{ page }} / {{ pages }}</span>
+  <span class="muted">{{ _('Page {page} / {pages}', page=page, pages=pages) }}</span>
   {% if page < pages %}<a class="btn ghost" href="?page={{ page + 1 }}">Older →</a>{% endif %}
 </div>
 {% endif %}
@@ -62,7 +62,7 @@ document.querySelectorAll('a.open').forEach(a => a.addEventListener('click', ev 
   document.getElementById('lb-del').action = '/photos/' + id + '/delete';
   document.getElementById('lb-dl').href = '/media/photo/' + id + '?download=1';
   document.getElementById('lb-priv').action = '/photos/' + id + '/private';
-  document.getElementById('lb-priv-btn').textContent = a.dataset.private === '1' ? '🔓 Show to family' : '🔒 Hide from family';
+  document.getElementById('lb-priv-btn').textContent = a.dataset.private === '1' ? '🔓 ' + {{ _('Show to family')|tojson }} : '🔒 ' + {{ _('Hide from family')|tojson }};
   lb.showModal();
 }));
 lb.addEventListener('click', ev => { if (ev.target === lb) lb.close(); });

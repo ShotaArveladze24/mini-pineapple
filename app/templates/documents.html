@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block title %}Documents{% endblock %}
 {% block content %}
-<div class="spread"><h1>📁 Documents</h1><span class="muted">{{ total }} files</span></div>
+<div class="spread"><h1>📁 Documents</h1><span class="muted">{{ _n('{n} file', '{n} files', total) }}</span></div>
 
 <div class="card">
   <form method="post" action="/documents" enctype="multipart/form-data">
