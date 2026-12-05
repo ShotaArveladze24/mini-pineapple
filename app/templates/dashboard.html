@@ -66,6 +66,17 @@
     {% else %}<div class="small muted">Nothing planned 🎉</div>{% endif %}
   </a>
 
+  <a class="card tile" href="/todo/today">
+    <h2>✅ ToDo List</h2>
+    {% if todo_today %}
+    <div class="small lines">
+      {% if todo_counts.overdue %}<div><span class="pill overdue">⚠️ {{ _n('{n} overdue', '{n} overdue', todo_counts.overdue) }}</span></div>{% endif %}
+      {% for x in todo_today[:3] %}<div>{% if x.priority < 4 %}<b style="color:{{ todo_colors[x.priority] }}">⚑</b> {% endif %}{{ x.title }}</div>{% endfor %}
+      {% if todo_today|length > 3 %}<div class="muted">{{ _('+{n} more', n=todo_today|length - 3) }}</div>{% endif %}
+    </div>
+    {% else %}<div class="small muted">{{ _('Nothing for today') }}{% if todo_counts.inbox %} · {{ _n('{n} task in the Inbox', '{n} tasks in the Inbox', todo_counts.inbox) }}{% endif %}</div>{% endif %}
+  </a>
+
   <a class="card tile" href="/vaccines">
     <h2>💉 Vaccines</h2>
     <div class="small">

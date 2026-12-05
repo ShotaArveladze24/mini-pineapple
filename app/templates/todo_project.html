@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% from "_todo.html" import tabs, quick_add, task_list, project_options %}
+{% block title %}{{ project.name }}{% endblock %}
+{% block content %}
+{{ tabs(active, counts) }}
+<p class="small"><a href="/todo/projects">📁 {{ _('Projects') }}</a>{% for c in crumbs[:-1] %} / <a href="/todo/projects/{{ c.id }}">{{ c.name }}</a>{% endfor %}</p>
+<h1>📁 {{ project.name }}</h1>
+
+{% if subs %}
+<div class="card">
+  <h2>Sub-folders</h2>
+  <ul class="folders">
+    {% for c, n in subs %}<li><a href="/todo/projects/{{ c.id }}"><span>📂 {{ c.name }}</span>{% if n %}<span class="count">{{ n }}</span>{% endif %}</a></li>{% endfor %}
+  </ul>
+</div>
+{% endif %}
+
+{{ quick_add(qa, back) }}
+
+<div class="card">
+  {% if tasks %}{{ task_list(tasks, back, today, PCOLORS) }}
+  {% else %}<p class="muted" style="margin:0">No tasks in this folder.</p>{% endif %}
+</div>
+
+{% if done %}
+<details class="card">
+  <summary>✓ Completed ({{ done|length }})</summary>
+  {{ task_list(done, back, today, PCOLORS) }}
+</details>
+{% endif %}
+
+<details class="card">
+  <summary>Folder settings</summary>
+  <form method="post" action="/todo/projects" class="fields">
+    <input type="hidden" name="parent_id" value="{{ project.id }}">
+    <div><label for="sub-name">New sub-folder</label><input id="sub-name" name="name" required maxlength="100"></div>
+    <div><button type="submit" class="ghost">Create</button></div>
+  </form>
+  <form method="post" action="/todo/projects/{{ project.id }}" class="fields" style="margin-top:1rem">
+    <div><label for="pr-name">Name</label><input id="pr-name" name="name" value="{{ project.name }}" required maxlength="100"></div>
+    <div><label for="pr-parent">Inside</label><select id="pr-parent" name="parent_id"><option value="">— Top level —</option>{{ project_options(move_targets, project.parent_id, inbox=false) }}</select></div>
+    <div><button type="submit">Save</button></div>
+  </form>
+  <form method="post" action="/todo/projects/{{ project.id }}/delete" style="margin-top:1rem"
+        onsubmit="return confirm({{ _js('Delete this folder, its sub-folders and their {n} tasks to do? This cannot be undone.', n=total) }})">
+    <button class="danger tiny">Delete folder</button></form>
+</details>
+{% endblock %}
+{% block scripts %}<script src="/static/todo.js?v={{ css_version }}"></script>{% endblock %}

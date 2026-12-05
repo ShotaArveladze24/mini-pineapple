@@ -19,6 +19,8 @@ A private baby tracker for a Raspberry Pi 5: a **web app** plus the Telegram bot
 | Stock (diapers, wipes, formula) with low-stock alert | Stock page, −/+ buttons, diapers auto-decrease | `/stock`, `/stock diapers +50` |
 | Video playlists (YouTube, Instagram, TikTok, Vimeo, any link) | Videos page, embedded players | send a link → pick a playlist; `/playlists`, `/videos name` |
 | Knowledge repositories (notes, advice, procedures) | Knowledge page, full-text search | `/kb fever`, `/article 7`, `/note Repo \| Title \| text` |
+| **ToDo List**: Inbox, Today, Next, Search with labels, Favorites (saved searches), Projects (folders and sub-folders) | ToDo List pages, quick-add box with a + menu | Telegram reminder with a ✅ Done button |
+| **Backups** on the Raspberry Pi: data every day, photos/videos/documents every week; restore without overwriting | Settings → Backups | — |
 
 **Website:** a ☰ button opens the side menu with every section (Settings and Log out at the bottom). Trends and
 Milestones sit in the **Progresses** group; Photos, Docs, Knowledge and Videos in the **Multimedia**
@@ -35,6 +37,21 @@ receive the weekly photo digest.
 per line for several calendars). The app downloads it every 20 minutes. It works one way: change Google events in Google
 (they are read-only here), and events added here are not sent to Google. Optionally choose a Telegram reminder for them.
 Keep the link private; the app shows it only shortened. Delete its line and save to disconnect: future imported events go.
+
+**ToDo List:** type a task and press Enter; it goes to the **Inbox** unless you pick a folder. The **+** button adds a
+description, date (and time), priority, Telegram reminder, labels, deadline, place, folder or attachments; *Extract tasks*
+turns a pasted list into one task per line. Shortcuts while typing: `@label`, `#Folder`, `!!1`–`!!4` (or `p1`–`p4`)
+priority, `!` reminder, `{friday}` / `{20/12}` deadline, ↓ description. **Today** shows what is due today (date or
+deadline) plus anything overdue; **Next** the next 10 tasks after today, closest first, then by priority. **Search**
+combines words, labels (all must match), folder, priority, date and status, and manages labels; save a search to
+**Favorites**. **Projects** are folders that can contain sub-folders.
+
+**Backups:** every day at 03:00 the app writes all its data to `data/backups/data-….json.gz` (14 kept), and every week
+the photos, documents and attachments to `media-….zip` (4 kept). Settings → Backups lists them, makes one now, downloads,
+uploads and restores. Every record has a permanent unique id, so a restore **only adds what is missing**: existing records
+and files are never overwritten (a data backup of the current state is made first). The backups live on the same memory
+card: download one now and then, or point `BACKUP_DIR` in `.env` to a USB drive. Optional `.env` settings: `BACKUP_DIR`,
+`BACKUP_HOUR`, `KEEP_DAILY_BACKUPS`, `KEEP_WEEKLY_BACKUPS`.
 
 > Medical features are planning aids, not medical advice. Dosing values must come from your pediatrician or the package leaflet.
 > The vaccination plan follows the Swiss Vaccination Plan 2026 (FOPH/BAG & EKIF). Percentiles use the WHO Child Growth Standards.
@@ -145,7 +162,9 @@ app/
   services.py    all business logic (shared by web and bot)
   bot.py         Telegram commands
   reminders.py   reminders + morning summary
-  web.py         web routes
+  web.py         web routes (web_more.py, web_todo.py, web_backup.py)
+  todo.py        to-do list: quick-add parser, Today/Next, search, folders
+  backup.py      daily/weekly backups and restore by unique id
   models.py      database tables (SQLite, data/baby.db)
   templates/     HTML pages (written in English, translated automatically when shown)
   i18n.py        translations; texts in locales/it.json and locales/es.json (English text = key)

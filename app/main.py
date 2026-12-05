@@ -24,6 +24,8 @@ from .db import init_db
 from .reminders import reminder_loop
 from .web import router
 from .web_more import router as more_router
+from .web_todo import router as todo_router
+from .web_backup import router as backup_router
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 logging.getLogger("httpx").setLevel(logging.WARNING)
@@ -85,7 +87,9 @@ async def lifespan(app: FastAPI):
     app.state.bot_error = ""
     from .gcal import sync_loop
 
-    tasks = [asyncio.create_task(reminder_loop(app)), asyncio.create_task(sync_loop())]
+    from .backup import backup_loop
+
+    tasks = [asyncio.create_task(reminder_loop(app)), asyncio.create_task(sync_loop()), asyncio.create_task(backup_loop())]
     if settings.telegram_enabled:
         tasks.append(asyncio.create_task(bot_supervisor(app)))
     else:
@@ -171,3 +175,5 @@ app.add_middleware(
 app.mount("/static", StaticFiles(directory=Path(__file__).parent / "static"), name="static")
 app.include_router(router)
 app.include_router(more_router)
+app.include_router(todo_router)
+app.include_router(backup_router)

@@ -28,7 +28,7 @@ router = APIRouter()
 templates = Jinja2Templates(directory=str(Path(__file__).parent / "templates"))
 templates.env.add_extension(i18n.AutoTranslate)
 # ?v=… on the stylesheet so browsers fetch the new one after an update
-CSS_VERSION = int((Path(__file__).parent / "static" / "style.css").stat().st_mtime)
+CSS_VERSION = int(max(f.stat().st_mtime for f in (Path(__file__).parent / "static").iterdir() if f.is_file()))
 templates.env.globals.update(
     css_version=CSS_VERSION, _=i18n.tm, _n=i18n.tmn, _t=i18n.tm, _js=i18n.js, lang=i18n.get_lang, LANGUAGES=i18n.LANGUAGES,
     CATEGORIES=svc.CATEGORIES, KINDS=svc.KINDS, REMIND_OPTIONS=svc.REMIND_OPTIONS,
@@ -128,7 +128,15 @@ def dashboard(request: Request, s: DB):
         milestones=extras.milestones(s)[:3], milestone_total=len(extras.milestones(s)),
         today_sum=care.day_summary(s, datetime.combine(svc.today(), datetime.min.time())),
         notes_today=len(diary.entries(s, svc.today())),
+        **_todo_home(s),
     )
+
+
+def _todo_home(s) -> dict:
+    from . import todo
+
+    overdue, today_ = todo.today_lists(s)
+    return {"todo_today": overdue + today_, "todo_counts": todo.counts(s), "todo_colors": todo.PRIORITY_COLORS}
 
 
 # ---------------------------------------------------------------- growth

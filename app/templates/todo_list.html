@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% from "_todo.html" import tabs, quick_add, task_list, task_row %}
+{% block title %}{{ title }}{% endblock %}
+{% block content %}
+{{ tabs(active, counts) }}
+<div class="spread"><h1>{{ icon }} {{ title }}</h1>{% if active == 'todo_today' %}<span class="muted">{{ today|fmt('%A %d %B') }}</span>{% endif %}</div>
+{% if intro %}<p class="muted small">{{ intro }}</p>{% endif %}
+
+{% if favorite %}
+<div class="card">
+  <div class="row small">
+    <span class="muted">Shows tasks with:</span>
+    {% if favorite.query %}<span class="pill">🔍 “{{ favorite.query }}”</span>{% endif %}
+    {% for n in fav_labels %}<span class="pill lab">@{{ n }}</span>{% if not loop.last %}<span class="muted">+</span>{% endif %}{% endfor %}
+    {% if fav_project %}<span class="pill">📁 {{ fav_project.name }}</span>{% endif %}
+    {% if favorite.priority %}<span class="pill">⚑ P{{ favorite.priority }}</span>{% endif %}
+    {% if favorite.when %}<span class="pill">📅 {{ WHEN[favorite.when]|tr }}</span>{% endif %}
+    {% if favorite.status != 'open' %}<span class="pill">{{ STATUS[favorite.status]|tr }}</span>{% endif %}
+  </div>
+  <details style="margin-top:.5rem"><summary class="small">Rename or delete</summary>
+    <form method="post" action="/todo/favorites/{{ favorite.id }}" class="row nowrap">
+      <input name="name" value="{{ favorite.name }}" maxlength="100" aria-label="Name" required><button class="tiny">Save</button></form>
+    <form method="post" action="/todo/favorites/{{ favorite.id }}/delete" onsubmit="return confirm('Delete this saved search? The tasks stay.')" style="margin-top:.5rem">
+      <button class="danger tiny">Delete saved search</button></form>
+  </details>
+</div>
+{% else %}
+{{ quick_add(qa, back) }}
+{% endif %}
+
+{% set ns = namespace(any=false) %}
+{% for heading, tasks in groups %}
+  {% if tasks %}{% set ns.any = true %}{% endif %}
+  {% if tasks or heading %}
+  <div class="card">
+    {% if heading %}<h2 class="{{ 'late' if heading == _('Overdue') }}">{{ heading }} <span class="muted small">{{ tasks|length }}</span></h2>{% endif %}
+    {% if tasks %}{{ task_list(tasks, back, today, PCOLORS, show_project) }}
+    {% else %}<p class="muted small" style="margin:0">Nothing for today. 🎉</p>{% endif %}
+  </div>
+  {% endif %}
+{% endfor %}
+{% if not ns.any and not (groups|length == 1 and groups[0][0]) %}
+  <div class="card empty">{{ empty or _('No tasks here. Add one above.') }}</div>
+{% endif %}
+
+{% if done %}
+<details class="card">
+  <summary>✓ Completed ({{ done|length }})</summary>
+  {{ task_list(done, back, today, PCOLORS) }}
+</details>
+{% endif %}
+{% endblock %}
+{% block scripts %}<script src="/static/todo.js?v={{ css_version }}"></script>{% endblock %}

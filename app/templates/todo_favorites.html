@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% from "_todo.html" import tabs, project_options %}
+{% block title %}Favorites{% endblock %}
+{% block content %}
+{{ tabs(active, counts) }}
+<h1>⭐ Favorites</h1>
+<p class="muted small">Saved searches: the tasks that contain a word, or that have a label or several labels together.</p>
+
+{% if items %}
+<div class="card">
+  <ul class="list">
+    {% for f, n, p in items %}
+    <li>
+      <a class="fav" href="/todo/favorites/{{ f.id }}">
+        <span><b>⭐ {{ f.name }}</b>
+          <span class="meta small">
+            {% if f.query %}<span>🔍 “{{ f.query }}”</span>{% endif %}
+            {% for lab in f.labels.split(',') if lab %}<span class="lab">@{{ lab }}</span>{% endfor %}
+            {% if p %}<span>📁 {{ p.name }}</span>{% endif %}
+            {% if f.priority %}<span>⚑ P{{ f.priority }}</span>{% endif %}
+            {% if f.when %}<span>📅 {{ WHEN[f.when]|tr }}</span>{% endif %}
+            {% if f.status != 'open' %}<span>{{ STATUS[f.status]|tr }}</span>{% endif %}
+          </span>
+        </span>
+        <span class="count">{{ n }}</span>
+      </a>
+    </li>
+    {% endfor %}
+  </ul>
+</div>
+{% else %}
+<div class="card empty">No saved searches yet. Create one below, or use “Save as favorite” in Search.</div>
+{% endif %}
+
+<div class="card">
+  <h2>New saved search</h2>
+  <form method="post" action="/todo/favorites" class="stack">
+    <div class="fields">
+      <div><label for="f-name">Name</label><input id="f-name" name="name" maxlength="100" placeholder="e.g. Shopping"></div>
+      <div><label for="f-q">Keyword</label><input id="f-q" name="q" maxlength="200" placeholder="e.g. pediatrician"></div>
+      <div><label for="f-proj">Project</label><select id="f-proj" name="project"><option value="">All</option>{{ project_options(qa.projects, none, inbox=false) }}</select></div>
+    </div>
+    {% if all_labels %}
+    <div>
+      <label>Labels (a task must have all the ones you tick)</label>
+      <div class="chips">
+        {% for lab, n in all_labels %}<label class="chip"><input type="checkbox" name="label" value="{{ lab.name }}"><span>@{{ lab.name }}</span></label>{% endfor %}
+      </div>
+    </div>
+    {% endif %}
+    <div><button type="submit">Save</button></div>
+  </form>
+</div>
+{% endblock %}

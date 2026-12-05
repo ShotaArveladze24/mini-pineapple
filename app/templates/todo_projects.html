@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% from "_todo.html" import tabs, project_options %}
+{% block title %}Projects{% endblock %}
+{% block content %}
+{{ tabs(active, counts) }}
+<h1>📁 Projects</h1>
+<p class="muted small">Folders of tasks. A folder can contain sub-folders.</p>
+
+{% if tree %}
+<div class="card">
+  <ul class="folders">
+    {% for p, depth in tree %}
+    <li style="--depth: {{ depth }}"><a href="/todo/projects/{{ p.id }}"><span>{{ '📂' if depth else '📁' }} {{ p.name }}</span>{% if open_counts.get(p.id) %}<span class="count">{{ open_counts.get(p.id) }}</span>{% endif %}</a></li>
+    {% endfor %}
+  </ul>
+</div>
+{% else %}
+<div class="card empty">No folders yet.</div>
+{% endif %}
+
+<div class="card">
+  <h2>New folder</h2>
+  <form method="post" action="/todo/projects" class="fields">
+    <div><label for="p-name">Name</label><input id="p-name" name="name" required maxlength="100"></div>
+    <div><label for="p-parent">Inside</label><select id="p-parent" name="parent_id"><option value="">— Top level —</option>{{ project_options(qa.projects, none, inbox=false) }}</select></div>
+    <div><button type="submit">Create</button></div>
+  </form>
+</div>
+{% endblock %}

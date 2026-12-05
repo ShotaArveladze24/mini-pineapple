@@ -13,14 +13,19 @@
   ('/', 'dashboard', '🏠', 'Home'), ('/diary', 'diary', '📔', 'Diary'), ('/care', 'care', '🍼', 'Care'),
   (none, 'progress', '📈', 'Progresses', [
     ('/trends', 'trends', '📈', 'Trends'), ('/milestones', 'milestones', '🌟', 'Milestones')]),
-  ('/events', 'events', '🗓', 'Calendar'), ('/growth', 'growth', '⚖️', 'Growth'), ('/health', 'health', '🌡️', 'Health'),
+  ('/events', 'events', '🗓', 'Calendar'),
+  (none, 'todo', '✅', 'ToDo List', [
+    ('/todo/inbox', 'todo_inbox', '📥', 'Inbox'), ('/todo/today', 'todo_today', '📅', 'Today'),
+    ('/todo/next', 'todo_next', '🔜', 'todo|Next'), ('/todo/search', 'todo_search', '🔍', 'Search'),
+    ('/todo/favorites', 'todo_favorites', '⭐', 'Favorites'), ('/todo/projects', 'todo_projects', '📁', 'Projects')]),
+  ('/growth', 'growth', '⚖️', 'Growth'), ('/health', 'health', '🌡️', 'Health'),
   ('/meds', 'meds', '💊', 'Meds'), ('/vaccines', 'vaccines', '💉', 'Vaccines'),
   (none, 'media', '🗂', 'Multimedia', [
     ('/photos', 'photos', '🖼', 'Photos'), ('/documents', 'documents', '📄', 'Docs'),
     ('/knowledge', 'knowledge', '📚', 'Knowledge'), ('/playlists', 'playlists', '🎬', 'Videos')]),
   ('/stock', 'stock', '📦', 'Stock'),
 ] %}
-{% set section = {'health_summary': 'health', 'playlist': 'playlists', 'repo': 'knowledge', 'article': 'knowledge'}.get(active, active) %}
+{% set section = {'backups': 'settings', 'health_summary': 'health', 'playlist': 'playlists', 'repo': 'knowledge', 'article': 'knowledge'}.get(active, active) %}
 <header class="top">
   <div class="top-inner">
     <button type="button" class="icon-btn" id="menu-open" aria-controls="drawer" aria-expanded="false" aria-label="Open menu">☰</button>

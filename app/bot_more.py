@@ -543,6 +543,24 @@ def register(app: Application) -> None:
     app.add_handler(MessageHandler(filters.Document.ALL & ~filters.Document.IMAGE, on_document))
     app.add_handler(CallbackQueryHandler(on_care_button, pattern=r"^c[fbd]:"))
     app.add_handler(CallbackQueryHandler(on_med_button, pattern=r"^md[fx]?(:|$)"))
+    app.add_handler(CallbackQueryHandler(on_todo_button, pattern=r"^td:\d+$"))
+
+
+@authorized
+async def on_todo_button(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    from .models import TodoTask
+
+    q = update.callback_query
+    await q.answer()
+    with SessionLocal() as s:
+        task = s.get(TodoTask, int(q.data.split(":")[1]))
+        if task is None:
+            await q.edit_message_text("This task no longer exists.")
+            return
+        if not task.done:
+            task.done, task.done_at = True, svc.now()
+            s.commit()
+        await q.edit_message_text(f"✅ Done: {task.title}")
 
 
 COMMANDS_MORE = [

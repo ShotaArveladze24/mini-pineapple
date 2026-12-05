@@ -1,6 +1,6 @@
 from datetime import date, datetime
 
-from sqlalchemy import BigInteger, Boolean, Date, DateTime, Float, ForeignKey, Integer, String, Text
+from sqlalchemy import BigInteger, Boolean, Date, DateTime, Float, ForeignKey, Integer, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from .db import Base
@@ -255,3 +255,79 @@ class DiaryEntry(Base):
     mood: Mapped[str] = mapped_column(String(10), default="")  # emoji, see diary.MOODS
     source: Mapped[str] = mapped_column(String(20), default="web")
     created_at: Mapped[datetime] = mapped_column(DateTime, default=_now)
+
+
+# ---------------------------------------------------------------- to-do list
+
+class TodoProject(Base):
+    """A folder of tasks; folders can contain sub-folders (parent_id)."""
+
+    __tablename__ = "todo_project"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    name: Mapped[str] = mapped_column(String(100))
+    parent_id: Mapped[int | None] = mapped_column(ForeignKey("todo_project.id", ondelete="CASCADE"), nullable=True, index=True)
+    color: Mapped[str] = mapped_column(String(20), default="")
+    position: Mapped[int] = mapped_column(Integer, default=0)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=_now)
+
+
+class TodoLabel(Base):
+    __tablename__ = "todo_label"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    name: Mapped[str] = mapped_column(String(60), unique=True)
+    color: Mapped[str] = mapped_column(String(20), default="")
+
+
+class TodoTask(Base):
+    __tablename__ = "todo_task"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    title: Mapped[str] = mapped_column(String(500))
+    description: Mapped[str] = mapped_column(Text, default="")
+    project_id: Mapped[int | None] = mapped_column(ForeignKey("todo_project.id", ondelete="CASCADE"), nullable=True, index=True)  # None = Inbox
+    due_date: Mapped[date | None] = mapped_column(Date, nullable=True, index=True)  # "Date": when to do it
+    due_time: Mapped[str] = mapped_column(String(5), default="")  # optional "HH:MM"
+    deadline: Mapped[date | None] = mapped_column(Date, nullable=True, index=True)  # last possible day
+    priority: Mapped[int] = mapped_column(Integer, default=4)  # 1 = highest … 4 = none
+    reminder_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)  # Telegram reminder
+    reminded: Mapped[bool] = mapped_column(Boolean, default=False)
+    location: Mapped[str] = mapped_column(String(200), default="")
+    done: Mapped[bool] = mapped_column(Boolean, default=False, index=True)
+    done_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=_now)
+    labels: Mapped[list["TodoLabel"]] = relationship(secondary="todo_task_label", order_by="TodoLabel.name", viewonly=True)
+    attachments: Mapped[list["TodoAttachment"]] = relationship(cascade="all, delete-orphan", order_by="TodoAttachment.id")
+    project: Mapped[TodoProject | None] = relationship()
+
+
+class TodoTaskLabel(Base):
+    __tablename__ = "todo_task_label"
+    __table_args__ = (UniqueConstraint("task_id", "label_id"),)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    task_id: Mapped[int] = mapped_column(ForeignKey("todo_task.id", ondelete="CASCADE"), index=True)
+    label_id: Mapped[int] = mapped_column(ForeignKey("todo_label.id", ondelete="CASCADE"), index=True)
+
+
+class TodoAttachment(Base):
+    __tablename__ = "todo_attachment"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    task_id: Mapped[int] = mapped_column(ForeignKey("todo_task.id", ondelete="CASCADE"), index=True)
+    filename: Mapped[str] = mapped_column(String(300))  # relative to the to-do files folder
+    original_name: Mapped[str] = mapped_column(String(300), default="")
+    mime: Mapped[str] = mapped_column(String(100), default="application/octet-stream")
+    size: Mapped[int] = mapped_column(Integer, default=0)
+    uploaded_at: Mapped[datetime] = mapped_column(DateTime, default=_now)
+
+
+class TodoFilter(Base):
+    """A saved search shown in Favorites: keyword and/or labels (all of them must match)."""
+
+    __tablename__ = "todo_filter"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    name: Mapped[str] = mapped_column(String(100))
+    query: Mapped[str] = mapped_column(String(200), default="")  # keyword(s)
+    labels: Mapped[str] = mapped_column(String(500), default="")  # label names, comma separated (AND)
+    project_uid: Mapped[str] = mapped_column(String(32), default="")  # optional folder (with its sub-folders)
+    priority: Mapped[int] = mapped_column(Integer, default=0)  # 0 = any
+    when: Mapped[str] = mapped_column(String(20), default="")  # "", overdue, today, week, nodate
+    status: Mapped[str] = mapped_column(String(10), default="open")  # open | done | all
+    position: Mapped[int] = mapped_column(Integer, default=0)

@@ -82,6 +82,23 @@ def _mark_vaccines_reminded(ids: list[int]) -> None:
         s.commit()
 
 
+def _due_todo_reminders() -> list[tuple[int, str]]:
+    from . import todo
+
+    with SessionLocal() as s:
+        return todo.due_reminders(s)
+
+
+def _mark_todo_reminded(task_id: int) -> None:
+    from .models import TodoTask
+
+    with SessionLocal() as s:
+        task = s.get(TodoTask, task_id)
+        if task:
+            task.reminded = True
+            s.commit()
+
+
 def _digest_if_due() -> str | None:
     current = svc.now()
     if current.hour < settings.daily_digest_hour:
@@ -121,6 +138,12 @@ async def check_once(app) -> None:
             markup = vaccine_buttons([s.get(VaccineDose, i) for i in ids])
         if await _broadcast(bot_app.bot, msg, markup):
             await asyncio.to_thread(_mark_vaccines_reminded, ids)
+    for task_id, msg in await asyncio.to_thread(_due_todo_reminders):
+        from telegram import InlineKeyboardButton, InlineKeyboardMarkup
+
+        markup = InlineKeyboardMarkup([[InlineKeyboardButton("✅ Done", callback_data=f"td:{task_id}")]])
+        if await _broadcast(bot_app.bot, msg, markup):
+            await asyncio.to_thread(_mark_todo_reminded, task_id)
     digest = await asyncio.to_thread(_digest_if_due)
     if digest:
         await _broadcast(bot_app.bot, digest)

@@ -1,0 +1,148 @@
+{# To-do list building blocks: section tabs, quick-add box, task rows #}
+
+{% macro tabs(active, counts) %}
+<nav class="todo-tabs" aria-label="ToDo List">
+  {% for href, key, icon, label in [('/todo/inbox', 'todo_inbox', '📥', 'Inbox'), ('/todo/today', 'todo_today', '📅', 'Today'),
+       ('/todo/next', 'todo_next', '🔜', 'todo|Next'), ('/todo/search', 'todo_search', '🔍', 'Search'),
+       ('/todo/favorites', 'todo_favorites', '⭐', 'Favorites'), ('/todo/projects', 'todo_projects', '📁', 'Projects')] %}
+  <a href="{{ href }}" class="{{ 'on' if active == key }}"{% if active == key %} aria-current="page"{% endif %}>{{ icon }} {{ _(label) }}
+    {%- if key == 'todo_inbox' and counts.inbox %} <span class="count">{{ counts.inbox }}</span>{% endif %}
+    {%- if key == 'todo_today' and counts.today %} <span class="count {{ 'late' if counts.overdue }}">{{ counts.today }}</span>{% endif %}</a>
+  {% endfor %}
+</nav>
+{% endmacro %}
+
+{% macro day(d, today) -%}
+  {%- set n = (d - today).days -%}
+  {%- if n == 0 %}{{ _('Today') }}{% elif n == 1 %}{{ _('Tomorrow') }}{% elif n == -1 %}{{ _('Yesterday') }}
+  {%- elif 1 < n < 7 %}{{ d|fmt('%A') }}{% elif d.year == today.year %}{{ d|fmt('%a %d %b') }}{% else %}{{ d|fmt('%d %b %Y') }}{% endif -%}
+{%- endmacro %}
+
+{% macro task_row(x, back, today, PCOLORS, show_project=false) %}
+<li class="task {{ 'is-done' if x.done }}" style="--prio: {{ PCOLORS[x.priority] or 'var(--muted)' }}">
+  <form class="inline" method="post" action="/todo/tasks/{{ x.id }}/toggle">
+    <input type="hidden" name="back" value="{{ back }}">
+    <button class="check {{ 'p' ~ x.priority }}" title="{{ _('Mark as to do') if x.done else _('Complete') }}" aria-label="{{ _('Mark as to do') if x.done else _('Complete') }}: {{ x.title }}">{{ '✓' if x.done }}</button>
+  </form>
+  <a class="task-main" href="/todo/tasks/{{ x.id }}?back={{ back|urlencode }}">
+    <span class="title">{{ x.title }}</span>
+    {% if x.description %}<span class="desc">{{ x.description.splitlines()[0][:140] }}</span>{% endif %}
+    <span class="meta">
+      {% if x.due_date %}<span class="when {{ 'late' if x.due_date < today and not x.done }} {{ 'now' if x.due_date == today }}">📅 {{ day(x.due_date, today) }}{% if x.due_time %} {{ x.due_time }}{% endif %}</span>{% endif %}
+      {% if x.deadline %}<span class="when {{ 'late' if x.deadline < today and not x.done }}" title="Deadline">⏳ {{ day(x.deadline, today) }}</span>{% endif %}
+      {% if x.reminder_at and not x.done %}<span title="Reminder">🔔 {{ x.reminder_at|fmt('%d/%m %H:%M') }}</span>{% endif %}
+      {% if x.priority < 4 %}<span class="flag">⚑ P{{ x.priority }}</span>{% endif %}
+      {% for lab in x.labels %}<span class="lab">@{{ lab.name }}</span>{% endfor %}
+      {% if x.location %}<span>📍 {{ x.location }}</span>{% endif %}
+      {% if x.attachments %}<span>📎 {{ x.attachments|length }}</span>{% endif %}
+      {% if show_project %}<span class="proj">{{ '📁 ' ~ x.project.name if x.project else '📥 ' ~ _('Inbox') }}</span>{% endif %}
+    </span>
+  </a>
+</li>
+{% endmacro %}
+
+{% macro task_list(tasks, back, today, PCOLORS, show_project=false) %}
+<ul class="tasks">
+  {% for x in tasks %}{{ task_row(x, back, today, PCOLORS, show_project) }}{% endfor %}
+</ul>
+{% endmacro %}
+
+{% macro priority_options(selected) %}
+  {% for n, icon in [(1, '🔴'), (2, '🟠'), (3, '🔵'), (4, '⚪')] %}
+  <option value="{{ n }}" {{ 'selected' if selected == n }}>{{ icon }} {{ _('Priority {n}', n=n) }}</option>
+  {% endfor %}
+{% endmacro %}
+
+{% macro project_options(projects, selected, inbox=true) %}
+  {% if inbox %}<option value="">📥 {{ _('Inbox') }}</option>{% endif %}
+  {% for p, depth in projects %}
+  <option value="{{ p.id }}" {{ 'selected' if selected == p.id }}>{{ '   ' * depth }}📁 {{ p.name }}</option>
+  {% endfor %}
+{% endmacro %}
+
+{% macro label_choices(labels, selected) %}
+<div class="chips">
+  {% for name in labels %}
+  <label class="chip"><input type="checkbox" name="labels" value="{{ name }}" {{ 'checked' if name.lower() in selected }}><span>@{{ name }}</span></label>
+  {% endfor %}
+</div>
+{% endmacro %}
+
+{# The "Add task" box: type a name and press Enter; the + menu adds description, date, priority, reminder, labels,
+   deadline, place, folder or files. Shortcuts while typing: @label  #folder  !!1-4 priority  ! reminder  { deadline  ↓ description #}
+{% macro quick_add(qa, back) %}
+{% set dv = qa.defaults %}
+<form class="card qa" method="post" action="/todo/tasks" enctype="multipart/form-data" data-qa
+      data-labels='{{ qa.labels|tojson }}'
+      data-projects='{{ qa.projects_js|tojson }}'
+      data-t-create="{{ _('Create label @{name}') }}" data-t-reminder="🔔 {{ _('Reminder') }}…">
+  <input type="hidden" name="back" value="{{ back }}">
+  <div class="qa-head">
+    <button type="button" class="qa-plus" aria-haspopup="menu" aria-expanded="false" aria-label="More options" title="More options">+</button>
+    <input class="qa-title" name="title" placeholder="Task name" aria-label="Task name" autocomplete="off" enterkeyhint="done" maxlength="500">
+    <button type="submit">Add</button>
+  </div>
+  <div class="qa-suggest" role="listbox" hidden></div>
+  <div class="qa-menu" role="menu" hidden>
+    <button type="button" role="menuitem" data-open="extract"><span class="ico">☰</span><span>Extract tasks…</span></button>
+    <div class="qa-sep" role="separator"></div>
+    <button type="button" role="menuitem" data-open="description"><span class="ico">≡</span><span>Description</span><kbd>↓</kbd></button>
+    <button type="button" role="menuitem" data-open="date"><span class="ico">📅</span><span>Date</span></button>
+    <button type="button" role="menuitem" data-open="priority"><span class="ico">⚑</span><span>Priority</span><kbd>!!</kbd></button>
+    <button type="button" role="menuitem" data-open="reminder"><span class="ico">⏰</span><span>Reminder</span><kbd>!</kbd></button>
+    <button type="button" role="menuitem" data-open="labels"><span class="ico">🏷</span><span>Labels</span><kbd>@</kbd></button>
+    <button type="button" role="menuitem" data-open="deadline"><span class="ico">⏳</span><span>Deadline</span><kbd>{</kbd></button>
+    <button type="button" role="menuitem" data-open="location"><span class="ico">📍</span><span>Location</span></button>
+    <button type="button" role="menuitem" data-open="project"><span class="ico">#</span><span>Project</span><kbd>#</kbd></button>
+    <button type="button" role="menuitem" data-open="attachment"><span class="ico">📎</span><span>Attachment</span></button>
+  </div>
+  <div class="qa-fields">
+    <div class="qa-field wide" data-field="extract" hidden>
+      <label for="qa-lines">Extract tasks: paste a list, one task per line</label>
+      <textarea id="qa-lines" name="lines" rows="4" placeholder="One task per line"></textarea>
+      <button type="button" class="qa-x" aria-label="Remove">✕</button>
+    </div>
+    <div class="qa-field wide" data-field="description" hidden>
+      <label for="qa-desc">Description</label><textarea id="qa-desc" name="description" rows="2"></textarea>
+      <button type="button" class="qa-x" aria-label="Remove">✕</button>
+    </div>
+    <div class="qa-field" data-field="date" {{ '' if dv.due_date else 'hidden' }}>
+      <label for="qa-date">Date</label>
+      <div class="row nowrap"><input id="qa-date" type="date" name="due_date" value="{{ dv.due_date or '' }}" data-default="{{ dv.due_date or '' }}"><input type="time" name="due_time" aria-label="Time"></div>
+      <button type="button" class="qa-x" aria-label="Remove">✕</button>
+    </div>
+    <div class="qa-field" data-field="priority" hidden>
+      <label for="qa-prio">Priority</label><select id="qa-prio" name="priority" data-default="4">{{ priority_options(4) }}</select>
+      <button type="button" class="qa-x" aria-label="Remove">✕</button>
+    </div>
+    <div class="qa-field" data-field="reminder" hidden>
+      <label for="qa-rem">Reminder on Telegram</label><input id="qa-rem" type="datetime-local" name="reminder_at">
+      <button type="button" class="qa-x" aria-label="Remove">✕</button>
+    </div>
+    <div class="qa-field wide" data-field="labels" hidden>
+      <label>Labels</label>
+      {{ label_choices(qa.labels, []) }}
+      <input name="new_labels" placeholder="New labels, separated by spaces" aria-label="New labels, separated by spaces" autocomplete="off">
+      <button type="button" class="qa-x" aria-label="Remove">✕</button>
+    </div>
+    <div class="qa-field" data-field="deadline" hidden>
+      <label for="qa-dl">Deadline</label><input id="qa-dl" type="date" name="deadline">
+      <button type="button" class="qa-x" aria-label="Remove">✕</button>
+    </div>
+    <div class="qa-field" data-field="location" hidden>
+      <label for="qa-loc">Location</label><input id="qa-loc" name="location" maxlength="200">
+      <button type="button" class="qa-x" aria-label="Remove">✕</button>
+    </div>
+    <div class="qa-field" data-field="project" {{ '' if dv.project_id else 'hidden' }}>
+      <label for="qa-proj">Project</label>
+      <select id="qa-proj" name="project_id" data-default="{{ dv.project_id or '' }}">{{ project_options(qa.projects, dv.project_id) }}</select>
+      <button type="button" class="qa-x" aria-label="Remove">✕</button>
+    </div>
+    <div class="qa-field wide" data-field="attachment" hidden>
+      <label for="qa-files">Attachment</label><input id="qa-files" type="file" name="files" multiple>
+      <button type="button" class="qa-x" aria-label="Remove">✕</button>
+    </div>
+  </div>
+  <p class="small muted qa-help">Shortcuts: @label · #project · !!1 to !!4 priority · ! reminder · { deadline · ↓ description</p>
+</form>
+{% endmacro %}

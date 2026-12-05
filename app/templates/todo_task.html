@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+{% from "_todo.html" import tabs, priority_options, project_options, label_choices, day %}
+{% block title %}{{ task.title }}{% endblock %}
+{% block content %}
+{{ tabs(active, counts) }}
+<p class="small"><a href="{{ back }}">← Back</a>
+  {% if crumbs %}<span class="muted"> · {% for c in crumbs %}<a href="/todo/projects/{{ c.id }}">📁 {{ c.name }}</a>{% if not loop.last %} / {% endif %}{% endfor %}</span>
+  {% elif not task.project_id %}<span class="muted"> · <a href="/todo/inbox">📥 {{ _('Inbox') }}</a></span>{% endif %}</p>
+
+<div class="card {{ 'done-item' if task.done }}">
+  <div class="spread">
+    <h1 class="title" style="margin:0">{{ task.title }}</h1>
+    <form class="inline" method="post" action="/todo/tasks/{{ task.id }}/toggle">
+      <input type="hidden" name="back" value="/todo/tasks/{{ task.id }}?back={{ back|urlencode }}">
+      <button class="{{ 'ghost' if task.done }}">{{ '↺ ' ~ _('Mark as to do') if task.done else '✓ ' ~ _('Complete') }}</button>
+    </form>
+  </div>
+  {% if task.done and task.done_at %}<p class="small muted">{{ _('Completed {when}', when=task.done_at|fmt('%a %d/%m/%Y %H:%M')) }}</p>{% endif %}
+
+  <form method="post" action="/todo/tasks/{{ task.id }}" class="stack" style="margin-top:.8rem">
+    <input type="hidden" name="back" value="{{ back }}">
+    <div><label for="t-title">Task name</label><input id="t-title" name="title" value="{{ task.title }}" required maxlength="500"></div>
+    <div><label for="t-desc">Description</label><textarea id="t-desc" name="description" rows="3">{{ task.description }}</textarea></div>
+    <div class="fields">
+      <div><label for="t-date">Date</label><input id="t-date" type="date" name="due_date" value="{{ task.due_date or '' }}"></div>
+      <div><label for="t-time">Time</label><input id="t-time" type="time" name="due_time" value="{{ task.due_time }}"></div>
+      <div><label for="t-dl">Deadline</label><input id="t-dl" type="date" name="deadline" value="{{ task.deadline or '' }}"></div>
+      <div><label for="t-prio">Priority</label><select id="t-prio" name="priority">{{ priority_options(task.priority) }}</select></div>
+      <div><label for="t-rem">Reminder on Telegram</label><input id="t-rem" type="datetime-local" name="reminder_at" value="{{ task.reminder_at|dtlocal }}"></div>
+      <div><label for="t-proj">Project</label><select id="t-proj" name="project_id">{{ project_options(qa.projects, task.project_id) }}</select></div>
+      <div class="wide"><label for="t-loc">Location</label><input id="t-loc" name="location" value="{{ task.location }}" maxlength="200"></div>
+    </div>
+    <div>
+      <label>Labels</label>
+      {{ label_choices(qa.labels, task.labels|map(attribute='name')|map('lower')|list) }}
+      <input name="new_labels" placeholder="New labels, separated by spaces" aria-label="New labels, separated by spaces" autocomplete="off" style="margin-top:.4rem">
+    </div>
+    {% if task.reminder_at and task.reminded %}<p class="small muted">🔔 Reminder sent.</p>{% endif %}
+    <div><button type="submit">Save changes</button></div>
+  </form>
+</div>
+
+<div class="card" id="files">
+  <h2>📎 Attachments</h2>
+  {% if task.attachments %}
+  <ul class="list">
+    {% for a in task.attachments %}
+    <li class="spread">
+      <a href="/todo/files/{{ a.id }}" target="_blank" rel="noopener">{{ a.original_name }}</a>
+      <span class="row small muted">{{ (a.size / 1024)|round(0)|int }} KB
+        <form class="inline" method="post" action="/todo/files/{{ a.id }}/delete" onsubmit="return confirm('Delete this file?')"><button class="danger tiny">✕</button></form></span>
+    </li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+  <form method="post" action="/todo/tasks/{{ task.id }}/files" enctype="multipart/form-data" class="row" style="margin-top:.5rem">
+    <input type="file" name="files" multiple required style="flex:1" aria-label="Attachment"><button class="tiny">Upload</button>
+  </form>
+</div>
+
+<div class="card">
+  <p class="small muted" style="margin-top:0">{{ _('Created {when}', when=task.created_at|fmt('%a %d/%m/%Y %H:%M')) }}</p>
+  <form method="post" action="/todo/tasks/{{ task.id }}/delete" onsubmit="return confirm('Delete this task?')">
+    <input type="hidden" name="back" value="{{ back }}"><button class="danger">Delete task</button></form>
+</div>
+{% endblock %}

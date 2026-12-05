@@ -1,0 +1,81 @@
+{% extends "base.html" %}
+{% from "_todo.html" import tabs, task_list, priority_options, project_options %}
+{% block title %}Search{% endblock %}
+{% block content %}
+{{ tabs(active, counts) }}
+<h1>🔍 Search</h1>
+
+<form class="card stack" method="get" action="/todo/search" id="search-form">
+  <div class="row nowrap">
+    <input type="search" name="q" value="{{ q }}" placeholder="Words, @label, #project, p1…" aria-label="Search" autocomplete="off">
+    <button type="submit">Search</button>
+  </div>
+  {% if label_counts %}
+  <div>
+    <label>Labels (a task must have all the ones you tick)</label>
+    <div class="chips">
+      {% for lab, n in label_counts %}
+      <label class="chip"><input type="checkbox" name="label" value="{{ lab.name }}" {{ 'checked' if lab.name.lower() in sel_labels }}><span>@{{ lab.name }} <small class="muted">{{ n }}</small></span></label>
+      {% endfor %}
+    </div>
+  </div>
+  {% endif %}
+  <div class="fields">
+    <div><label for="s-proj">Project</label><select id="s-proj" name="project"><option value="">All</option>{{ project_options(qa.projects, sel_project, inbox=false) }}</select></div>
+    <div><label for="s-prio">Priority</label><select id="s-prio" name="priority"><option value="0">Any</option>{{ priority_options(priority) }}</select></div>
+    <div><label for="s-when">Date</label><select id="s-when" name="when">{% for k, v in WHEN.items() %}<option value="{{ k }}" {{ 'selected' if when == k }}>{{ v|tr }}</option>{% endfor %}</select></div>
+    <div><label for="s-status">Status</label><select id="s-status" name="status">{% for k, v in STATUS.items() %}<option value="{{ k }}" {{ 'selected' if status == k }}>{{ v|tr }}</option>{% endfor %}</select></div>
+  </div>
+</form>
+
+{% if searched %}
+<div class="card">
+  <div class="spread">
+    <h2 style="margin:0">{{ _n('{n} task found', '{n} tasks found', results|length) }}</h2>
+    <details class="save-search">
+      <summary class="btn ghost tiny">⭐ Save as favorite</summary>
+      <form method="post" action="/todo/favorites" class="row nowrap" style="margin-top:.5rem">
+        <input type="hidden" name="q" value="{{ q }}">
+        {% for n in sel_labels %}<input type="hidden" name="label" value="{{ n }}">{% endfor %}
+        <input type="hidden" name="project" value="{{ sel_project or '' }}">
+        <input type="hidden" name="priority" value="{{ priority }}">
+        <input type="hidden" name="when" value="{{ when }}">
+        <input type="hidden" name="status" value="{{ status }}">
+        <input name="name" placeholder="Name of the saved search" aria-label="Name of the saved search" maxlength="100">
+        <button class="tiny">Save</button>
+      </form>
+    </details>
+  </div>
+  {% if results %}{{ task_list(results, back, today, PCOLORS, true) }}
+  {% else %}<p class="muted" style="margin-bottom:0">No task matches this search.</p>{% endif %}
+</div>
+{% endif %}
+
+<div class="card" id="labels">
+  <h2>🏷 Labels</h2>
+  <form method="post" action="/todo/labels" class="row nowrap">
+    <input name="name" placeholder="New label (one word)" aria-label="New label (one word)" required maxlength="60" pattern="@?[\w\-]+">
+    <button class="tiny">Add label</button>
+  </form>
+  {% if label_counts %}
+  <ul class="list" style="margin-top:.6rem">
+    {% for lab, n in label_counts %}
+    <li>
+      <div class="spread">
+        <a href="/todo/search?label={{ lab.name|urlencode }}">@{{ lab.name }}</a>
+        <span class="muted small">{{ _n('{n} task to do', '{n} tasks to do', n) }}</span>
+      </div>
+      <details><summary class="small">Rename or delete</summary>
+        <form method="post" action="/todo/labels/{{ lab.id }}" class="row nowrap">
+          <input name="name" value="{{ lab.name }}" required maxlength="60" aria-label="Label name"><button class="tiny">Rename</button></form>
+        <form method="post" action="/todo/labels/{{ lab.id }}/delete" onsubmit="return confirm('Delete this label? The tasks stay.')" style="margin-top:.4rem">
+          <button class="danger tiny">Delete label</button></form>
+      </details>
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p class="small muted">No labels yet. Type @name in a task, or add one here.</p>
+  {% endif %}
+</div>
+{% endblock %}

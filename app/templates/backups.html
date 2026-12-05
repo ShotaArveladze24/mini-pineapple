@@ -1,0 +1,75 @@
+{% extends "base.html" %}
+{% block title %}Backups{% endblock %}
+{% block content %}
+<p class="small"><a href="/settings">← Settings</a></p>
+<h1>💾 Backups</h1>
+
+<div class="card">
+  <p style="margin-top:0">{{ _('Every day at {hour}:00 the app saves all its data (care, diary, calendar, to-do list, settings…), and every week the photos, videos and documents files. It keeps the last {daily} daily and {weekly} weekly backups.',
+       hour='%02d'|format(st.hour), daily=st.keep_daily, weekly=st.keep_weekly) }}</p>
+  <p class="small muted">{{ _('Restoring only adds what is missing: anything that already exists is kept as it is, never overwritten.') }}</p>
+  <div class="stats small">
+    <div>🗃 {{ _('Last data backup') }}: <b>{{ st.last_data|fmt('%a %d/%m %H:%M') if st.last_data else '—' }}</b></div>
+    <div>🖼 {{ _('Last media backup') }}: <b>{{ st.last_media|fmt('%a %d/%m %H:%M') if st.last_media else '—' }}</b></div>
+    <div>💽 {{ _('Free space') }}: <b>{{ (st.free / 1073741824)|round(1) }} GB</b></div>
+  </div>
+  <p class="small muted">{{ _('Folder on the Raspberry Pi: {dir}', dir=st.dir) }}</p>
+  {% if st.error %}<p class="pill overdue small">⚠️ {{ st.error }}</p>{% endif %}
+  <div class="row">
+    <form method="post" action="/backups/run" class="inline"><input type="hidden" name="kind" value="data"><button>Back up data now</button></form>
+    <form method="post" action="/backups/run" class="inline"><input type="hidden" name="kind" value="media"><button class="ghost">Back up media now</button></form>
+  </div>
+  <p class="small muted" style="margin-bottom:0">The backups are on the same memory card as the app. Download one from time to time and keep it on another device (or set BACKUP_DIR to a USB drive).</p>
+</div>
+
+{% if st.restore %}
+<div class="card" id="result">
+  <h2>↺ Last restore</h2>
+  <p class="small" style="margin:0">{{ st.restore.name }} · {{ st.restore.at.replace('T', ' ') }}</p>
+  <p>{{ _('{added} added, {kept} already there (kept), {skipped} skipped', added=st.restore.added, kept=st.restore.kept, skipped=st.restore.skipped) }}</p>
+  {% if st.restore.tables %}
+  <div class="row small">{% for name, n in st.restore.tables.items() %}<span class="pill">{{ name }}: +{{ n.added }}</span>{% endfor %}</div>
+  {% endif %}
+  {% if st.restore.missing_files %}<p class="small pill overdue">⚠️ {{ _('{n} photos, documents or attachments have no file: restore a media backup too.', n=st.restore.missing_files) }}</p>{% endif %}
+</div>
+{% endif %}
+
+<div class="card">
+  <h2>Backup files</h2>
+  {% if items %}
+  <div class="table-wrap">
+  <table>
+    <thead><tr><th>Date</th><th>Type</th><th>Size</th><th></th></tr></thead>
+    <tbody>
+    {% for b in items %}
+    <tr id="{{ b.name }}">
+      <td>{{ b.when|fmt('%a %d/%m/%Y %H:%M') }}{% if b.uploaded %} <span class="pill">⬆ {{ _('uploaded') }}</span>{% endif %}{% if 'before-restore' in b.note %} <span class="pill">{{ _('before a restore') }}</span>{% endif %}</td>
+      <td>{{ '🗃 ' ~ _('Data') if b.kind == 'data' else '🖼 ' ~ _('Media') }}</td>
+      <td class="small">{% if b.size >= 1048576 %}{{ (b.size / 1048576)|round(1) }} MB{% else %}{{ (b.size / 1024)|round(0)|int }} KB{% endif %}</td>
+      <td>
+        <div class="row" style="justify-content:flex-end">
+          <a class="btn ghost tiny" href="/backups/file/{{ b.name }}" download>⬇</a>
+          <form class="inline" method="post" action="/backups/restore" onsubmit="return confirm('Restore this backup? Only missing items are added; nothing is overwritten.')">
+            <input type="hidden" name="name" value="{{ b.name }}"><button class="tiny">↺ Restore</button></form>
+          <form class="inline" method="post" action="/backups/delete" onsubmit="return confirm('Delete this backup file?')">
+            <input type="hidden" name="name" value="{{ b.name }}"><button class="danger tiny" aria-label="Delete">✕</button></form>
+        </div>
+      </td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% else %}
+  <p class="muted">No backups yet. The first one is made tonight, or click “Back up data now”.</p>
+  {% endif %}
+</div>
+
+<div class="card">
+  <h2>Upload a backup</h2>
+  <p class="small muted">For example a backup downloaded from this app on another Raspberry Pi. It is checked and listed above; then click Restore.</p>
+  <form method="post" action="/backups/upload" enctype="multipart/form-data" class="row">
+    <input type="file" name="file" accept=".gz,.zip" required style="flex:1" aria-label="Backup file"><button class="tiny">Upload</button>
+  </form>
+</div>
+{% endblock %}

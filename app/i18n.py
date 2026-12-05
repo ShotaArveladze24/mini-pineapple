@@ -43,8 +43,14 @@ def set_site_language(code: str) -> None:
     site_language = code if code in LANGUAGES else "en"
 
 
+CONTEXTS = ("todo|",)  # "todo|Next": the same English word translated differently in one place
+
+
 def _lookup(text: str) -> str:
-    return CATALOG.get(_current.get(), {}).get(text) or text
+    found = CATALOG.get(_current.get(), {}).get(text)
+    if found:
+        return found
+    return text.split("|", 1)[1] if text.startswith(CONTEXTS) else text
 
 
 def t(text: str, **kw) -> str:
@@ -117,7 +123,7 @@ _CONFIRM = re.compile(r"confirm\('((?:[^'\\]|\\.)*)'\)")
 _CORE = re.compile(r"^([\W_]*)(.*?)([\W_]*)$", re.S)
 _LETTER = re.compile(r"[^\W\d_]")
 _TAG_START = re.compile(r"<[A-Za-z/!]")
-KEEP = {"Mini Pineapple", "Telegram", "ml", "kg", "cm", "OK", "WHO", "P3", "P97", "C", "id", "mg", "ℹ"}  # same in every language
+KEEP = {"Mini Pineapple", "Telegram", "ml", "kg", "cm", "OK", "WHO", "P3", "P97", "C", "id", "mg", "ℹ", "P", "GB", "MB", "KB"}  # same in every language
 
 
 def split_text(s: str) -> tuple[str, str, str]:
@@ -232,7 +238,7 @@ def N_(text: str) -> str:
 DYNAMIC = [
     "Home", "Diary", "Care", "Trends", "Growth", "Health", "Meds", "Vaccines", "Calendar", "Milestones", "Photos",
     "Docs", "Videos", "Knowledge", "Stock", "medical", "bureaucratic", "other", "Progresses",
-    "Multimedia",
+    "Multimedia", "ToDo List", "Inbox", "Today", "todo|Next", "Search", "Favorites", "Projects",
     "Weight (kg)", "Length / height (cm)", "Head circumference (cm)",
     "measurements", "events", "videos", "articles", "photos", "care events", "documents",
 ]
