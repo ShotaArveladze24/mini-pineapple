@@ -9,7 +9,7 @@ A private baby tracker for a Raspberry Pi 5: a **web app** plus the Telegram bot
 | **Daily diary**: your notes with a mood, plus everything logged that day (care, meds, temperatures, appointments, growth, milestones, vaccines, photos) | Diary page per day, printable | `/diary`, `/diary yesterday`, `/diary 😊 First walk in the park` |
 | Weight, height, head circumference, **WHO percentiles** (0–24 months) | Growth page: WHO charts P3–P97, percentile per value | `/weight 4.2`, `/height 55`, `/head 37`, `/growth` |
 | Medicines: daily (vitamin D…) and as-needed (fever…), dose by weight, interval and 24 h checks | Meds page | `/meds`, `/give fever`, reminder with ✅ button |
-| Health diary: temperatures, symptoms, **printable summary for the pediatrician** | Health page + Summary | `/temp 38.2`, `/symptom cough`, `/health` |
+| Measurements: temperatures, symptoms, **printable summary for the pediatrician** | Health → Measurements + Summary | `/temp 38.2`, `/symptom cough`, `/health` |
 | Vaccinations (Swiss plan 2026: basic, complementary, RSV antibody) | Vaccines page: plan from birth date, product/lot, printable record | `/vaccines`, `/vaccinated 12` |
 | Medical & bureaucratic appointments and deadlines, with reminders | Calendar page | `/event`, `/deadline`, `/events`, `/today`, `/done 3` |
 | **Google Calendar import** (one way, every 20 minutes, no API key) | Settings → Google Calendar: paste the calendar's secret iCal link; events show in the Calendar page with a 📅 Google tag | — |

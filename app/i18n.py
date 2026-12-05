@@ -236,7 +236,7 @@ def N_(text: str) -> str:
 
 # Texts that templates translate from variables (menu, categories, chart titles, settings counters).
 DYNAMIC = [
-    "Home", "Diary", "Care", "Trends", "Growth", "Health", "Meds", "Vaccines", "Calendar", "Milestones", "Photos",
+    "Home", "Diary", "Care", "Trends", "Growth", "Health", "Measurements", "Meds", "Vaccines", "Calendar", "Milestones", "Photos",
     "Docs", "Videos", "Knowledge", "Stock", "medical", "bureaucratic", "other", "Progresses",
     "Multimedia", "ToDo List", "Inbox", "Today", "todo|Next", "Search", "Favorites", "Projects",
     "Weight (kg)", "Length / height (cm)", "Head circumference (cm)",

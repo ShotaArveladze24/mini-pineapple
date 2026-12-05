@@ -396,10 +396,10 @@ async def cmd_health(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None
     with SessionLocal() as s:
         entries = extras.health_entries(s)[:10]
         if not entries:
-            await reply(update, "🌡 Health diary is empty. /temp 37.5 or /symptom cough")
+            await reply(update, "🌡 No measurements yet. /temp 37.5 or /symptom cough")
             return
         link = f"\n\nPrintable summary: {settings.public_url}/health/summary" if settings.public_url else ""
-        await reply(update, "🌡 Health diary (latest):\n" + "\n".join(extras.health_line(e) for e in entries) + link)
+        await reply(update, "🌡 Measurements (latest):\n" + "\n".join(extras.health_line(e) for e in entries) + link)
 
 
 # ------------------------------------------------------------------ milestones
@@ -750,7 +750,7 @@ COMMANDS_MORE = [
     ("menu", "One-tap care buttons"), ("feed", "Log a feed"), ("diaper", "Log a diaper"), ("sleep", "Baby fell asleep"),
     ("wake", "Baby woke up"), ("last", "Last feed, diaper, sleep"), ("day", "Today's care summary"),
     ("diary", "Daily diary, or add a note"), ("stats", "Sleep, feeds, diapers per day"),
-    ("temp", "Record a temperature"), ("symptom", "Record symptoms"), ("health", "Health diary"),
+    ("temp", "Record a temperature"), ("symptom", "Record symptoms"), ("health", "Measurements: temperature, symptoms"),
     ("meds", "Medicines"), ("give", "Log a medicine dose"), ("milestone", "Record a milestone"),
     ("docs", "List documents"), ("stock", "Stock levels"), ("doctors", "Doctors: contacts and next visits"),
     ("expense", "Add an expense"), ("expenses", "Last expenses"), ("finance", "Expense report"),

@@ -175,7 +175,6 @@
   "Girl": "Niña",
   "Weight (kg)": "Peso (kg)",
   "Baby": "Bebé",
-  "Health diary": "Diario de salud",
   "Summary for the pediatrician": "Resumen para el pediatra",
   "Temperature (°C)": "Temperatura (°C)",
   "Measured": "Medida",
@@ -988,5 +987,6 @@
   "{n} expense": "{n} gasto",
   "{n} expenses": "{n} gastos",
   "{n} to submit": "{n} por enviar",
-  "“Submitted on” and “Reimbursed amount” are used for the matching status.": "“Enviada el” e “Importe reembolsado” se usan para el estado correspondiente."
+  "“Submitted on” and “Reimbursed amount” are used for the matching status.": "“Enviada el” e “Importe reembolsado” se usan para el estado correspondiente.",
+  "Measurements": "Mediciones"
 }
