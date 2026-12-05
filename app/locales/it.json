@@ -704,6 +704,6 @@
   "To disconnect a calendar, delete its line and save: its future events are removed, past ones stay": "Per scollegare un calendario, cancella la sua riga e salva: gli eventi futuri vengono rimossi, quelli passati restano",
   "The calendar link must start with https:// (use the “Secret address in iCal format”)": "Il link del calendario deve iniziare con https:// (usa l'“Indirizzo segreto in formato iCal”)",
   "(no title)": "(senza titolo)",
-  "Trends and Milestones": "Andamento e traguardi",
-  "Media and Knowledge": "Media e conoscenze"
+  "Progresses": "Progressi",
+  "Multimedia": "Multimedia"
 }

@@ -21,7 +21,7 @@ A private baby tracker for a Raspberry Pi 5: a **web app** plus the Telegram bot
 | Knowledge repositories (notes, advice, procedures) | Knowledge page, full-text search | `/kb fever`, `/article 7`, `/note Repo \| Title \| text` |
 
 **Website:** a ☰ button opens the side menu with every section (Settings and Log out at the bottom). Trends and
-Milestones sit in the **Trends and Milestones** group; Photos, Docs, Knowledge and Videos in the **Media and Knowledge**
+Milestones sit in the **Progresses** group; Photos, Docs, Knowledge and Videos in the **Multimedia**
 group. Home shows tiles, two per row on a phone; tap anywhere on a tile to open that page. The less-used pages
 (Milestones, Photos, Videos, Knowledge) are grouped in the **More** card at the bottom of Home. The website can be shown in **English, Italian or
 Spanish** (Settings → Language, for everyone); the Telegram bot always answers in English.
