@@ -24,6 +24,9 @@
     ('/photos', 'photos', '🖼', 'Photos'), ('/documents', 'documents', '📄', 'Docs'),
     ('/knowledge', 'knowledge', '📚', 'Knowledge'), ('/playlists', 'playlists', '🎬', 'Videos')]),
   ('/stock', 'stock', '📦', 'Stock'),
+  (none, 'finance', '💰', 'Finance', [
+    ('/finance', 'finance', '💶', 'Expenses'), ('/finance/report', 'finance_report', '📊', 'Report'),
+    ('/finance/categories', 'finance_categories', '🏷', 'Categories')]),
 ] %}
 {% set section = {'photos_week': 'photos', 'doctor': 'doctors', 'backups': 'settings', 'health_summary': 'health', 'playlist': 'playlists', 'repo': 'knowledge', 'article': 'knowledge'}.get(active, active) %}
 <header class="top">

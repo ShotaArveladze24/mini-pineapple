@@ -486,6 +486,13 @@ async def on_photo(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     else:
         return
     caption = (msg.caption or "").strip()
+    from .bot_more import _expense_caption, save_tg_expense
+
+    expense = _expense_caption(caption)
+    if expense is not None:  # a photo of a bill
+        name = getattr(item, "file_name", None) or f"receipt_{svc.now():%Y%m%d_%H%M%S}.jpg"
+        await save_tg_expense(update, item, expense, name, getattr(item, "mime_type", None) or "image/jpeg")
+        return
     if caption.lower().startswith("#doc"):  # a scan of a document, not a baby photo
         from .bot_more import save_tg_document
 

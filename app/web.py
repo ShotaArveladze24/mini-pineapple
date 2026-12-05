@@ -15,7 +15,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from . import services as svc
-from . import care, diary, extras, i18n, todo
+from . import cal_export, care, diary, extras, i18n, todo
 from . import vaccines as vx
 from .config import settings
 from .i18n import t
@@ -32,6 +32,7 @@ CSS_VERSION = int(max(f.stat().st_mtime for f in (Path(__file__).parent / "stati
 templates.env.globals.update(
     css_version=CSS_VERSION, _=i18n.tm, _n=i18n.tmn, _t=i18n.tm, _js=i18n.js, lang=i18n.get_lang, LANGUAGES=i18n.LANGUAGES,
     CATEGORIES=svc.CATEGORIES, KINDS=svc.KINDS, REMIND_OPTIONS=svc.REMIND_OPTIONS, TODO_NO_REMINDER=todo.NO_REMINDER,
+    google_url=cal_export.google_url, whatsapp_url=cal_export.whatsapp_url,
     embed_url=svc.embed_url, humanize=svc.humanize_delta, age_str=svc.age_str,
     login_enabled=bool(settings.app_password),
     vx_status=vx.status, vx_labels=vx.STATUS_LABELS, vx_categories=vx.CATEGORY_LABELS, vx_days=vx.days_text,
@@ -213,7 +214,7 @@ def events(request: Request, s: DB):
 def _set_doctor(s, ev: Event, doctor_id: str) -> None:
     from .models import Doctor
 
-    doctor = s.get(Doctor, int(doctor_id)) if doctor_id.isdigit() else None
+    doctor = s.get(Doctor, int(doctor_id)) if doctor_id.isdigit() and ev.category == "medical" else None
     ev.doctor_id = doctor.id if doctor else None
     if doctor and not ev.location:
         ev.location = doctor.address
@@ -272,6 +273,15 @@ def events_update(
     svc.reset_reminder_if_future(ev)
     s.commit()
     return go("/events")
+
+
+@router.get("/events/{eid}/ics")
+def events_ics(s: DB, eid: int):
+    from fastapi.responses import Response
+
+    ev = get_or_404(s, Event, eid)
+    return Response(cal_export.ics(ev), media_type="text/calendar; charset=utf-8",
+                    headers={"Content-Disposition": f'attachment; filename="{cal_export.ics_filename(ev)}"'})
 
 
 @router.post("/events/{eid}/toggle")

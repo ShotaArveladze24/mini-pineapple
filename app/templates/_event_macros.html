@@ -21,9 +21,19 @@
   <div><label>Date and time</label><input type="datetime-local" name="starts_at" required value="{{ e.starts_at|dtlocal if e }}"></div>
   <div><label>Reminder</label>
     <select name="remind">{% for k, v in REMIND_OPTIONS.items() %}<option value="{{ k }}" {{ 'selected' if (e and e.remind_minutes_before == k) or (not e and k == 1440) }}>{{ v }}</option>{% endfor %}</select></div>
-  {% if doctors %}<div><label>Doctor</label>
-    <select name="doctor_id"><option value="">—</option>{% for d in doctors %}<option value="{{ d.id }}" {{ 'selected' if e and e.doctor_id == d.id }}>🩺 {{ d.name }}{% if d.specialty %} ({{ d.specialty }}){% endif %}</option>{% endfor %}</select></div>{% endif %}
+  <div class="doctor-field" data-medical-only>{% if doctors %}<label>Doctor <span class="muted small">(optional)</span></label>
+    <select name="doctor_id"><option value="">—</option>{% for d in doctors %}<option value="{{ d.id }}" {{ 'selected' if e and e.doctor_id == d.id }}>🩺 {{ d.name }}{% if d.specialty %} ({{ d.specialty }}){% endif %}</option>{% endfor %}</select>
+    {% else %}<label>Doctor</label><p class="small muted" style="margin:.4rem 0 0">No doctors yet: <a href="/doctors">🩺 add one</a></p>{% endif %}</div>
   <div class="wide"><label>Place</label><input name="location" value="{{ e.location if e }}" placeholder="optional"></div>
   <div class="wide"><label>Notes</label><input name="notes" value="{{ e.notes if e }}" placeholder="documents to bring, questions to ask…"></div>
 </div>
+{%- endmacro %}
+
+
+{% macro event_share(e) -%}
+<span class="row share-row small">
+  {% if e.source != 'gcal' %}<a class="btn ghost tiny" href="{{ google_url(e) }}" target="_blank" rel="noopener noreferrer" title="Add to Google Calendar">📅 Google</a>{% endif %}
+  <a class="btn ghost tiny" href="/events/{{ e.id }}/ics" title="Download for Apple Calendar, Outlook…">⬇ .ics</a>
+  <a class="btn ghost tiny wa-link" href="{{ whatsapp_url(e) }}" target="_blank" rel="noopener noreferrer" title="Send on WhatsApp">💬 WhatsApp</a>
+</span>
 {%- endmacro %}

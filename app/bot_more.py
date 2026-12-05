@@ -456,6 +456,12 @@ async def save_tg_document(update: Update, item, title: str, filename: str, mime
         "\nChange title or category in the web app (Docs)."
 
 
+def _expense_caption(caption: str) -> str | None:
+    """'/expense 45 pharmacy' (or #expense, #spesa, #gasto) as a caption → '45 pharmacy'."""
+    m = re.match(r"^[/#](expense|spesa|gasto)(@\w+)?\b\s*(.*)$", caption or "", re.I | re.S)
+    return m.group(3).strip() if m else None
+
+
 @authorized
 async def on_document(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     """Non-image files are stored as documents."""
@@ -465,7 +471,12 @@ async def on_document(update: Update, context: ContextTypes.DEFAULT_TYPE) -> Non
     if d.file_size and d.file_size > 20_000_000:
         await reply(update, "❌ Telegram bots can only download files up to 20 MB. Upload it in the web app instead.")
         return
-    title = (update.effective_message.caption or "").removeprefix("#doc").strip()
+    caption = (update.effective_message.caption or "").strip()
+    expense = _expense_caption(caption)
+    if expense is not None:
+        await save_tg_expense(update, d, expense, d.file_name or "receipt", d.mime_type or "")
+        return
+    title = caption.removeprefix("#doc").strip()
     await reply(update, await save_tg_document(update, d, title, d.file_name or "document", d.mime_type or ""))
 
 
@@ -523,6 +534,165 @@ async def cmd_stock(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
         await reply(update, extras.stock_text(s))
 
 
+# ------------------------------------------------------------------ finance
+
+EXPENSE_USAGE = ("Usage: /expense <amount> [category] <description> [#insurance]\n"
+                 "e.g. /expense 45.50 pharmacy paracetamol\n/expense 120 doctors check-up #insurance\n"
+                 "/expense yesterday 18.90 diapers\nA photo of the bill with that caption also saves the receipt.")
+
+
+def _expense_buttons(e) -> InlineKeyboardMarkup:
+    from . import finance as fin
+
+    ins = fin.insurance_state(e)
+    return InlineKeyboardMarkup([[
+        InlineKeyboardButton("🏥 Not for the insurance" if ins else "🏥 For the insurance", callback_data=f"fx:i:{e.id}"),
+        InlineKeyboardButton("↩ Undo", callback_data=f"fx:d:{e.id}"),
+    ]])
+
+
+def _expense_saved(s, e) -> str:
+    from . import finance as fin
+
+    cur = fin.currency(s)
+    txt = "💶 Saved: " + fin.expense_line(e, cur)
+    if fin.insurance_state(e) == "todo":
+        txt += "\n📤 To submit to the insurance"
+    month = fin.query(s, start=svc.today().replace(day=1), end=svc.today())
+    return txt + f"\n\nThis month: {fin.money(sum(x.amount for x in month), cur)}"
+
+
+def _add_expense(text: str, source: str = "telegram"):
+    from . import finance as fin
+
+    with SessionLocal() as s:
+        e = fin.save_expense(s, None, source=source, **fin.parse_telegram(s, text))
+        return e.id
+
+
+@authorized
+async def cmd_expense(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    from . import finance as fin
+
+    text = " ".join(context.args or [])
+    if not text:
+        with SessionLocal() as s:
+            cats = ", ".join(f"{c.icon} {c.name}" for c in fin.categories(s))
+        await reply(update, EXPENSE_USAGE + "\n\nCategories: " + cats)
+        return
+    try:
+        eid = await asyncio.to_thread(_add_expense, text)
+    except ValueError as exc:
+        await reply(update, ("❌ " + str(exc) + "\n\n" if str(exc) != "usage" else "") + EXPENSE_USAGE)
+        return
+    with SessionLocal() as s:
+        from .models import Expense
+
+        e = s.get(Expense, eid)
+        await reply(update, _expense_saved(s, e), reply_markup=_expense_buttons(e))
+
+
+async def save_tg_expense(update: Update, item, text: str, filename: str, mime: str) -> None:
+    """A photo or PDF of a bill sent with the caption /expense …: the expense with its receipt."""
+    from . import finance as fin
+    from .models import Expense
+
+    try:
+        eid = await asyncio.to_thread(_add_expense, text)
+    except ValueError as exc:
+        await reply(update, ("❌ " + str(exc) + "\n\n" if str(exc) != "usage" else "") + EXPENSE_USAGE)
+        return
+    tg_file = await item.get_file()
+    data = bytes(await tg_file.download_as_bytearray())
+    with SessionLocal() as s:
+        e = s.get(Expense, eid)
+        fin.save_receipt(s, e, data, filename, mime)
+        await reply(update, _expense_saved(s, e) + "\n📎 Receipt saved", reply_markup=_expense_buttons(e))
+
+
+@authorized
+async def cmd_expenses(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    from . import finance as fin
+
+    with SessionLocal() as s:
+        cur = fin.currency(s)
+        items = fin.query(s)[:10]
+        month = fin.query(s, start=svc.today().replace(day=1), end=svc.today())
+        todo = fin.query(s, insurance="todo")
+        if not items:
+            await reply(update, "💶 No expenses yet.\n\n" + EXPENSE_USAGE)
+            return
+        lines = ["💶 Last expenses:"] + [fin.expense_line(e, cur) for e in items]
+        lines.append(f"\nThis month: {fin.money(sum(e.amount for e in month), cur)} ({len(month)})")
+        if todo:
+            lines.append(f"📤 To submit to the insurance: {len(todo)} ({fin.money(sum(e.amount for e in todo), cur)}) → /submitted")
+        lines.append("Report: /finance [month|lastmonth|year|lastyear|all]")
+        await reply(update, "\n".join(lines))
+
+
+FINANCE_PERIODS = {"month": "month", "mese": "month", "mes": "month", "lastmonth": "last_month", "last": "last_month",
+                   "year": "year", "anno": "year", "año": "year", "ano": "year", "lastyear": "last_year", "all": "all",
+                   "tutto": "all", "todo": "all"}
+
+
+@authorized
+async def cmd_finance(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    from . import finance as fin
+
+    period = FINANCE_PERIODS.get(((context.args or ["month"])[0]).lower(), "month")
+    with SessionLocal() as s:
+        text = fin.report_text(s, period)
+    link = f"\n\nFull report: {settings.public_url}/finance/report" if settings.public_url else ""
+    await reply(update, text + link)
+
+
+@authorized
+async def cmd_submitted(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    from . import finance as fin
+
+    ids = [int(a.lstrip("#")) for a in (context.args or []) if a.lstrip("#").isdigit()]
+    with SessionLocal() as s:
+        cur = fin.currency(s)
+        if ids:
+            n = fin.mark_submitted(s, ids)
+            await reply(update, f"✅ {n} marked as submitted to the insurance today.")
+            return
+        todo = fin.query(s, insurance="todo")
+        if not todo:
+            await reply(update, "✅ Nothing to submit to the insurance.")
+            return
+        lines = ["📤 To submit to the insurance:"] + [fin.expense_line(e, cur) for e in todo]
+        lines.append(f"\nTotal {fin.money(sum(e.amount for e in todo), cur)}\nWhen sent: /submitted <id> <id>… or /submitted all")
+        if (context.args or [""])[0].lower() in ("all", "tutti", "todos"):
+            n = fin.mark_submitted(s, [e.id for e in todo])
+            await reply(update, f"✅ {n} marked as submitted to the insurance today.")
+            return
+        await reply(update, "\n".join(lines))
+
+
+@authorized
+async def on_expense_button(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    from . import finance as fin
+    from .models import Expense
+
+    q = update.callback_query
+    await q.answer()
+    _, action, eid = q.data.split(":")
+    with SessionLocal() as s:
+        e = s.get(Expense, int(eid))
+        if e is None:
+            await q.edit_message_text("This expense no longer exists.")
+            return
+        if action == "d":
+            line = fin.expense_line(e, fin.currency(s))
+            fin.delete_expense(s, e)
+            await q.edit_message_text("🗑 Removed: " + line)
+            return
+        fin.set_insurance(e, "" if fin.insurance_state(e) else "todo")
+        s.commit()
+        await q.edit_message_text(_expense_saved(s, e), reply_markup=_expense_buttons(e))
+
+
 # ------------------------------------------------------------------ doctors
 
 @authorized
@@ -546,6 +716,8 @@ def register(app: Application) -> None:
         ("meds",): cmd_meds, ("give",): cmd_give, ("temp", "febbre"): cmd_temp, ("symptom",): cmd_symptom,
         ("health",): cmd_health, ("milestone",): cmd_milestone, ("docs",): cmd_docs, ("doc",): cmd_doc,
         ("stock",): cmd_stock, ("doctors", "medici", "medicos"): cmd_doctors,
+        ("expense", "spesa", "gasto"): cmd_expense, ("expenses", "spese", "gastos"): cmd_expenses,
+        ("finance", "finanze", "finanzas"): cmd_finance, ("submitted", "inviate", "enviados"): cmd_submitted,
     }
     for names, fn in cmds.items():
         app.add_handler(CommandHandler(list(names), fn))
@@ -554,6 +726,7 @@ def register(app: Application) -> None:
     app.add_handler(CallbackQueryHandler(on_care_button, pattern=r"^c[fbd]:"))
     app.add_handler(CallbackQueryHandler(on_med_button, pattern=r"^md[fx]?(:|$)"))
     app.add_handler(CallbackQueryHandler(on_todo_button, pattern=r"^td:\d+$"))
+    app.add_handler(CallbackQueryHandler(on_expense_button, pattern=r"^fx:[id]:\d+$"))
 
 
 @authorized
@@ -580,4 +753,6 @@ COMMANDS_MORE = [
     ("temp", "Record a temperature"), ("symptom", "Record symptoms"), ("health", "Health diary"),
     ("meds", "Medicines"), ("give", "Log a medicine dose"), ("milestone", "Record a milestone"),
     ("docs", "List documents"), ("stock", "Stock levels"), ("doctors", "Doctors: contacts and next visits"),
+    ("expense", "Add an expense"), ("expenses", "Last expenses"), ("finance", "Expense report"),
+    ("submitted", "Bills sent to the insurance"),
 ]

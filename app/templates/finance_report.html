@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+{% from "_finance.html" import tabs %}
+{% block title %}{{ _('Report') }}{% endblock %}
+{% block content %}
+<h1>💰 Finance</h1>
+{{ tabs(active, to_submit) }}
+
+<form method="get" action="/finance/report" class="card filters">
+  <div class="fields">
+    <div><label for="r-period">Period</label><select id="r-period" name="period">{% for k, v in PERIODS.items() %}<option value="{{ k }}" {{ 'selected' if f.period == k }}>{{ _(v) }}</option>{% endfor %}</select></div>
+    <div><label for="r-start">From</label><input id="r-start" type="date" name="start" value="{{ f.start or '' }}" onchange="this.form.period.value='custom'"></div>
+    <div><label for="r-end">To</label><input id="r-end" type="date" name="end" value="{{ f.end or '' }}" onchange="this.form.period.value='custom'"></div>
+    <div><label for="r-cat">Category</label><select id="r-cat" name="cat"><option value="">{{ _('All') }}</option>{% for c in cats %}<option value="{{ c.id }}" {{ 'selected' if f.cat == c.id }}>{{ c.icon }} {{ c.name }}</option>{% endfor %}</select></div>
+    <div><label for="r-ins">Medical insurance</label><select id="r-ins" name="ins"><option value="">{{ _('All') }}</option>
+      <option value="insurance" {{ 'selected' if f.ins == 'insurance' }}>🏥 {{ _('For the insurance') }}</option><option value="none" {{ 'selected' if f.ins == 'none' }}>{{ _(INSURANCE['']) }}</option></select></div>
+  </div>
+  <div class="row" style="margin-top:.6rem"><button class="ghost tiny">📊 {{ _('Show') }}</button>
+    <a class="btn ghost tiny" href="/finance/report.csv?period={{ f.period }}&start={{ f.start or '' }}&end={{ f.end or '' }}&cat={{ f.cat or '' }}&ins={{ f.ins }}">⬇ {{ _('Download CSV (Excel)') }}</a>
+    <button type="button" class="ghost tiny" onclick="window.print()">🖨 {{ _('Print') }}</button></div>
+</form>
+
+<div class="card report">
+  <h2 style="margin-top:0">{{ _(PERIODS[f.period]) }}{% if f.start %} · {{ f.start|d }} – {{ (f.end or today)|d }}{% endif %}</h2>
+  <div class="stats">
+    <div><span class="muted small">{{ _('Total') }}</span><b class="big">{{ money(r.total, cur) }}</b><span class="small muted">{{ _n('{n} expense', '{n} expenses', r.count) }}</span></div>
+    <div><span class="muted small">{{ _('Reimbursed') }}</span><b class="big">{{ money(r.reimbursed, cur) }}</b></div>
+    <div><span class="muted small">{{ _('Net cost') }}</span><b class="big">{{ money(r.net, cur) }}</b></div>
+  </div>
+</div>
+
+{% if r.count %}
+<div class="card">
+  <h2>🏷 {{ _('By category') }}</h2>
+  <table class="report-table">
+    <tbody>
+    {% for row in r.categories %}
+      <tr><td>{% if row.cat %}{{ row.cat.icon }} {{ row.cat.name }}{% else %}💶 {{ _('No category') }}{% endif %}<div class="bar"><span style="width:{{ '%.1f'|format(row.share) }}%"></span></div></td>
+        <td class="num small muted">{{ row.count }}</td><td class="num">{{ money(row.total, cur) }}</td><td class="num small muted">{{ '%.0f'|format(row.share) }}%</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+<div class="card">
+  <h2>📅 {{ _('By month') }}</h2>
+  <table class="report-table"><tbody>
+  {% for m, v, pct in r.months %}
+    <tr><td style="width:6.5rem">{{ m[5:] }}/{{ m[:4] }}</td><td><div class="bar"><span style="width:{{ '%.1f'|format(pct) }}%"></span></div></td><td class="num">{{ money(v, cur) }}</td></tr>
+  {% endfor %}
+  </tbody></table>
+</div>
+
+<div class="card">
+  <h2>🏥 {{ _('Medical insurance') }}</h2>
+  <table class="report-table"><tbody>
+    <tr><td><a href="/finance?period=all&ins=todo">📤 {{ _(INSURANCE['todo']) }}</a></td><td class="num small muted">{{ r.insurance.todo[0] }}</td><td class="num">{{ money(r.insurance.todo[1], cur) }}</td></tr>
+    <tr><td><a href="/finance?period=all&ins=submitted">✅ {{ _(INSURANCE['submitted']) }}</a> <span class="small muted">({{ _('waiting') }})</span></td><td class="num small muted">{{ r.insurance.submitted[0] }}</td><td class="num">{{ money(r.insurance.submitted[1], cur) }}</td></tr>
+    <tr><td><a href="/finance?period=all&ins=reimbursed">💰 {{ _(INSURANCE['reimbursed']) }}</a></td><td class="num small muted">{{ r.insurance.reimbursed[0] }}</td><td class="num">{{ money(r.insurance.reimbursed[1], cur) }} → {{ money(r.reimbursed, cur) }}</td></tr>
+  </tbody></table>
+</div>
+{% else %}<p class="muted">No expenses in this period.</p>{% endif %}
+{% endblock %}

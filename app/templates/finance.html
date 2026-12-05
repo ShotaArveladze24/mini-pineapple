@@ -1,0 +1,86 @@
+{% extends "base.html" %}
+{% from "_finance.html" import tabs, ins_pill, category_options, doctor_options %}
+{% block title %}Finance{% endblock %}
+{% block content %}
+<h1>💰 Finance</h1>
+{{ tabs(active, to_submit) }}
+
+<div class="card">
+  <form method="post" action="/finance" enctype="multipart/form-data" class="stack" id="exp-add">
+    <div class="fields">
+      <div><label for="x-amount">{{ _('Amount') }} ({{ cur }})</label><input id="x-amount" name="amount" inputmode="decimal" required placeholder="0.00" autocomplete="off"></div>
+      <div><label for="x-date">Date</label><input id="x-date" type="date" name="spent_on" value="{{ today }}"></div>
+      <div><label for="x-cat">Category</label><select id="x-cat" name="category_id">{{ category_options(cats) }}</select></div>
+      <div class="wide"><label for="x-desc">Description</label><input id="x-desc" name="description" maxlength="300" placeholder="e.g. Paracetamol syrup"></div>
+    </div>
+    <details>
+      <summary class="small">{{ _('More: paid to, doctor, insurance, receipt, notes') }}</summary>
+      <div class="fields" style="margin-top:.5rem">
+        <div><label for="x-payee">Paid to</label><input id="x-payee" name="payee" maxlength="150" placeholder="pharmacy, shop, doctor's office…"></div>
+        <div><label for="x-doc">Doctor</label><select id="x-doc" name="doctor_id">{{ doctor_options(doctors) }}</select></div>
+        <div><label for="x-ins">Medical insurance</label>
+          <select id="x-ins" name="insurance"><option value="auto">{{ _('Automatic: medical categories are “to submit”') }}</option>
+            <option value="none">{{ _(INSURANCE['']) }}</option><option value="todo">📤 {{ _(INSURANCE['todo']) }}</option></select></div>
+        <div><label for="x-rec">Receipt (photo or PDF)</label><input id="x-rec" type="file" name="receipt" accept="image/*,application/pdf"></div>
+        <div class="wide"><label for="x-notes">Notes</label><input id="x-notes" name="notes"></div>
+      </div>
+    </details>
+    <div><button type="submit">➕ Add expense</button></div>
+  </form>
+  <p class="small muted" style="margin-bottom:0">Telegram: <code>/expense 45.50 pharmacy paracetamol</code> · <code>/expenses</code> · <code>/finance</code></p>
+</div>
+
+{% if to_submit and f.ins != 'todo' %}
+<div class="card" style="border-color: var(--red)">
+  <div class="spread"><span>📤 {{ _n('{n} bill still to submit to the insurance', '{n} bills still to submit to the insurance', to_submit) }} · <b>{{ money(to_submit_total, cur) }}</b></span>
+  <a class="btn ghost tiny" href="/finance?period=all&ins=todo">{{ _('Show them') }} →</a></div>
+</div>
+{% endif %}
+
+<form method="get" action="/finance" class="card filters" role="search">
+  <div class="fields">
+    <div><label for="f-period">Period</label><select id="f-period" name="period">{% for k, v in PERIODS.items() %}<option value="{{ k }}" {{ 'selected' if f.period == k }}>{{ _(v) }}</option>{% endfor %}</select></div>
+    <div><label for="f-start">From</label><input id="f-start" type="date" name="start" value="{{ f.start or '' }}" onchange="this.form.period.value='custom'"></div>
+    <div><label for="f-end">To</label><input id="f-end" type="date" name="end" value="{{ f.end or '' }}" onchange="this.form.period.value='custom'"></div>
+    <div><label for="f-cat">Category</label><select id="f-cat" name="cat"><option value="">{{ _('All') }}</option>{% for c in cats %}<option value="{{ c.id }}" {{ 'selected' if f.cat == c.id }}>{{ c.icon }} {{ c.name }}</option>{% endfor %}<option value="-1" {{ 'selected' if f.cat == -1 }}>{{ _('No category') }}</option></select></div>
+    <div><label for="f-ins">Medical insurance</label><select id="f-ins" name="ins">
+      <option value="">{{ _('All') }}</option><option value="insurance" {{ 'selected' if f.ins == 'insurance' }}>🏥 {{ _('For the insurance') }}</option>
+      <option value="todo" {{ 'selected' if f.ins == 'todo' }}>📤 {{ _(INSURANCE['todo']) }}</option><option value="submitted" {{ 'selected' if f.ins == 'submitted' }}>✅ {{ _(INSURANCE['submitted']) }}</option>
+      <option value="reimbursed" {{ 'selected' if f.ins == 'reimbursed' }}>💰 {{ _(INSURANCE['reimbursed']) }}</option><option value="none" {{ 'selected' if f.ins == 'none' }}>{{ _(INSURANCE['']) }}</option></select></div>
+    <div><label for="f-q">Search</label><input id="f-q" name="q" value="{{ f.q }}" placeholder="words"></div>
+  </div>
+  <div class="row" style="margin-top:.6rem"><button class="ghost tiny">🔍 Filter</button><a class="small" href="/finance">{{ _('Reset') }}</a></div>
+</form>
+
+<div class="card">
+  <div class="spread"><h2 style="margin:0">{{ _n('{n} expense', '{n} expenses', items|length) }}</h2><b>{{ money(total, cur) }}</b></div>
+  {% if items %}
+  <form method="post" action="/finance/submitted" id="bulk">
+    <ul class="list expenses">
+      {% for e in items %}
+      <li id="x{{ e.id }}">
+        <div class="spread" style="align-items:flex-start">
+          <div class="row" style="flex-wrap:nowrap; align-items:flex-start; gap:.6rem">
+            {% if state(e) == 'todo' %}<input type="checkbox" name="ids" value="{{ e.id }}" aria-label="{{ _('Select') }}" style="width:auto; margin-top:.25rem">{% endif %}
+            <div class="event-date"><b>{{ e.spent_on.strftime('%d/%m') }}</b><span class="small muted">{{ e.spent_on.year }}</span></div>
+            <div>
+              <div><a href="/finance/{{ e.id }}"><b>{{ e.description or (e.category.name if e.category else _('Expense')) }}</b></a></div>
+              <div class="small muted">{% if e.category %}{{ e.category.icon }} {{ e.category.name }}{% endif %}{% if e.payee %} · {{ e.payee }}{% endif %}{% if e.doctor %} · 🩺 {{ e.doctor.name }}{% endif %}{% if e.filename %} · <a href="/finance/{{ e.id }}/receipt" target="_blank">📎 {{ _('receipt') }}</a>{% endif %}</div>
+              <div class="row" style="margin-top:.25rem">{{ ins_pill(e, state) }}{% if e.reimbursed %}<span class="small muted">+{{ money(e.reimbursed, cur) }}</span>{% endif %}</div>
+            </div>
+          </div>
+          <b class="amount">{{ money(e.amount, cur) }}</b>
+        </div>
+      </li>
+      {% endfor %}
+    </ul>
+    {% if items|selectattr('insurance')|rejectattr('submitted')|list %}
+    <div class="row" style="margin-top:.6rem">
+      <label for="b-on" class="small">{{ _('Submitted on') }}</label><input id="b-on" type="date" name="on" value="{{ today }}" style="width:auto">
+      <button class="tiny">✅ {{ _('Mark the selected bills as submitted') }}</button>
+    </div>
+    {% endif %}
+  </form>
+  {% else %}<p class="muted">No expenses in this period.</p>{% endif %}
+</div>
+{% endblock %}

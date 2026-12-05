@@ -358,3 +358,26 @@ a.fav .meta { margin-top: .15rem; }
 button.wa { background: #1da851; border-color: #1da851; color: #fff; }
 button.wa:disabled { opacity: .6; }
 .btn.disabled { opacity: .5; pointer-events: auto; }
+
+/* Calendar: doctor only for medical; export buttons */
+[data-medical-only][hidden] { display: none; }
+.share-row { display: inline-flex; gap: .3rem; flex-wrap: wrap; }
+.share-row .wa-link { color: #1da851; }
+
+/* Finance */
+.expenses .amount { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.report .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: .8rem; }
+.report .stats > div { display: flex; flex-direction: column; gap: .15rem; }
+.report .big { font-size: 1.35rem; font-variant-numeric: tabular-nums; }
+.report-table { width: 100%; border-collapse: collapse; }
+.report-table td { padding: .35rem .3rem; border-bottom: 1px solid var(--line); vertical-align: middle; }
+.report-table .num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.bar { height: .45rem; background: var(--line); border-radius: 99px; margin-top: .25rem; overflow: hidden; min-width: 4rem; }
+.bar span { display: block; height: 100%; background: var(--accent); border-radius: 99px; }
+fieldset.ins-box { border: 1px solid var(--line); border-radius: 12px; padding: .6rem .8rem .8rem; margin: 0; }
+fieldset.ins-box legend { padding: 0 .3rem; font-weight: 600; }
+.cat-row { flex-wrap: wrap; gap: .4rem; }
+@media print {
+  .top, .drawer, .todo-tabs, form.filters, .drawer-foot { display: none !important; }
+  .card { break-inside: avoid; box-shadow: none; }
+}

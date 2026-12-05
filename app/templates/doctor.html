@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% from "_doctor_macros.html" import doctor_fields, contacts %}
+{% from "_event_macros.html" import event_share %}
 {% block title %}{{ d.name }}{% endblock %}
 {% block content %}
 <p class="small"><a href="/doctors">← Doctors</a></p>
@@ -15,6 +16,7 @@
       <div><b>{{ e.starts_at|dt if not e.all_day else e.starts_at|fmt('%a %d/%m/%Y') }}</b> · <span class="small muted">{{ humanize(e.starts_at) }}</span></div>
       <div class="small">{{ e.title }}{% if e.location %} · 📍 {{ e.location }}{% endif %}{% if e.source == 'gcal' %} · <span class="pill">📅 Google</span>{% endif %}</div>
       {% if e.notes %}<div class="small muted">📝 {{ e.notes }}</div>{% endif %}
+      {% if not e.done and e.starts_at >= now %}<div style="margin-top:.3rem">{{ event_share(e) }}</div>{% endif %}
     </div>
     <div class="row">
       <a class="btn ghost tiny" href="/events#e{{ e.id }}" title="Open in the Calendar">🗓</a>

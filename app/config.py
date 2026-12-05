@@ -43,12 +43,13 @@ class Settings:
         self.thumb_dir = self.data_dir / "thumbs"
         self.doc_dir = self.data_dir / "documents"
         self.todo_dir = self.data_dir / "todo_files"  # to-do attachments
+        self.receipt_dir = self.data_dir / "receipts"  # scanned bills of the Finance section
         backup_dir = os.getenv("BACKUP_DIR", "").strip()
         self.backup_dir = Path(backup_dir) if backup_dir else self.data_dir / "backups"
         self.backup_hour = int(os.getenv("BACKUP_HOUR", "3") or 3)
         self.keep_daily_backups = int(os.getenv("KEEP_DAILY_BACKUPS", "14") or 14)
         self.keep_weekly_backups = int(os.getenv("KEEP_WEEKLY_BACKUPS", "4") or 4)
-        for d in (self.data_dir, self.photo_dir, self.thumb_dir, self.doc_dir, self.todo_dir, self.backup_dir):
+        for d in (self.data_dir, self.photo_dir, self.thumb_dir, self.doc_dir, self.todo_dir, self.receipt_dir, self.backup_dir):
             d.mkdir(parents=True, exist_ok=True)
 
         # Session secret persisted on disk so logins survive restarts

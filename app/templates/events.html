@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_event_macros.html" import event_pills, event_when, event_fields %}
+{% from "_event_macros.html" import event_pills, event_when, event_fields, event_share %}
 {% block title %}Calendar{% endblock %}
 {% block content %}
 {% macro item(e) %}
@@ -13,6 +13,7 @@
         {% if e.notes %}<div class="small">📝 {{ e.notes }}</div>{% endif %}
         <div class="row" style="margin-top:.3rem">{{ event_pills(e, now) }}{% if e.source == 'todo' %}{% if e.remind_minutes_before != TODO_NO_REMINDER %}<span class="pill" title="Telegram reminder">🔔 {{ e.remind_at|dt }}</span>{% endif %}{% elif not (e.source == 'gcal' and e.reminded and e.starts_at > now) %}<span class="pill">🔔 {{ REMIND_OPTIONS.get(e.remind_minutes_before) or _('{n} min before', n=e.remind_minutes_before) }}</span>{% endif %}</div>
         {% if e.outcome %}<div class="small">🩺 {{ e.outcome }}</div>{% endif %}
+        {% if not e.done %}<div style="margin-top:.35rem">{{ event_share(e) }}</div>{% endif %}
       </div>
     </div>
     <div class="row">
@@ -66,4 +67,5 @@
 {% endif %}
 
 
+<script src="/static/events.js?v={{ css_version }}" defer></script>
 {% endblock %}

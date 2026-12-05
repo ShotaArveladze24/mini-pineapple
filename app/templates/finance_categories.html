@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% from "_finance.html" import tabs %}
+{% block title %}{{ _('Categories') }}{% endblock %}
+{% block content %}
+<h1>💰 Finance</h1>
+{{ tabs(active, to_submit) }}
+
+<div class="card">
+  <h2>🏷 Categories</h2>
+  <p class="small muted">{{ _('New expenses in a category marked 🏥 are flagged “to submit” to the medical insurance.') }}</p>
+  <ul class="list">
+    {% for c in cats %}
+    <li>
+      <form method="post" action="/finance/categories/{{ c.id }}" class="row cat-row">
+        <input name="icon" value="{{ c.icon }}" maxlength="10" aria-label="Icon" style="width:3.5rem; text-align:center">
+        <input name="name" value="{{ c.name }}" maxlength="60" required aria-label="Name" style="flex:1; min-width:10rem">
+        <label class="row small" style="gap:.3rem"><input type="checkbox" name="medical" value="1" {{ 'checked' if c.medical }} style="width:auto"> 🏥 {{ _('medical') }}</label>
+        <span class="small muted">{{ _n('{n} expense', '{n} expenses', counts.get(c.id, 0)) }}</span>
+        <button class="ghost tiny">💾</button>
+        <button class="danger tiny" formaction="/finance/categories/{{ c.id }}/delete" onclick="return confirm({{ _js('Delete this category? Its expenses are kept, without a category.') }})" aria-label="Delete">✕</button>
+      </form>
+    </li>
+    {% endfor %}
+  </ul>
+  <form method="post" action="/finance/categories" class="row cat-row" style="margin-top:.8rem">
+    <input name="icon" placeholder="💶" maxlength="10" aria-label="Icon" style="width:3.5rem; text-align:center">
+    <input name="name" placeholder="New category" maxlength="60" required aria-label="New category" style="flex:1; min-width:10rem">
+    <label class="row small" style="gap:.3rem"><input type="checkbox" name="medical" value="1" style="width:auto"> 🏥 {{ _('medical') }}</label>
+    <button class="tiny">➕ Add</button>
+  </form>
+</div>
+
+<div class="card">
+  <h2>💱 {{ _('Currency') }}</h2>
+  <form method="post" action="/finance/currency" class="row">
+    <input name="currency" value="{{ cur }}" maxlength="5" style="width:6rem" aria-label="Currency"><button class="ghost tiny">💾</button>
+  </form>
+</div>
+{% endblock %}

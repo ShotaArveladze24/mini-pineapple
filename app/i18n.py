@@ -53,7 +53,7 @@ def _lookup(text: str) -> str:
     return text.split("|", 1)[1] if text.startswith(CONTEXTS) else text
 
 
-def t(text: str, **kw) -> str:
+def t(text: str, /, **kw) -> str:
     """Translate (plain text, for Python code)."""
     out = _lookup(text)
     return out.format(**kw) if kw else out
@@ -63,7 +63,7 @@ def tn(singular: str, plural: str, n: int | float, **kw) -> str:
     return t(singular if n == 1 else plural, n=n, **kw)
 
 
-def tm(text, **kw) -> Markup:
+def tm(text, /, **kw) -> Markup:
     """Translate for templates: the (trusted) catalogue text may contain HTML, arguments are escaped."""
     if text is None:
         return Markup("")
@@ -86,7 +86,7 @@ def fmt(value: date | datetime | None, pattern: str) -> str:
     return value.strftime(pattern)
 
 
-def js(text: str, **kw) -> Markup:
+def js(text: str, /, **kw) -> Markup:
     """A translated JavaScript string literal for use inside an HTML attribute, e.g. onsubmit="return confirm(...)"."""
     s = t(text, **kw).replace("\\", "\\\\").replace("'", "\\'").replace("\n", " ")
     return Markup("'") + Markup.escape(s) + Markup("'")
@@ -123,7 +123,7 @@ _CONFIRM = re.compile(r"confirm\('((?:[^'\\]|\\.)*)'\)")
 _CORE = re.compile(r"^([\W_]*)(.*?)([\W_]*)$", re.S)
 _LETTER = re.compile(r"[^\W\d_]")
 _TAG_START = re.compile(r"<[A-Za-z/!]")
-KEEP = {"Mini Pineapple", "Telegram", "ml", "kg", "cm", "OK", "WHO", "P3", "P97", "C", "id", "mg", "ℹ", "P", "GB", "MB", "KB", "WhatsApp"}  # same in every language
+KEEP = {"Mini Pineapple", "Telegram", "ml", "kg", "cm", "OK", "WHO", "P3", "P97", "C", "id", "mg", "ℹ", "P", "GB", "MB", "KB", "WhatsApp", "ics", "CSV"}  # same in every language
 
 
 def split_text(s: str) -> tuple[str, str, str]:

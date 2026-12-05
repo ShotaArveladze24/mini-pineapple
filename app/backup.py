@@ -39,7 +39,7 @@ _lock = threading.Lock()
 
 def media_dirs() -> dict[str, Path]:
     return {"photos": settings.photo_dir, "thumbs": settings.thumb_dir, "documents": settings.doc_dir,
-            "todo_files": settings.todo_dir}
+            "todo_files": settings.todo_dir, "receipts": settings.receipt_dir}
 
 
 def _stamp() -> str:
@@ -334,10 +334,11 @@ def restore_data(data: dict) -> dict:
 
 
 def _missing_files(s) -> int:
-    from .models import Document, Photo, TodoAttachment
+    from .models import Document, Expense, Photo, TodoAttachment
 
     n = 0
-    for model, root in ((Photo, settings.photo_dir), (Document, settings.doc_dir), (TodoAttachment, settings.todo_dir)):
+    for model, root in ((Photo, settings.photo_dir), (Document, settings.doc_dir), (TodoAttachment, settings.todo_dir),
+                        (Expense, settings.receipt_dir)):
         for (rel,) in s.execute(select(model.filename)):
             if rel and not (root / rel).is_file():
                 n += 1

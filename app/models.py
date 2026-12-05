@@ -354,3 +354,37 @@ class TodoFilter(Base):
     when: Mapped[str] = mapped_column(String(20), default="")  # "", overdue, today, week, nodate
     status: Mapped[str] = mapped_column(String(10), default="open")  # open | done | all
     position: Mapped[int] = mapped_column(Integer, default=0)
+
+
+# ---------------------------------------------------------------- finance
+
+class ExpenseCategory(Base):
+    __tablename__ = "expense_category"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    name: Mapped[str] = mapped_column(String(60), unique=True)
+    icon: Mapped[str] = mapped_column(String(10), default="💶")
+    medical: Mapped[bool] = mapped_column(Boolean, default=False)  # bills that usually go to the health insurance
+    position: Mapped[int] = mapped_column(Integer, default=0)
+
+
+class Expense(Base):
+    __tablename__ = "expense"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    spent_on: Mapped[date] = mapped_column(Date, index=True)
+    amount: Mapped[float] = mapped_column(Float)
+    description: Mapped[str] = mapped_column(String(300), default="")
+    payee: Mapped[str] = mapped_column(String(150), default="")  # shop, pharmacy, doctor's office…
+    category_id: Mapped[int | None] = mapped_column(ForeignKey("expense_category.id", ondelete="SET NULL"), nullable=True, index=True)
+    doctor_id: Mapped[int | None] = mapped_column(ForeignKey("doctor.id", ondelete="SET NULL"), nullable=True, index=True)
+    insurance: Mapped[bool] = mapped_column(Boolean, default=False)  # to be sent to the medical insurance
+    submitted: Mapped[bool] = mapped_column(Boolean, default=False, index=True)  # sent to the insurance
+    submitted_on: Mapped[date | None] = mapped_column(Date, nullable=True)
+    reimbursed: Mapped[float | None] = mapped_column(Float, nullable=True)  # amount paid back by the insurance
+    notes: Mapped[str] = mapped_column(Text, default="")
+    filename: Mapped[str] = mapped_column(String(300), default="")  # receipt, relative to the receipts folder
+    original_name: Mapped[str] = mapped_column(String(300), default="")
+    mime: Mapped[str] = mapped_column(String(100), default="")
+    source: Mapped[str] = mapped_column(String(20), default="web")
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=_now)
+    category: Mapped[ExpenseCategory | None] = relationship()
+    doctor: Mapped[Doctor | None] = relationship()

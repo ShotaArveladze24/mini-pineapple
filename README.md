@@ -21,6 +21,7 @@ A private baby tracker for a Raspberry Pi 5: a **web app** plus the Telegram bot
 | Knowledge repositories (notes, advice, procedures) | Knowledge page, full-text search | `/kb fever`, `/article 7`, `/note Repo \| Title \| text` |
 | **ToDo List**: Inbox, Today, Next, Search with labels, Favorites (saved searches), Projects (folders and sub-folders) | ToDo List pages, quick-add box with a + menu | Telegram reminder with a ✅ Done button |
 | **Doctors**: contacts (phone, email, website, address), visit log with notes, next visits | Doctors page; visits are Calendar appointments (pick the doctor in the Calendar too) | `/doctors [name]` |
+| **Finance**: expenses by category, medical-insurance status (to submit / submitted / reimbursed), receipts, report and CSV | Finance pages (Expenses, Report, Categories) | `/expense 45.50 pharmacy paracetamol`, `/expenses`, `/finance year`, `/submitted` |
 | **Backups** on the Raspberry Pi: data every day, photos/videos/documents every week; restore without overwriting | Settings → Backups | — |
 
 **Website:** a ☰ button opens the side menu with every section (Settings and Log out at the bottom). Trends and
@@ -53,6 +54,19 @@ reminder is the task's own, sent once on Telegram with a ✅ Done button.
 appointment in the Calendar (with the usual Telegram reminder); a date in the past is logged as a visit already done.
 Each visit has a notes field for what the doctor said. Appointments already in the Calendar (also from Google Calendar)
 can be linked to a doctor. Deleting a doctor keeps the visits in the Calendar.
+
+**Calendar export:** every upcoming entry has **📅 Google** (opens Google Calendar with the event filled in: tap Save),
+**⬇ .ics** (Apple Calendar, Outlook…) and **💬 WhatsApp** (opens WhatsApp with the appointment and an "add to Google
+Calendar" link: pick the chat or group). WhatsApp's own group *Events* cannot be created from outside the app. When the
+category is *medical*, the appointment form offers the doctor (optional).
+
+**Finance:** add an expense with amount, date, category and description (more: paid to, doctor, receipt photo/PDF,
+notes). Categories marked 🏥 (doctors, pharmacy, hospital by default) are flagged **to submit** to the medical insurance;
+tick the bills and *Mark as submitted* once sent, then set the reimbursed amount. Categories and the currency (CHF by
+default) are editable. The report shows totals by category and by month, the insurance situation and the net cost, for
+any period, with CSV (Excel) export and print. On Telegram: `/expense 45.50 pharmacy paracetamol` (category by name,
+`#insurance` to flag it, a date like `yesterday` or `12/11` first or last), a photo or PDF of the bill with that caption
+saves the receipt too; `/expenses`, `/finance [month|lastmonth|year|lastyear|all]`, `/submitted [ids|all]`.
 
 **WhatsApp:** Photos → *📤 Share this week's photos* shows the week's photos (the same ones the Telegram family digest
 sends, 🔒 hidden ones excluded) with the caption in the site language. Untick photos, edit the text, tap **Share on
@@ -180,6 +194,8 @@ app/
   web.py         web routes (web_more.py, web_todo.py, web_backup.py)
   todo.py        to-do list: quick-add parser, Today/Next, search, folders, deadlines in the Calendar
   doctors.py     doctors, visit log and next visits (web_doctors.py: pages)
+  finance.py     expenses, categories, insurance status, report, CSV (web_finance.py: pages)
+  cal_export.py  Google Calendar link, .ics file, WhatsApp message for a Calendar entry
   backup.py      daily/weekly backups and restore by unique id
   models.py      database tables (SQLite, data/baby.db)
   templates/     HTML pages (written in English, translated automatically when shown)

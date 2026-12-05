@@ -27,6 +27,7 @@ from .web_more import router as more_router
 from .web_todo import router as todo_router
 from .web_backup import router as backup_router
 from .web_doctors import router as doctors_router
+from .web_finance import router as finance_router
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 logging.getLogger("httpx").setLevel(logging.WARNING)
@@ -182,3 +183,4 @@ app.include_router(more_router)
 app.include_router(todo_router)
 app.include_router(backup_router)
 app.include_router(doctors_router)
+app.include_router(finance_router)

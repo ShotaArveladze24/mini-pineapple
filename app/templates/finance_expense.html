@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% from "_finance.html" import tabs, ins_pill, category_options, doctor_options %}
+{% block title %}{{ _('Expense') }}{% endblock %}
+{% block content %}
+<p class="small"><a href="/finance">← Expenses</a></p>
+<div class="spread"><h1 style="margin-bottom:.2rem">💶 {{ money(e.amount, cur) }}</h1>{{ ins_pill(e, state) }}</div>
+<p class="muted" style="margin-top:0">{{ e.spent_on|fmt('%a %d/%m/%Y') }}{% if e.category %} · {{ e.category.icon }} {{ e.category.name }}{% endif %}{% if e.source == 'telegram' %} · ✈️ Telegram{% endif %}</p>
+
+<div class="card">
+  <form method="post" action="/finance/{{ e.id }}" enctype="multipart/form-data" class="stack">
+    <div class="fields">
+      <div><label for="e-amount">{{ _('Amount') }} ({{ cur }})</label><input id="e-amount" name="amount" inputmode="decimal" required value="{{ '%.2f'|format(e.amount) }}"></div>
+      <div><label for="e-date">Date</label><input id="e-date" type="date" name="spent_on" value="{{ e.spent_on }}"></div>
+      <div><label for="e-cat">Category</label><select id="e-cat" name="category_id">{{ category_options(cats, e.category_id) }}</select></div>
+      <div class="wide"><label for="e-desc">Description</label><input id="e-desc" name="description" maxlength="300" value="{{ e.description }}"></div>
+      <div><label for="e-payee">Paid to</label><input id="e-payee" name="payee" maxlength="150" value="{{ e.payee }}"></div>
+      <div><label for="e-doc">Doctor</label><select id="e-doc" name="doctor_id">{{ doctor_options(doctors, e.doctor_id) }}</select></div>
+    </div>
+    <fieldset class="ins-box">
+      <legend>🏥 Medical insurance</legend>
+      <div class="fields">
+        <div><label for="e-ins">Status</label><select id="e-ins" name="insurance">{% for k, v in INSURANCE.items() %}<option value="{{ k or 'none' }}" {{ 'selected' if state(e) == k }}>{{ _(v) }}</option>{% endfor %}</select></div>
+        <div><label for="e-sub">Submitted on</label><input id="e-sub" type="date" name="submitted_on" value="{{ e.submitted_on or '' }}"></div>
+        <div><label for="e-reimb">{{ _('Reimbursed amount') }} ({{ cur }})</label><input id="e-reimb" name="reimbursed" inputmode="decimal" value="{{ '%.2f'|format(e.reimbursed) if e.reimbursed is not none else '' }}"></div>
+      </div>
+      <p class="small muted" style="margin-bottom:0">{{ _('“Submitted on” and “Reimbursed amount” are used for the matching status.') }}</p>
+    </fieldset>
+    <div><label for="e-notes">Notes</label><textarea id="e-notes" name="notes" rows="2">{{ e.notes }}</textarea></div>
+    <div><label for="e-rec">{{ _('Replace the receipt') if e.filename else _('Receipt (photo or PDF)') }}</label><input id="e-rec" type="file" name="receipt" accept="image/*,application/pdf"></div>
+    <div><button type="submit">Save changes</button></div>
+  </form>
+</div>
+
+{% if e.filename %}
+<div class="card">
+  <h2>📎 Receipt</h2>
+  {% if e.mime.startswith('image/') and 'svg' not in e.mime %}<a href="/finance/{{ e.id }}/receipt" target="_blank"><img src="/finance/{{ e.id }}/receipt" alt="Receipt" style="max-width:100%; max-height:420px; border-radius:10px"></a>{% endif %}
+  <div class="row" style="margin-top:.5rem">
+    <a class="btn ghost tiny" href="/finance/{{ e.id }}/receipt" target="_blank">👁 {{ _('Open') }}</a>
+    <a class="btn ghost tiny" href="/finance/{{ e.id }}/receipt?download=1">⬇ {{ e.original_name }}</a>
+    <form class="inline" method="post" action="/finance/{{ e.id }}/receipt/delete" onsubmit="return confirm({{ _js('Remove the receipt?') }})"><button class="danger tiny">✕</button></form>
+  </div>
+</div>
+{% endif %}
+
+<form method="post" action="/finance/{{ e.id }}/delete" onsubmit="return confirm({{ _js('Delete this expense?') }})">
+  <button class="danger tiny">✕ {{ _('Delete expense') }}</button>
+</form>
+{% endblock %}

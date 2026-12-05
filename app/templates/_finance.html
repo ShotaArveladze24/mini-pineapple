@@ -1,0 +1,25 @@
+{% macro tabs(active, to_submit) -%}
+<nav class="todo-tabs" aria-label="Finance">
+  <a class="pill {{ 'on' if active == 'finance' }}" href="/finance">💶 Expenses</a>
+  <a class="pill {{ 'on' if active == 'finance_report' }}" href="/finance/report">📊 Report</a>
+  <a class="pill {{ 'on' if active == 'finance_categories' }}" href="/finance/categories">🏷 Categories</a>
+  {% if to_submit %}<a class="pill overdue" href="/finance?period=all&ins=todo">📤 {{ _n('{n} to submit', '{n} to submit', to_submit) }}</a>{% endif %}
+</nav>
+{%- endmacro %}
+
+{% macro ins_pill(e, state) -%}
+{% set st = state(e) %}
+{% if st == 'todo' %}<span class="pill overdue">📤 {{ _('To submit') }}</span>
+{% elif st == 'submitted' %}<span class="pill medical">✅ {{ _('Submitted') }}{% if e.submitted_on %} {{ e.submitted_on|d }}{% endif %}</span>
+{% elif st == 'reimbursed' %}<span class="pill bureaucratic">💰 {{ _('Reimbursed') }}</span>{% endif %}
+{%- endmacro %}
+
+{% macro category_options(cats, selected=None, empty=True) -%}
+{% if empty %}<option value="">—</option>{% endif %}
+{% for c in cats %}<option value="{{ c.id }}" data-medical="{{ 1 if c.medical else 0 }}" {{ 'selected' if selected == c.id }}>{{ c.icon }} {{ c.name }}</option>{% endfor %}
+{%- endmacro %}
+
+{% macro doctor_options(doctors, selected=None) -%}
+<option value="">—</option>
+{% for d in doctors %}<option value="{{ d.id }}" {{ 'selected' if selected == d.id }}>🩺 {{ d.name }}{% if d.specialty %} ({{ d.specialty }}){% endif %}</option>{% endfor %}
+{%- endmacro %}
