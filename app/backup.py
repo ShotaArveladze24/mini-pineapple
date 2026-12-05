@@ -394,6 +394,10 @@ def restore(name: str) -> dict:
         make_data_backup("before-restore")
         with _lock:
             report = restore_data(data)
+            from . import todo
+
+            with SessionLocal() as s:
+                todo.sync_calendar(s)  # restored tasks and calendar entries agree again
         report["kind"] = "data"
     else:
         with _lock:

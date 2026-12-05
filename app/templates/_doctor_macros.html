@@ -1,0 +1,20 @@
+{% macro doctor_fields(d=None) -%}
+<div class="fields">
+  <div class="wide"><label for="d-name">Name</label><input id="d-name" name="name" required maxlength="150" value="{{ d.name if d }}" placeholder="e.g. Dr. Maria Rossi"></div>
+  <div><label for="d-spec">Specialty</label><input id="d-spec" name="specialty" maxlength="100" value="{{ d.specialty if d }}" placeholder="e.g. Pediatrician"></div>
+  <div><label for="d-phone">Phone</label><input id="d-phone" name="phone" type="tel" maxlength="60" value="{{ d.phone if d }}"></div>
+  <div><label for="d-email">Email</label><input id="d-email" name="email" type="email" maxlength="150" value="{{ d.email if d }}"></div>
+  <div><label for="d-web">Website</label><input id="d-web" name="website" maxlength="300" value="{{ d.website if d }}" placeholder="www.example.com"></div>
+  <div class="wide"><label for="d-addr">Address</label><input id="d-addr" name="address" maxlength="300" value="{{ d.address if d }}" placeholder="clinic, street, city"></div>
+  <div class="wide"><label for="d-notes">Notes</label><textarea id="d-notes" name="notes" rows="2" placeholder="opening hours, how to book, secretary…">{{ d.notes if d }}</textarea></div>
+</div>
+{%- endmacro %}
+
+{% macro contacts(d, tel) -%}
+<div class="row small doc-contacts">
+  {% if d.phone %}<a class="pill" href="tel:{{ tel(d.phone) }}">📞 {{ d.phone }}</a>{% endif %}
+  {% if d.email %}<a class="pill" href="mailto:{{ d.email }}">✉️ {{ d.email }}</a>{% endif %}
+  {% if d.website %}<a class="pill" href="{{ d.website }}" target="_blank" rel="noopener noreferrer">🌐 {{ d.website.split('://', 1)[1].rstrip('/') }}</a>{% endif %}
+  {% if d.address %}<a class="pill" href="https://www.google.com/maps/search/?api=1&query={{ d.address|urlencode }}" target="_blank" rel="noopener noreferrer">📍 {{ d.address }}</a>{% endif %}
+</div>
+{%- endmacro %}

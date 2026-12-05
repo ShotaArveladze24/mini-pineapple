@@ -3,7 +3,7 @@
 {% block title %}Calendar{% endblock %}
 {% block content %}
 {% macro item(e) %}
-<li class="{{ 'done-item' if e.done }}">
+<li class="{{ 'done-item' if e.done }}" id="{{ 'todo-' ~ e.external_id if e.source == 'todo' else 'e' ~ e.id }}">
   <div class="spread">
     <div class="row" style="flex-wrap:nowrap; align-items:flex-start">
       <div class="event-date"><b>{{ e.starts_at.strftime('%d/%m') }}</b><span class="small muted">{{ e.starts_at|fmt('%a') }}{% if e.kind != 'deadline' and not e.all_day %} {{ e.starts_at.strftime('%H:%M') }}{% endif %}</span></div>
@@ -11,19 +11,22 @@
         <div class="title"><b>{{ e.title }}</b></div>
         <div class="small muted">{{ event_when(e) }} · {{ humanize(e.starts_at) }}{% if e.location %} · 📍 {{ e.location }}{% endif %}</div>
         {% if e.notes %}<div class="small">📝 {{ e.notes }}</div>{% endif %}
-        <div class="row" style="margin-top:.3rem">{{ event_pills(e, now) }}{% if not (e.source == 'gcal' and e.reminded and e.starts_at > now) %}<span class="pill">🔔 {{ REMIND_OPTIONS.get(e.remind_minutes_before) or _('{n} min before', n=e.remind_minutes_before) }}</span>{% endif %}</div>
+        <div class="row" style="margin-top:.3rem">{{ event_pills(e, now) }}{% if e.source == 'todo' %}{% if e.remind_minutes_before != TODO_NO_REMINDER %}<span class="pill" title="Telegram reminder">🔔 {{ e.remind_at|dt }}</span>{% endif %}{% elif not (e.source == 'gcal' and e.reminded and e.starts_at > now) %}<span class="pill">🔔 {{ REMIND_OPTIONS.get(e.remind_minutes_before) or _('{n} min before', n=e.remind_minutes_before) }}</span>{% endif %}</div>
+        {% if e.outcome %}<div class="small">🩺 {{ e.outcome }}</div>{% endif %}
       </div>
     </div>
     <div class="row">
       <form class="inline" method="post" action="/events/{{ e.id }}/toggle"><button class="ghost tiny">{{ '↩ ' ~ _('Reopen') if e.done else '✓ ' ~ _('Done') }}</button></form>
-      {% if e.source != 'gcal' %}<form class="inline" method="post" action="/events/{{ e.id }}/delete" onsubmit="return confirm('Delete this item?')"><button class="danger tiny">✕</button></form>{% endif %}
+      {% if e.source == '' %}<form class="inline" method="post" action="/events/{{ e.id }}/delete" onsubmit="return confirm('Delete this item?')"><button class="danger tiny">✕</button></form>{% endif %}
     </div>
   </div>
-  {% if e.source != 'gcal' %}
+  {% if e.source == 'todo' %}
+  <p class="small" style="margin:.4rem 0 0"><a href="/todo/calendar/{{ e.id }}">✏️ {{ _('Edit in the ToDo List') }} →</a></p>
+  {% elif e.source != 'gcal' %}
   <details style="margin-top:.4rem">
     <summary class="small">Edit</summary>
     <form method="post" action="/events/{{ e.id }}" class="stack">
-      {{ event_fields(e) }}
+      {{ event_fields(e, doctors) }}
       <button type="submit">Save changes</button>
     </form>
   </details>
@@ -37,11 +40,11 @@
   <details>
     <summary><b>➕ Add an appointment or deadline</b></summary>
     <form method="post" action="/events" class="stack">
-      {{ event_fields() }}
+      {{ event_fields(None, doctors) }}
       <button type="submit">Save</button>
     </form>
   </details>
-  <p class="small muted">Reminders and a morning summary arrive on Telegram. Via bot: <code>/event 12/12/2026 10:30 Pediatrician #medical</code></p>
+  <p class="small muted">{{ _('To-do deadlines appear here too (✅): their reminder is the one set in the task.') }} Reminders and a morning summary arrive on Telegram. Via bot: <code>/event 12/12/2026 10:30 Pediatrician #medical</code></p>
 </div>
 
 <div class="card">

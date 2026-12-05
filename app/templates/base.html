@@ -19,13 +19,13 @@
     ('/todo/next', 'todo_next', '🔜', 'todo|Next'), ('/todo/search', 'todo_search', '🔍', 'Search'),
     ('/todo/favorites', 'todo_favorites', '⭐', 'Favorites'), ('/todo/projects', 'todo_projects', '📁', 'Projects')]),
   ('/growth', 'growth', '⚖️', 'Growth'), ('/health', 'health', '🌡️', 'Health'),
-  ('/meds', 'meds', '💊', 'Meds'), ('/vaccines', 'vaccines', '💉', 'Vaccines'),
+  ('/meds', 'meds', '💊', 'Meds'), ('/vaccines', 'vaccines', '💉', 'Vaccines'), ('/doctors', 'doctors', '🩺', 'Doctors'),
   (none, 'media', '🗂', 'Multimedia', [
     ('/photos', 'photos', '🖼', 'Photos'), ('/documents', 'documents', '📄', 'Docs'),
     ('/knowledge', 'knowledge', '📚', 'Knowledge'), ('/playlists', 'playlists', '🎬', 'Videos')]),
   ('/stock', 'stock', '📦', 'Stock'),
 ] %}
-{% set section = {'backups': 'settings', 'health_summary': 'health', 'playlist': 'playlists', 'repo': 'knowledge', 'article': 'knowledge'}.get(active, active) %}
+{% set section = {'doctor': 'doctors', 'backups': 'settings', 'health_summary': 'health', 'playlist': 'playlists', 'repo': 'knowledge', 'article': 'knowledge'}.get(active, active) %}
 <header class="top">
   <div class="top-inner">
     <button type="button" class="icon-btn" id="menu-open" aria-controls="drawer" aria-expanded="false" aria-label="Open menu">☰</button>

@@ -2,6 +2,8 @@
   <span class="pill {{ e.category }}">{{ CATEGORIES[e.category] }} {{ _(e.category) }}</span>
   {% if e.kind == 'deadline' %}<span class="pill">⏳ deadline</span>{% endif %}
   {% if e.source == 'gcal' %}<span class="pill" title="Comes from Google Calendar: change it there">📅 Google</span>{% endif %}
+  {% if e.source == 'todo' %}<a class="pill" href="/todo/calendar/{{ e.id }}" title="From the ToDo List: change it there">✅ {{ _('ToDo List') }}</a>{% endif %}
+  {% if e.doctor_id and e.doctor %}<a class="pill" href="/doctors/{{ e.doctor_id }}">🩺 {{ e.doctor.name }}</a>{% endif %}
   {% if not e.done and e.kind == 'deadline' and e.starts_at < now %}<span class="pill overdue">overdue</span>{% endif %}
 {%- endmacro %}
 
@@ -9,7 +11,7 @@
   {% if e.kind == 'deadline' or e.all_day %}{{ e.starts_at|fmt('%a %d/%m/%Y') }}{% else %}{{ e.starts_at|dt }}{% endif %}
 {%- endmacro %}
 
-{% macro event_fields(e=None) -%}
+{% macro event_fields(e=None, doctors=[]) -%}
 <div class="fields">
   <div class="wide"><label>Title</label><input name="title" required value="{{ e.title if e }}" placeholder="e.g. Pediatrician check-up"></div>
   <div><label>Type</label>
@@ -19,6 +21,8 @@
   <div><label>Date and time</label><input type="datetime-local" name="starts_at" required value="{{ e.starts_at|dtlocal if e }}"></div>
   <div><label>Reminder</label>
     <select name="remind">{% for k, v in REMIND_OPTIONS.items() %}<option value="{{ k }}" {{ 'selected' if (e and e.remind_minutes_before == k) or (not e and k == 1440) }}>{{ v }}</option>{% endfor %}</select></div>
+  {% if doctors %}<div><label>Doctor</label>
+    <select name="doctor_id"><option value="">—</option>{% for d in doctors %}<option value="{{ d.id }}" {{ 'selected' if e and e.doctor_id == d.id }}>🩺 {{ d.name }}{% if d.specialty %} ({{ d.specialty }}){% endif %}</option>{% endfor %}</select></div>{% endif %}
   <div class="wide"><label>Place</label><input name="location" value="{{ e.location if e }}" placeholder="optional"></div>
   <div class="wide"><label>Notes</label><input name="notes" value="{{ e.notes if e }}" placeholder="documents to bring, questions to ask…"></div>
 </div>

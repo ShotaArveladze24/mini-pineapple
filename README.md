@@ -20,6 +20,7 @@ A private baby tracker for a Raspberry Pi 5: a **web app** plus the Telegram bot
 | Video playlists (YouTube, Instagram, TikTok, Vimeo, any link) | Videos page, embedded players | send a link → pick a playlist; `/playlists`, `/videos name` |
 | Knowledge repositories (notes, advice, procedures) | Knowledge page, full-text search | `/kb fever`, `/article 7`, `/note Repo \| Title \| text` |
 | **ToDo List**: Inbox, Today, Next, Search with labels, Favorites (saved searches), Projects (folders and sub-folders) | ToDo List pages, quick-add box with a + menu | Telegram reminder with a ✅ Done button |
+| **Doctors**: contacts (phone, email, website, address), visit log with notes, next visits | Doctors page; visits are Calendar appointments (pick the doctor in the Calendar too) | `/doctors [name]` |
 | **Backups** on the Raspberry Pi: data every day, photos/videos/documents every week; restore without overwriting | Settings → Backups | — |
 
 **Website:** a ☰ button opens the side menu with every section (Settings and Log out at the bottom). Trends and
@@ -44,7 +45,14 @@ turns a pasted list into one task per line. Shortcuts while typing: `@label`, `#
 priority, `!` reminder, `{friday}` / `{20/12}` deadline, ↓ description. **Today** shows what is due today (date or
 deadline) plus anything overdue; **Next** the next 10 tasks after today, closest first, then by priority. **Search**
 combines words, labels (all must match), folder, priority, date and status, and manages labels; save a search to
-**Favorites**. **Projects** are folders that can contain sub-folders.
+**Favorites**. **Projects** are folders that can contain sub-folders. A task with a **deadline** also appears in the
+**Calendar** (✅ tag): the task is the master copy, *Done* works from either side (and with `/done` on Telegram), and the
+reminder is the task's own, sent once on Telegram with a ✅ Done button.
+
+**Doctors:** one card per doctor with tap-to-call, email, website and map links. On a doctor's page *Add a visit* puts an
+appointment in the Calendar (with the usual Telegram reminder); a date in the past is logged as a visit already done.
+Each visit has a notes field for what the doctor said. Appointments already in the Calendar (also from Google Calendar)
+can be linked to a doctor. Deleting a doctor keeps the visits in the Calendar.
 
 **Backups:** every day at 03:00 the app writes all its data to `data/backups/data-….json.gz` (14 kept), and every week
 the photos, documents and attachments to `media-….zip` (4 kept). Settings → Backups lists them, makes one now, downloads,
@@ -163,7 +171,8 @@ app/
   bot.py         Telegram commands
   reminders.py   reminders + morning summary
   web.py         web routes (web_more.py, web_todo.py, web_backup.py)
-  todo.py        to-do list: quick-add parser, Today/Next, search, folders
+  todo.py        to-do list: quick-add parser, Today/Next, search, folders, deadlines in the Calendar
+  doctors.py     doctors, visit log and next visits (web_doctors.py: pages)
   backup.py      daily/weekly backups and restore by unique id
   models.py      database tables (SQLite, data/baby.db)
   templates/     HTML pages (written in English, translated automatically when shown)

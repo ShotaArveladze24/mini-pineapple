@@ -22,7 +22,8 @@ def _due_reminders() -> list[tuple[int, str]]:
     out = []
     current = svc.now()
     with SessionLocal() as s:
-        candidates = s.scalars(select(Event).where(Event.done.is_(False), Event.reminded.is_(False)))
+        # to-do deadlines are excluded: their task sends the reminder (once, with a ✅ Done button)
+        candidates = s.scalars(select(Event).where(Event.done.is_(False), Event.reminded.is_(False), Event.source != "todo"))
         for ev in candidates:
             if ev.starts_at - timedelta(minutes=ev.remind_minutes_before) > current:
                 continue

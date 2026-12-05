@@ -12,7 +12,7 @@ from fastapi.responses import FileResponse
 from . import todo
 from .config import settings
 from .i18n import t
-from .models import TodoAttachment, TodoFilter, TodoLabel, TodoProject, TodoTask
+from .models import Event, TodoAttachment, TodoFilter, TodoLabel, TodoProject, TodoTask
 from .web import DB, get_or_404, go, render
 
 router = APIRouter(prefix="/todo")
@@ -138,6 +138,15 @@ async def task_add(
                 raise HTTPException(413, t("Files can be up to {n} MB", n=MAX_FILE // 1024 // 1024))
             todo.save_attachment(s, created[0], data, f.filename, f.content_type or "")
     return go(_back(back))
+
+
+@router.get("/calendar/{eid}")
+def task_from_calendar(s: DB, eid: int):
+    """A to-do deadline clicked in the Calendar: open its task."""
+    task = todo.task_for_event(s, get_or_404(s, Event, eid))
+    if task is None:
+        raise HTTPException(404, t("Not found"))
+    return go(f"/todo/tasks/{task.id}?back=/todo/today")
 
 
 @router.get("/tasks/{tid}")

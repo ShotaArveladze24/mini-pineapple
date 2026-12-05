@@ -523,6 +523,16 @@ async def cmd_stock(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
         await reply(update, extras.stock_text(s))
 
 
+# ------------------------------------------------------------------ doctors
+
+@authorized
+async def cmd_doctors(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    from . import doctors
+
+    with SessionLocal() as s:
+        await reply(update, doctors.text_summary(s, " ".join(context.args or [])))
+
+
 # ------------------------------------------------------------------ registration
 
 def register(app: Application) -> None:
@@ -535,7 +545,7 @@ def register(app: Application) -> None:
         ("stats", "statistiche"): cmd_stats, ("diary", "diario"): cmd_diary,
         ("meds",): cmd_meds, ("give",): cmd_give, ("temp", "febbre"): cmd_temp, ("symptom",): cmd_symptom,
         ("health",): cmd_health, ("milestone",): cmd_milestone, ("docs",): cmd_docs, ("doc",): cmd_doc,
-        ("stock",): cmd_stock,
+        ("stock",): cmd_stock, ("doctors", "medici", "medicos"): cmd_doctors,
     }
     for names, fn in cmds.items():
         app.add_handler(CommandHandler(list(names), fn))
@@ -569,5 +579,5 @@ COMMANDS_MORE = [
     ("diary", "Daily diary, or add a note"), ("stats", "Sleep, feeds, diapers per day"),
     ("temp", "Record a temperature"), ("symptom", "Record symptoms"), ("health", "Health diary"),
     ("meds", "Medicines"), ("give", "Log a medicine dose"), ("milestone", "Record a milestone"),
-    ("docs", "List documents"), ("stock", "Stock levels"),
+    ("docs", "List documents"), ("stock", "Stock levels"), ("doctors", "Doctors: contacts and next visits"),
 ]

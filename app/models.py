@@ -1,4 +1,4 @@
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 
 from sqlalchemy import BigInteger, Boolean, Date, DateTime, Float, ForeignKey, Integer, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, relationship
@@ -46,8 +46,31 @@ class Event(Base):
     done: Mapped[bool] = mapped_column(Boolean, default=False)
     all_day: Mapped[bool] = mapped_column(Boolean, default=False)  # shown without a time (imported all-day events)
     source: Mapped[str] = mapped_column(String(20), default="")  # "" = added here, "gcal" = Google Calendar
-    external_id: Mapped[str] = mapped_column(String(300), default="")  # calendar feed + event id, for syncing
+    external_id: Mapped[str] = mapped_column(String(300), default="")  # calendar feed + event id / to-do task uid
+    doctor_id: Mapped[int | None] = mapped_column(ForeignKey("doctor.id", ondelete="SET NULL"), nullable=True, index=True)
+    outcome: Mapped[str] = mapped_column(Text, default="")  # visits: what the doctor said
     created_at: Mapped[datetime] = mapped_column(DateTime, default=_now)
+    doctor: Mapped["Doctor | None"] = relationship(back_populates="visits")
+
+    @property
+    def remind_at(self) -> datetime:
+        return self.starts_at - timedelta(minutes=self.remind_minutes_before)
+
+
+class Doctor(Base):
+    """A doctor (or clinic) with contacts; visits are calendar appointments linked to it."""
+
+    __tablename__ = "doctor"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    name: Mapped[str] = mapped_column(String(150))
+    specialty: Mapped[str] = mapped_column(String(100), default="")
+    phone: Mapped[str] = mapped_column(String(60), default="")
+    email: Mapped[str] = mapped_column(String(150), default="")
+    website: Mapped[str] = mapped_column(String(300), default="")
+    address: Mapped[str] = mapped_column(String(300), default="")
+    notes: Mapped[str] = mapped_column(Text, default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=_now)
+    visits: Mapped[list[Event]] = relationship(back_populates="doctor", order_by="Event.starts_at", passive_deletes=True)
 
 
 class Playlist(Base):

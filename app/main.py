@@ -26,6 +26,7 @@ from .web import router
 from .web_more import router as more_router
 from .web_todo import router as todo_router
 from .web_backup import router as backup_router
+from .web_doctors import router as doctors_router
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 logging.getLogger("httpx").setLevel(logging.WARNING)
@@ -80,8 +81,11 @@ async def lifespan(app: FastAPI):
     from .db import SessionLocal
     from .services import kv_get
 
+    from . import todo
+
     with SessionLocal() as s:
         i18n.set_site_language(kv_get(s, "language", "en"))
+        todo.sync_calendar(s)  # to-do deadlines in the Calendar (also for tasks created before this existed)
     app.state.bot = None
     app.state.bot_username = ""
     app.state.bot_error = ""
@@ -177,3 +181,4 @@ app.include_router(router)
 app.include_router(more_router)
 app.include_router(todo_router)
 app.include_router(backup_router)
+app.include_router(doctors_router)

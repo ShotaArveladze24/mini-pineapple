@@ -15,7 +15,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from . import services as svc
-from . import care, diary, extras, i18n
+from . import care, diary, extras, i18n, todo
 from . import vaccines as vx
 from .config import settings
 from .i18n import t
@@ -31,7 +31,7 @@ templates.env.add_extension(i18n.AutoTranslate)
 CSS_VERSION = int(max(f.stat().st_mtime for f in (Path(__file__).parent / "static").iterdir() if f.is_file()))
 templates.env.globals.update(
     css_version=CSS_VERSION, _=i18n.tm, _n=i18n.tmn, _t=i18n.tm, _js=i18n.js, lang=i18n.get_lang, LANGUAGES=i18n.LANGUAGES,
-    CATEGORIES=svc.CATEGORIES, KINDS=svc.KINDS, REMIND_OPTIONS=svc.REMIND_OPTIONS,
+    CATEGORIES=svc.CATEGORIES, KINDS=svc.KINDS, REMIND_OPTIONS=svc.REMIND_OPTIONS, TODO_NO_REMINDER=todo.NO_REMINDER,
     embed_url=svc.embed_url, humanize=svc.humanize_delta, age_str=svc.age_str,
     login_enabled=bool(settings.app_password),
     vx_status=vx.status, vx_labels=vx.STATUS_LABELS, vx_categories=vx.CATEGORY_LABELS, vx_days=vx.days_text,
@@ -204,8 +204,19 @@ def growth_delete(s: DB, mid: int):
 
 @router.get("/events")
 def events(request: Request, s: DB):
+    from . import doctors as dr
+
     return render(request, "events.html", upcoming=svc.open_events(s), past=svc.past_events(s), now=svc.now(),
-                  gcal_on=bool(svc.kv_get(s, "gcal_urls", "")))
+                  gcal_on=bool(svc.kv_get(s, "gcal_urls", "")), doctors=dr.list_doctors(s))
+
+
+def _set_doctor(s, ev: Event, doctor_id: str) -> None:
+    from .models import Doctor
+
+    doctor = s.get(Doctor, int(doctor_id)) if doctor_id.isdigit() else None
+    ev.doctor_id = doctor.id if doctor else None
+    if doctor and not ev.location:
+        ev.location = doctor.address
 
 
 def _event_form(title, kind, category, starts_at, location, notes, remind):
@@ -229,8 +240,11 @@ def events_add(
     location: Annotated[str, Form()] = "",
     notes: Annotated[str, Form()] = "",
     remind: Annotated[str, Form()] = "1440",
+    doctor_id: Annotated[str, Form()] = "",
 ):
-    svc.add_event(s, **_event_form(title, kind, category, starts_at, location, notes, remind))
+    ev = svc.add_event(s, **_event_form(title, kind, category, starts_at, location, notes, remind))
+    _set_doctor(s, ev, doctor_id)
+    s.commit()
     return go("/events")
 
 
@@ -245,10 +259,16 @@ def events_update(
     location: Annotated[str, Form()] = "",
     notes: Annotated[str, Form()] = "",
     remind: Annotated[str, Form()] = "1440",
+    doctor_id: Annotated[str, Form()] = "",
 ):
     ev = get_or_404(s, Event, eid)
+    if ev.source == "todo":  # a to-do deadline: edited in the ToDo List
+        return go(f"/todo/calendar/{ev.id}")
+    if ev.source == "gcal":
+        raise HTTPException(400, t("Comes from Google Calendar: change it there"))
     for k, v in _event_form(title, kind, category, starts_at, location, notes, remind).items():
         setattr(ev, k, v)
+    _set_doctor(s, ev, doctor_id)
     svc.reset_reminder_if_future(ev)
     s.commit()
     return go("/events")

@@ -36,6 +36,7 @@
       <input name="new_labels" placeholder="New labels, separated by spaces" aria-label="New labels, separated by spaces" autocomplete="off" style="margin-top:.4rem">
     </div>
     {% if task.reminder_at and task.reminded %}<p class="small muted">🔔 Reminder sent.</p>{% endif %}
+    <p class="small muted" style="margin:0">🗓 {{ _('The deadline is also shown in the Calendar, with the same reminder.') }}{% if task.deadline %} <a href="/events#todo-{{ task.uid }}">{{ _('Open the Calendar') }} →</a>{% endif %}</p>
     <div><button type="submit">Save changes</button></div>
   </form>
 </div>

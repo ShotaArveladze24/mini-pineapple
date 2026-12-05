@@ -5,15 +5,16 @@ from __future__ import annotations
 import mimetypes
 import re
 import uuid
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, time, timedelta
 
-from sqlalchemy import delete, select
+from sqlalchemy import delete, event as sa_event, inspect, select
 from sqlalchemy.orm import Session
 
 from . import services as svc
 from .config import settings
 from .i18n import N_, t
-from .models import TodoAttachment, TodoFilter, TodoLabel, TodoProject, TodoTask, TodoTaskLabel
+from .db import new_uid
+from .models import Event, TodoAttachment, TodoFilter, TodoLabel, TodoProject, TodoTask, TodoTaskLabel
 
 PRIORITIES = {1: N_("Priority 1"), 2: N_("Priority 2"), 3: N_("Priority 3"), 4: N_("Priority 4")}
 PRIORITY_COLORS = {1: "#d1453b", 2: "#eb8909", 3: "#246fe0", 4: ""}
@@ -520,3 +521,98 @@ def due_reminders(s: Session) -> list[tuple[int, str]]:
         out.append((task.id, msg))
     s.commit()
     return out
+
+
+# ---------------------------------------------------------------- calendar sync
+# Every task with a deadline has one calendar entry (Event.source = "todo", external_id = task uid).
+# The task is the master copy: title, deadline, place, notes and reminder are copied to the calendar.
+# "Done" works both ways (calendar, /done on Telegram, to-do list). Deleting the calendar entry removes the deadline.
+# The Telegram reminder is sent once, by the task (with a ✅ Done button); the calendar entry shows the same time.
+
+CAL_SOURCE = "todo"
+DEADLINE_TIME = time(9, 0)
+NO_REMINDER = -10_000_000  # remind_minutes_before of a calendar entry whose task has no reminder
+
+
+def calendar_event(s: Session, task: TodoTask) -> Event | None:
+    return s.scalar(select(Event).where(Event.source == CAL_SOURCE, Event.external_id == task.uid).limit(1))
+
+
+def task_for_event(s: Session, ev: Event) -> TodoTask | None:
+    if ev.source != CAL_SOURCE:
+        return None
+    return s.scalar(select(TodoTask).where(TodoTask.uid == ev.external_id))
+
+
+def _mirror(s: Session, task: TodoTask, ev: Event | None) -> None:
+    if task.deadline is None:
+        if ev is not None:
+            s.delete(ev)
+        return
+    if ev is None:
+        ev = Event(source=CAL_SOURCE, external_id=task.uid, kind="deadline", category="other", title="",
+                   starts_at=datetime.combine(task.deadline, DEADLINE_TIME))
+        s.add(ev)
+    ev.title = task.title[:200]
+    ev.kind = "deadline"
+    ev.starts_at = datetime.combine(task.deadline, DEADLINE_TIME)
+    ev.location = task.location or ""
+    ev.notes = task.description or ""
+    ev.done = bool(task.done)
+    ev.all_day = False
+    ev.remind_minutes_before = (NO_REMINDER if task.reminder_at is None
+                                else int((ev.starts_at - task.reminder_at).total_seconds() // 60))
+    ev.reminded = True  # never sent by the calendar: the task sends it
+
+
+@sa_event.listens_for(Session, "before_flush")
+def _sync_calendar(s: Session, _ctx, _instances) -> None:
+    tasks = [o for o in s.new if isinstance(o, TodoTask)]
+    tasks += [o for o in s.dirty if isinstance(o, TodoTask) and s.is_modified(o, include_collections=False)]
+    gone_tasks = [o for o in s.deleted if isinstance(o, TodoTask)]
+    events = [o for o in s.dirty if isinstance(o, Event) and o.source == CAL_SOURCE]
+    gone_events = [o for o in s.deleted if isinstance(o, Event) and o.source == CAL_SOURCE]
+    if not (tasks or gone_tasks or events or gone_events):
+        return
+    with s.no_autoflush:
+        handled = set()
+        for task in tasks:
+            if not task.uid:
+                task.uid = new_uid()
+            handled.add(task.uid)
+            _mirror(s, task, calendar_event(s, task) if task not in s.new else None)
+        for task in gone_tasks:
+            handled.add(task.uid)
+            ev = calendar_event(s, task)
+            if ev is not None and ev not in s.deleted:
+                s.delete(ev)
+        for ev in events:  # marked done / reopened in the calendar or on Telegram
+            if ev.external_id in handled or not inspect(ev).attrs.done.history.has_changes():
+                continue
+            task = task_for_event(s, ev)
+            if task is not None and bool(task.done) != bool(ev.done):
+                task.done, task.done_at = bool(ev.done), (svc.now() if ev.done else None)
+        for ev in gone_events:  # calendar entry deleted: the task keeps going, without a deadline
+            if ev.external_id in handled:
+                continue
+            task = task_for_event(s, ev)
+            if task is not None and task not in s.deleted:
+                task.deadline = None
+
+
+def sync_calendar(s: Session) -> int:
+    """Repair the calendar entries of all tasks (after a restore, and at start-up). Returns changes made."""
+    by_uid: dict[str, list[Event]] = {}
+    for ev in s.scalars(select(Event).where(Event.source == CAL_SOURCE)):
+        by_uid.setdefault(ev.external_id, []).append(ev)
+    for task in s.scalars(select(TodoTask).where(TodoTask.deadline.is_not(None))):
+        evs = by_uid.pop(task.uid, [])
+        for extra in evs[1:]:
+            s.delete(extra)
+        _mirror(s, task, evs[0] if evs else None)
+    for evs in by_uid.values():
+        for ev in evs:
+            s.delete(ev)
+    changes = len(s.new) + len(s.deleted) + sum(1 for o in s.dirty if s.is_modified(o))
+    s.commit()
+    return changes

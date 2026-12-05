@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% from "_doctor_macros.html" import doctor_fields, contacts %}
+{% block title %}Doctors{% endblock %}
+{% block content %}
+<h1>🩺 Doctors</h1>
+
+<div class="card">
+  <details {{ 'open' if not items and not q }}>
+    <summary><b>➕ Add a doctor</b></summary>
+    <form method="post" action="/doctors" class="stack">
+      {{ doctor_fields() }}
+      <button type="submit">Save</button>
+    </form>
+  </details>
+  <p class="small muted" style="margin-bottom:0">{{ _('Visits are appointments in the Calendar: add them on the doctor’s page, or choose the doctor when you add an appointment in the Calendar.') }}</p>
+</div>
+
+{% if items or q %}
+<form method="get" action="/doctors" class="row" role="search" style="margin-bottom:1rem">
+  <input name="q" value="{{ q }}" placeholder="Search by name, specialty, address…" aria-label="Search doctors" style="flex:1">
+  <button class="ghost">🔍</button>{% if q %}<a class="btn ghost" href="/doctors">✕</a>{% endif %}
+</form>
+{% endif %}
+
+{% for d, upcoming, past in items %}
+<div class="card doctor">
+  <div class="spread">
+    <div><h2 style="margin:0"><a href="/doctors/{{ d.id }}">{{ d.name }}</a></h2>{% if d.specialty %}<div class="small muted">{{ d.specialty }}</div>{% endif %}</div>
+    <a class="btn ghost tiny" href="/doctors/{{ d.id }}">{{ _('Open') }} →</a>
+  </div>
+  {{ contacts(d, tel) }}
+  <div class="row small" style="margin-top:.5rem">
+    {% if upcoming %}<span class="pill medical">🗓 {{ _('Next visit') }}: {{ upcoming[0].starts_at|dt }} · {{ humanize(upcoming[0].starts_at) }}</span>{% endif %}
+    {% if past %}<span class="pill">↩ {{ _('Last visit') }}: {{ past[0].starts_at|d }}</span>{% endif %}
+    <span class="muted">{{ _n('{n} visit', '{n} visits', d.visits|length) }}</span>
+  </div>
+</div>
+{% else %}
+{% if q %}<p class="muted">{{ _('No doctors found.') }}</p>{% else %}<p class="muted">No doctors yet.</p>{% endif %}
+{% endfor %}
+{% endblock %}

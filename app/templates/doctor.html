@@ -1,0 +1,78 @@
+{% extends "base.html" %}
+{% from "_doctor_macros.html" import doctor_fields, contacts %}
+{% block title %}{{ d.name }}{% endblock %}
+{% block content %}
+<p class="small"><a href="/doctors">← Doctors</a></p>
+<div class="spread"><h1 style="margin-bottom:0">🩺 {{ d.name }}</h1></div>
+{% if d.specialty %}<p class="muted" style="margin-top:.2rem">{{ d.specialty }}</p>{% endif %}
+{{ contacts(d, tel) }}
+{% if d.notes %}<p class="small" style="white-space:pre-line">📝 {{ d.notes }}</p>{% endif %}
+
+{% macro visit(e) %}
+<li id="v{{ e.id }}" class="{{ 'done-item' if e.done }}">
+  <div class="spread">
+    <div>
+      <div><b>{{ e.starts_at|dt if not e.all_day else e.starts_at|fmt('%a %d/%m/%Y') }}</b> · <span class="small muted">{{ humanize(e.starts_at) }}</span></div>
+      <div class="small">{{ e.title }}{% if e.location %} · 📍 {{ e.location }}{% endif %}{% if e.source == 'gcal' %} · <span class="pill">📅 Google</span>{% endif %}</div>
+      {% if e.notes %}<div class="small muted">📝 {{ e.notes }}</div>{% endif %}
+    </div>
+    <div class="row">
+      <a class="btn ghost tiny" href="/events#e{{ e.id }}" title="Open in the Calendar">🗓</a>
+      <form class="inline" method="post" action="/doctors/visits/{{ e.id }}/unlink" onsubmit="return confirm({{ _js('Remove this visit from the doctor? It stays in the Calendar.') }})"><button class="ghost tiny">Unlink</button></form>
+    </div>
+  </div>
+  <form method="post" action="/doctors/visits/{{ e.id }}/outcome" class="row" style="margin-top:.3rem">
+    <input name="outcome" value="{{ e.outcome }}" placeholder="{{ _('What the doctor said, prescriptions, next steps…') if e.done or e.starts_at < now else _('Notes for after the visit') }}" aria-label="Visit notes" style="flex:1">
+    <button class="ghost tiny">💾</button>
+  </form>
+</li>
+{% endmacro %}
+
+<div class="card">
+  <h2>🗓 Next visits</h2>
+  {% if upcoming %}<ul class="list">{% for e in upcoming %}{{ visit(e) }}{% endfor %}</ul>
+  {% else %}<p class="muted">No visits planned.</p>{% endif %}
+  <details style="margin-top:.6rem" {{ 'open' if not upcoming and not past }}>
+    <summary><b>➕ Add a visit</b></summary>
+    <p class="small muted">{{ _('It is added to the Calendar, with a Telegram reminder. A date in the past is logged as a visit already done.') }}</p>
+    <form method="post" action="/doctors/{{ d.id }}/visits" class="stack">
+      <div class="fields">
+        <div><label for="v-when">Date and time</label><input id="v-when" type="datetime-local" name="when" required value="{{ default_when }}"></div>
+        <div><label for="v-rem">Reminder</label><select id="v-rem" name="remind">{% for k, v in REMIND_OPTIONS.items() %}<option value="{{ k }}" {{ 'selected' if k == 1440 }}>{{ v }}</option>{% endfor %}</select></div>
+        <div class="wide"><label for="v-title">Title</label><input id="v-title" name="title" maxlength="200" placeholder="{{ _('Visit: {name}', name=d.name) }}"></div>
+        <div class="wide"><label for="v-notes">Notes</label><input id="v-notes" name="notes" placeholder="documents to bring, questions to ask…"></div>
+        <div class="wide"><label for="v-out">Visit notes</label><input id="v-out" name="outcome" placeholder="What the doctor said, prescriptions, next steps…"></div>
+      </div>
+      <button type="submit">Save</button>
+    </form>
+  </details>
+  {% if linkable %}
+  <details style="margin-top:.4rem">
+    <summary class="small">{{ _('Link an appointment already in the Calendar') }}</summary>
+    <form method="post" action="/doctors/{{ d.id }}/link" class="row" style="margin-top:.4rem">
+      <select name="event_id" aria-label="Appointment" style="flex:1">{% for e in linkable %}<option value="{{ e.id }}">{{ e.starts_at|fmt('%d/%m/%Y %H:%M') }} — {{ e.title }}{% if e.source == 'gcal' %} (Google){% endif %}</option>{% endfor %}</select>
+      <button class="tiny">🔗 Link</button>
+    </form>
+  </details>
+  {% endif %}
+</div>
+
+<div class="card">
+  <h2>↩ Visit log</h2>
+  {% if past %}<ul class="list">{% for e in past %}{{ visit(e) }}{% endfor %}</ul>
+  {% else %}<p class="muted">No past visits yet.</p>{% endif %}
+</div>
+
+<div class="card">
+  <details>
+    <summary><b>✏️ Edit contacts</b></summary>
+    <form method="post" action="/doctors/{{ d.id }}" class="stack">
+      {{ doctor_fields(d) }}
+      <button type="submit">Save changes</button>
+    </form>
+  </details>
+  <form method="post" action="/doctors/{{ d.id }}/delete" style="margin-top:.6rem" onsubmit="return confirm({{ _js('Delete this doctor? The visits stay in the Calendar.') }})">
+    <button class="danger tiny">✕ Delete doctor</button>
+  </form>
+</div>
+{% endblock %}
