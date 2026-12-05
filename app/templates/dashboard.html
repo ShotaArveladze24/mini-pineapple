@@ -56,7 +56,7 @@
   </a>
 
   <a class="card tile" href="/events">
-    <h2>🗓 Coming up</h2>
+    <h2>🗓 Calendar</h2>
     {% if events %}
     <div class="small lines">
       {% for e in events[:3] %}
@@ -82,29 +82,15 @@
     </div>
   </a>
 
-  <a class="card tile" href="/milestones">
-    <h2>🌟 Milestones</h2>
-    {% if milestones %}
-    <div class="small lines">{% for m in milestones %}<div>{{ m.title }}</div>{% endfor %}</div>
-    {% else %}<div class="small muted">First smile, first steps…</div>{% endif %}
-  </a>
-
-  <a class="card tile" href="/playlists">
-    <h2>🎬 Videos</h2>
-    <div class="small muted">{{ _n('{n} playlist', '{n} playlists', playlists|length) }}</div>
-  </a>
-
-  <a class="card tile" href="/knowledge">
-    <h2>📚 Knowledge</h2>
-    <div class="small muted">{{ _n('{n} repository', '{n} repositories', repos|length) }}</div>
-  </a>
-
-  <a class="card tile" href="/photos">
-    <h2>🖼 Photos <span class="small muted" style="margin-left:auto">{{ photo_total }}</span></h2>
-    {% if photos %}
-    <div class="thumbs">{% for p in photos[:4] %}<img src="/media/thumb/{{ p.id }}" alt="" loading="lazy">{% endfor %}</div>
-    {% else %}<div class="small muted">Send a picture to the Telegram bot or upload one here.</div>{% endif %}
-  </a>
+  <div class="card tile-group">
+    <h2>🗂 More</h2>
+    <div class="minis">
+      <a class="mini" href="/milestones"><span class="ico">🌟</span><span>Milestones</span><span class="count">{{ milestone_total }}</span></a>
+      <a class="mini" href="/photos"><span class="ico">🖼</span><span>Photos</span><span class="count">{{ photo_total }}</span></a>
+      <a class="mini" href="/playlists"><span class="ico">🎬</span><span>Videos</span><span class="count">{{ playlists|length }}</span></a>
+      <a class="mini" href="/knowledge"><span class="ico">📚</span><span>Knowledge</span><span class="count">{{ repos|length }}</span></a>
+    </div>
+  </div>
 </div>
 
 <div class="home-foot">

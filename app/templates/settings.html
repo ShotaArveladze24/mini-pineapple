@@ -31,6 +31,40 @@
   <p class="small muted" style="margin-bottom:0">For the whole website and everyone who uses it. The Telegram bot stays in English.</p>
 </div>
 
+<div class="card" id="calendar">
+  <h2>📅 Google Calendar</h2>
+  <p class="small">{{ _('Your Google Calendar events appear in the Calendar page, updated every {n} minutes. It works one way: change Google events in Google; events you add here are not sent to Google.', n=gcal.minutes) }}</p>
+  <details class="small" {{ 'open' if not gcal.masked }}>
+    <summary>Where to find the link</summary>
+    <ol style="margin:.4rem 0">
+      <li>{{ _('Open <a href=https://calendar.google.com/calendar/r/settings target=_blank rel=noopener>Google Calendar settings</a> on a computer.') }}</li>
+      <li>On the left, under “Settings for my calendars”, click the calendar.</li>
+      <li>In “Integrate calendar”, copy the “Secret address in iCal format”.</li>
+      <li>Paste it below. Keep it private: anyone with this link can see the calendar.</li>
+    </ol>
+  </details>
+  <form method="post" action="/settings/calendar" class="stack">
+    <div><label for="gcal-urls">Calendar links (one per line)</label>
+      <textarea id="gcal-urls" name="urls" rows="2" placeholder="https://calendar.google.com/calendar/ical/…/basic.ics" autocomplete="off" spellcheck="false">{{ gcal.masked|join('\n') }}</textarea></div>
+    <div class="row">
+      <label for="gcal-remind" style="margin:0">Telegram reminder for these events</label>
+      <select id="gcal-remind" name="remind" style="width:auto">
+        <option value="{{ gcal.no_reminder }}" {{ 'selected' if gcal.remind == gcal.no_reminder }}>None (Google reminds you)</option>
+        {% for k, v in REMIND_OPTIONS.items() %}<option value="{{ k }}" {{ 'selected' if gcal.remind == k }}>{{ v }}</option>{% endfor %}
+      </select>
+      <button class="tiny">Save</button>
+    </div>
+  </form>
+  {% if gcal.masked %}
+  <div class="row small" style="margin-top:.6rem">
+    <form method="post" action="/settings/calendar/sync" class="inline"><button class="ghost tiny">↻ Sync now</button></form>
+    {% if gcal.status.at %}<span class="muted">{{ _('Last sync {when} · {n} events', when=gcal.status.at.replace('T', ' '), n=gcal.status.events) }}</span>{% endif %}
+  </div>
+  {% for err in gcal.status.errors or [] %}<p class="pill overdue small">⚠️ {{ err }}</p>{% endfor %}
+  <p class="small muted" style="margin-bottom:0">To disconnect a calendar, delete its line and save: its future events are removed, past ones stay.</p>
+  {% endif %}
+</div>
+
 <div class="card">
   <h2>Telegram</h2>
   {% if not bot_enabled %}

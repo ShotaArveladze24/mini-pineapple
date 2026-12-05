@@ -83,7 +83,9 @@ async def lifespan(app: FastAPI):
     app.state.bot = None
     app.state.bot_username = ""
     app.state.bot_error = ""
-    tasks = [asyncio.create_task(reminder_loop(app))]
+    from .gcal import sync_loop
+
+    tasks = [asyncio.create_task(reminder_loop(app)), asyncio.create_task(sync_loop())]
     if settings.telegram_enabled:
         tasks.append(asyncio.create_task(bot_supervisor(app)))
     else:

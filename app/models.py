@@ -44,6 +44,9 @@ class Event(Base):
     remind_minutes_before: Mapped[int] = mapped_column(Integer, default=1440)
     reminded: Mapped[bool] = mapped_column(Boolean, default=False)
     done: Mapped[bool] = mapped_column(Boolean, default=False)
+    all_day: Mapped[bool] = mapped_column(Boolean, default=False)  # shown without a time (imported all-day events)
+    source: Mapped[str] = mapped_column(String(20), default="")  # "" = added here, "gcal" = Google Calendar
+    external_id: Mapped[str] = mapped_column(String(300), default="")  # calendar feed + event id, for syncing
     created_at: Mapped[datetime] = mapped_column(DateTime, default=_now)
 
 

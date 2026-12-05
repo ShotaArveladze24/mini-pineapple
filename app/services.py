@@ -301,8 +301,10 @@ def reset_reminder_if_future(ev: Event) -> None:
 
 def _open_filter():
     """Not done, and either a deadline (stays visible when overdue) or not long past."""
+    today0 = datetime.combine(today(), time())
     return (Event.done.is_(False)) & (
         (Event.kind == "deadline") | (Event.starts_at >= now() - timedelta(hours=6))
+        | (Event.all_day.is_(True) & (Event.starts_at >= today0))
     )
 
 

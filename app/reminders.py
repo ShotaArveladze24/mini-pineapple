@@ -31,7 +31,7 @@ def _due_reminders() -> list[tuple[int, str]]:
                 continue
             icon = svc.CATEGORIES.get(ev.category, "📌")
             what = "Deadline" if ev.kind == "deadline" else "Appointment"
-            fmt = "%a %d/%m/%Y" if ev.kind == "deadline" else "%a %d/%m/%Y %H:%M"
+            fmt = "%a %d/%m/%Y" if ev.kind == "deadline" or ev.all_day else "%a %d/%m/%Y %H:%M"
             msg = f"🔔 {what} {svc.humanize_delta(ev.starts_at)}\n{icon} {ev.title}\n🕒 {ev.starts_at.strftime(fmt)}"
             if ev.location:
                 msg += f"\n📍 {ev.location}"

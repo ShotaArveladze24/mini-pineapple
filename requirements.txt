@@ -11,3 +11,6 @@ httpx>=0.27
 python-dotenv>=1.0
 pillow>=10.4
 tzdata
+# Google Calendar import (.ics links)
+icalendar>=6
+recurring-ical-events>=3

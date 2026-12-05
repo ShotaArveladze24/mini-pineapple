@@ -8,13 +8,17 @@
   <link rel="stylesheet" href="/static/style.css?v={{ css_version }}">
 </head>
 <body>
-{% set pages = [
+{# Menu: (link, page key, icon, label), or a group: (none, group key, icon, label, [pages]) #}
+{% set menu = [
   ('/', 'dashboard', '🏠', 'Home'), ('/diary', 'diary', '📔', 'Diary'), ('/care', 'care', '🍼', 'Care'),
-  ('/trends', 'trends', '📈', 'Trends'), ('/growth', 'growth', '⚖️', 'Growth'), ('/health', 'health', '🌡️', 'Health'),
-  ('/meds', 'meds', '💊', 'Meds'), ('/vaccines', 'vaccines', '💉', 'Vaccines'), ('/events', 'events', '🗓', 'Calendar'),
-  ('/milestones', 'milestones', '🌟', 'Milestones'), ('/photos', 'photos', '🖼', 'Photos'),
-  ('/documents', 'documents', '📄', 'Docs'), ('/playlists', 'playlists', '🎬', 'Videos'),
-  ('/knowledge', 'knowledge', '📚', 'Knowledge'), ('/stock', 'stock', '📦', 'Stock'),
+  (none, 'progress', '📈', 'Trends and Milestones', [
+    ('/trends', 'trends', '📈', 'Trends'), ('/milestones', 'milestones', '🌟', 'Milestones')]),
+  ('/events', 'events', '🗓', 'Calendar'), ('/growth', 'growth', '⚖️', 'Growth'), ('/health', 'health', '🌡️', 'Health'),
+  ('/meds', 'meds', '💊', 'Meds'), ('/vaccines', 'vaccines', '💉', 'Vaccines'),
+  (none, 'media', '🗂', 'Media and Knowledge', [
+    ('/photos', 'photos', '🖼', 'Photos'), ('/documents', 'documents', '📄', 'Docs'),
+    ('/knowledge', 'knowledge', '📚', 'Knowledge'), ('/playlists', 'playlists', '🎬', 'Videos')]),
+  ('/stock', 'stock', '📦', 'Stock'),
 ] %}
 {% set section = {'health_summary': 'health', 'playlist': 'playlists', 'repo': 'knowledge', 'article': 'knowledge'}.get(active, active) %}
 <header class="top">
@@ -30,9 +34,17 @@
       <a class="brand" href="/">🍍 Mini Pineapple</a>
       <button type="button" class="icon-btn" id="menu-close" aria-label="Close menu">✕</button>
     </div>
+    {% macro item(href, key, icon, label) %}<a class="item {{ 'on' if section == key }}" href="{{ href }}"{% if section == key %} aria-current="page"{% endif %}><span class="ico">{{ icon }}</span>{{ _(label) }}</a>{% endmacro %}
     <nav>
-      {% for href, key, icon, label in pages %}
-      <a class="item {{ 'on' if section == key }}" href="{{ href }}"{% if section == key %} aria-current="page"{% endif %}><span class="ico">{{ icon }}</span>{{ _(label) }}</a>
+      {% for entry in menu %}
+        {% if entry[0] %}{{ item(*entry) }}
+        {% else %}
+        {% set inside = entry[4]|map(attribute=1)|list %}
+        <details class="group" {{ 'open' if section in inside }}>
+          <summary class="item"><span class="ico">{{ entry[2] }}</span>{{ _(entry[3]) }}</summary>
+          <div class="sub">{% for p in entry[4] %}{{ item(*p) }}{% endfor %}</div>
+        </details>
+        {% endif %}
       {% endfor %}
     </nav>
     <div class="drawer-foot">

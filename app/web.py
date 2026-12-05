@@ -125,7 +125,7 @@ def dashboard(request: Request, s: DB):
         vax_next=vx.next_visit(s), vax_overdue=vx.overdue(s), vax_counts=vx.counts(s),
         care_st=care.status(s), care_ago=care.ago, care_fmt=care.fmt_duration,
         low_stock=[i for i in extras.stock_items(s) if extras.is_low(i)],
-        milestones=extras.milestones(s)[:3],
+        milestones=extras.milestones(s)[:3], milestone_total=len(extras.milestones(s)),
         today_sum=care.day_summary(s, datetime.combine(svc.today(), datetime.min.time())),
         notes_today=len(diary.entries(s, svc.today())),
     )
@@ -196,7 +196,8 @@ def growth_delete(s: DB, mid: int):
 
 @router.get("/events")
 def events(request: Request, s: DB):
-    return render(request, "events.html", upcoming=svc.open_events(s), past=svc.past_events(s), now=svc.now())
+    return render(request, "events.html", upcoming=svc.open_events(s), past=svc.past_events(s), now=svc.now(),
+                  gcal_on=bool(svc.kv_get(s, "gcal_urls", "")))
 
 
 def _event_form(title, kind, category, starts_at, location, notes, remind):
@@ -606,8 +607,18 @@ def settings_page(request: Request, s: DB):
         feed_reminder=care.feed_reminder_minutes(s), family_weekday=settings.family_digest_weekday,
         family_hour=settings.family_digest_hour, week_photos=extras.photo_count_week(s),
         family_count=len(svc.family_chat_ids(s)),
-        language=i18n.site_language,
+        language=i18n.site_language, gcal=_gcal_info(s),
     )
+
+
+def _gcal_info(s) -> dict:
+    from . import gcal
+
+    urls = gcal.get_urls(s)
+    st = gcal.get_status(s)
+    imported = s.scalar(select(func.count(Event.id)).where(Event.source == gcal.SOURCE))
+    return {"masked": [gcal.mask(u) for u in urls], "remind": gcal.get_remind(s), "status": st,
+            "minutes": gcal.SYNC_MINUTES, "imported": imported, "no_reminder": gcal.NO_REMINDER}
 
 
 @router.post("/settings/profile")
@@ -624,6 +635,34 @@ def settings_profile(
     s.commit()
     vx.recalculate(s, p.birth_date)  # keep planned vaccination dates in sync
     return go("/settings")
+
+
+@router.post("/settings/calendar")
+def settings_calendar(s: DB, urls: Annotated[str, Form()] = "", remind: Annotated[int, Form()] = -1):
+    from . import gcal
+
+    old = gcal.get_urls(s)
+    new = [u.strip() for u in urls.splitlines() if u.strip() and "…" not in u]  # "…" = a masked link left as is
+    kept = [u for u in old if gcal.mask(u) in urls]
+    try:
+        gcal.set_urls(s, kept + [u for u in new if u not in kept])
+    except ValueError as exc:
+        raise HTTPException(400, str(exc))
+    for u in old:
+        if u not in gcal.get_urls(s):
+            gcal.remove_feed_events(s, u)
+    svc.kv_set(s, gcal.KV_REMIND, str(remind if remind in svc.REMIND_OPTIONS or remind == gcal.NO_REMINDER else -1))
+    if gcal.get_urls(s):
+        gcal.sync_all()
+    return go("/settings#calendar")
+
+
+@router.post("/settings/calendar/sync")
+async def settings_calendar_sync():
+    from . import gcal
+
+    await asyncio.to_thread(gcal.sync_all)
+    return go("/settings#calendar")
 
 
 @router.post("/settings/language")

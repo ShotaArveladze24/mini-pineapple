@@ -12,6 +12,7 @@ A private baby tracker for a Raspberry Pi 5: a **web app** plus the Telegram bot
 | Health diary: temperatures, symptoms, **printable summary for the pediatrician** | Health page + Summary | `/temp 38.2`, `/symptom cough`, `/health` |
 | Vaccinations (Swiss plan 2026: basic, complementary, RSV antibody) | Vaccines page: plan from birth date, product/lot, printable record | `/vaccines`, `/vaccinated 12` |
 | Medical & bureaucratic appointments and deadlines, with reminders | Calendar page | `/event`, `/deadline`, `/events`, `/today`, `/done 3` |
+| **Google Calendar import** (one way, every 20 minutes, no API key) | Settings → Google Calendar: paste the calendar's secret iCal link; events show in the Calendar page with a 📅 Google tag | — |
 | Milestones linked to photos | Milestones page | photo with caption `#milestone First smile`, `/milestone …` |
 | Documents (insurance card, birth certificate…) | Docs page, by category | send a PDF/file, or a photo with caption `#doc Insurance card`; `/docs`, `/doc 3` |
 | Photos + **weekly family digest** for grandparents | Gallery, hide photos from family | send pictures; family chats get Sunday's digest |
@@ -19,13 +20,21 @@ A private baby tracker for a Raspberry Pi 5: a **web app** plus the Telegram bot
 | Video playlists (YouTube, Instagram, TikTok, Vimeo, any link) | Videos page, embedded players | send a link → pick a playlist; `/playlists`, `/videos name` |
 | Knowledge repositories (notes, advice, procedures) | Knowledge page, full-text search | `/kb fever`, `/article 7`, `/note Repo \| Title \| text` |
 
-**Website:** a ☰ button opens the side menu with every section (Settings and Log out at the bottom). Home shows tiles,
-two per row on a phone; tap anywhere on a tile to open that page. The website can be shown in **English, Italian or
+**Website:** a ☰ button opens the side menu with every section (Settings and Log out at the bottom). Trends and
+Milestones sit in the **Trends and Milestones** group; Photos, Docs, Knowledge and Videos in the **Media and Knowledge**
+group. Home shows tiles, two per row on a phone; tap anywhere on a tile to open that page. The less-used pages
+(Milestones, Photos, Videos, Knowledge) are grouped in the **More** card at the bottom of Home. The website can be shown in **English, Italian or
 Spanish** (Settings → Language, for everyone); the Telegram bot always answers in English.
 
 Telegram reminders: appointments and deadlines, vaccination visits 14 days ahead, daily medicines, an optional feed reminder,
 low stock, plus a morning summary at 08:00. **Parents** get everything. **Family** chats (approved as "family" in Settings) only
 receive the weekly photo digest.
+
+**Google Calendar:** in Google Calendar on a computer, open Settings → *Settings for my calendars* → your calendar →
+*Integrate calendar*, copy the **Secret address in iCal format** and paste it in Settings → 📅 Google Calendar (one link
+per line for several calendars). The app downloads it every 20 minutes. It works one way: change Google events in Google
+(they are read-only here), and events added here are not sent to Google. Optionally choose a Telegram reminder for them.
+Keep the link private; the app shows it only shortened. Delete its line and save to disconnect: future imported events go.
 
 > Medical features are planning aids, not medical advice. Dosing values must come from your pediatrician or the package leaflet.
 > The vaccination plan follows the Swiss Vaccination Plan 2026 (FOPH/BAG & EKIF). Percentiles use the WHO Child Growth Standards.

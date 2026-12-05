@@ -1,11 +1,12 @@
 {% macro event_pills(e, now) -%}
   <span class="pill {{ e.category }}">{{ CATEGORIES[e.category] }} {{ _(e.category) }}</span>
   {% if e.kind == 'deadline' %}<span class="pill">⏳ deadline</span>{% endif %}
+  {% if e.source == 'gcal' %}<span class="pill" title="Comes from Google Calendar: change it there">📅 Google</span>{% endif %}
   {% if not e.done and e.kind == 'deadline' and e.starts_at < now %}<span class="pill overdue">overdue</span>{% endif %}
 {%- endmacro %}
 
 {% macro event_when(e) -%}
-  {% if e.kind == 'deadline' %}{{ e.starts_at|fmt('%a %d/%m/%Y') }}{% else %}{{ e.starts_at|dt }}{% endif %}
+  {% if e.kind == 'deadline' or e.all_day %}{{ e.starts_at|fmt('%a %d/%m/%Y') }}{% else %}{{ e.starts_at|dt }}{% endif %}
 {%- endmacro %}
 
 {% macro event_fields(e=None) -%}

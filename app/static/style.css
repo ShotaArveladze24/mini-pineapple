@@ -69,6 +69,13 @@ dialog.drawer::backdrop { background: rgba(20, 8, 14, .45); }
 .drawer a.item .ico { width: 1.6rem; text-align: center; font-size: 1.1rem; }
 .drawer a.item:hover { background: var(--bg); }
 .drawer a.item.on { background: var(--accent); color: var(--accent-ink); font-weight: 600; }
+.drawer details.group > summary { cursor: pointer; list-style: none; }
+.drawer details.group > summary::-webkit-details-marker { display: none; }
+.drawer details.group > summary::after { content: "▸"; margin-left: auto; color: var(--muted); transition: transform .15s; }
+.drawer details.group[open] > summary::after { transform: rotate(90deg); }
+.drawer details.group > summary:hover { background: var(--bg); }
+.drawer .sub { display: flex; flex-direction: column; gap: .1rem; margin-left: 1.1rem; padding-left: .5rem; border-left: 2px solid var(--line); }
+.drawer summary.item { display: flex; align-items: center; gap: .7rem; padding: .55rem .75rem; border-radius: 10px; }
 
 /* Home tiles: two per row on phones, the whole tile opens the page */
 .tiles { display: grid; gap: .75rem; grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: 1rem; }
@@ -89,6 +96,18 @@ a.tile.wide { grid-column: 1 / -1; }
 .tile.alert { border-color: var(--red); }
 .tile .thumbs { display: grid; grid-template-columns: repeat(2, 1fr); gap: .3rem; }
 .tile .thumbs img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 8px; display: block; }
+.tile-group { grid-column: 1 / -1; margin: 0 !important; }
+.tile-group h2 { font-size: 1.05rem; margin-bottom: .5rem; }
+.minis { display: grid; gap: .5rem; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@media (min-width: 900px) { .minis { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+a.mini {
+  display: flex; align-items: center; gap: .5rem; padding: .6rem .7rem; border: 1px solid var(--line); border-radius: 10px;
+  text-decoration: none; color: inherit; background: var(--bg); min-width: 0;
+}
+a.mini:hover { border-color: var(--accent); }
+a.mini:focus-visible { outline: 3px solid var(--accent-strong); outline-offset: 2px; }
+a.mini > span:nth-child(2) { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+a.mini .count { color: var(--muted); font-size: .85rem; }
 .home-foot { display: grid; grid-template-columns: 1fr 1fr; gap: .75rem; margin-top: 1rem; }
 .home-foot .btn { text-align: center; padding: .7rem; }
 @media (max-width: 520px) {
