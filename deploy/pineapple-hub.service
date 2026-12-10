@@ -1,0 +1,14 @@
+# Pineapple Hub as a service of the Pi user (no sudo needed): installed by deploy/hub-install.sh
+# into ~/.config/systemd/user/. Logs: journalctl --user -u pineapple-hub -f
+[Unit]
+Description=Pineapple Hub (one login and one address for all the apps)
+After=network-online.target
+
+[Service]
+WorkingDirectory=__DIR__
+ExecStart=__DIR__/.venv/bin/uvicorn hub.main:app --host 127.0.0.1 --port __PORT__ --proxy-headers
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=default.target

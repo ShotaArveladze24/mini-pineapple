@@ -1,0 +1,7 @@
+<h1>⚙️ Admin</h1>
+<nav class="tabs" aria-label="Admin">
+  <a href="/hub/admin/users" {{ 'aria-current=page' if path.startswith('/hub/admin/users') }}>👥 Users</a>
+  <a href="/hub/admin/apps" {{ 'aria-current=page' if path.startswith('/hub/admin/apps') }}>🧩 Apps &amp; bots</a>
+  <a href="/hub/admin/settings" {{ 'aria-current=page' if path.startswith('/hub/admin/settings') }}>🔐 Login</a>
+  <a href="/hub/admin/activity" {{ 'aria-current=page' if path.startswith('/hub/admin/activity') }}>📜 Activity</a>
+</nav>

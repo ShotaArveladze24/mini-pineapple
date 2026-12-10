@@ -1,0 +1,96 @@
+# Pineapple Hub: one address and one login for all the apps
+
+The Pi runs several apps (Mini Pineapple, Pieapple Diet, and more to come). **Pineapple Hub**
+(`hub/` in this repo) sits in front of them:
+
+```
+phone ──https──▶ Tailscale Funnel ──▶ Hub 127.0.0.1:8100 ──▶ Mini Pineapple 127.0.0.1:8000
+                 (443 and 8443)       login, app picker,  ──▶ Pieapple Diet  127.0.0.1:8001
+                                      Admin menu          ──▶ next app       127.0.0.1:8002 …
+```
+
+- The hub owns every path under `/hub`. Every other path goes to the app the user is in,
+  so each app keeps its own URLs and needs almost no changes.
+- Several people can be logged in at once, each in their own app. The same person can also
+  keep several tabs on different apps: when a tab comes to the front it tells the hub which
+  app it shows.
+- `/hub/open/<app>/<page>` opens a page of a given app (useful in bot messages; Mini
+  Pineapple's `PUBLIC_URL` is `https://<pi>/hub/open/mini-pineapple`).
+
+## Login
+
+- **People** log in with their **Telegram ID**. The hub sends a 6-digit code to that ID on
+  Telegram. The code is valid for 10 minutes and dies after 5 wrong tries. A new one can be
+  asked after a minute. A login lasts 30 days.
+- An ID nobody added gets the same answer as everyone else and no message, so the login
+  page does not reveal who has access.
+- Telegram lets a bot write only to people who pressed **Start** in it. So the bot that
+  sends the codes (Admin → Login) should be one everybody already uses. Sending codes does
+  not disturb the app that owns the bot.
+- **The Admin** logs in with the password `HUB_ADMIN_PASSWORD` from this repo's `.env`. When
+  it is not set, `APP_PASSWORD` is used, the password Mini Pineapple had until now.
+  Wrong passwords are limited to 5 every 15 minutes per address.
+
+## Admin menu (`/hub/admin`)
+
+- **Users**: add a person by Telegram ID. Their name comes from Telegram if left empty. An
+  optional welcome message also proves the ID is right, or explains that they must press
+  Start first.
+  - Access: give **All apps** (including apps added later) or tick individual apps.
+  - Bulk actions apply to the ticked people, or to everyone when nobody is ticked: give
+    all apps, block, unblock.
+  - Changes apply at the person's next click.
+- **Apps & bots**: shows each app's status: running, and "hub only" when the app refuses
+  visitors that skip the hub.
+  - **Telegram bot**: paste a new @BotFather token. It is checked with Telegram, then
+    written only to the app's own `.env`. It is never stored in the hub and never shown
+    again in full.
+  - **Restart** restarts the app's services. `user:` services need no password. A system
+    service needs a sudoers rule, and the page shows the exact command.
+  - **Link key**: `HUB_SECRET`, written to the app's `.env`. It proves to the app that a
+    request comes from the hub.
+  - **Add an app**: give its local address, folder and services.
+- **Login**: which bot sends the codes; the Admin's own Telegram ID and name.
+- **Activity**: logins, failed code deliveries, every Admin change.
+
+## First start on the Pi
+
+On its first start the hub registers the apps it finds next to it:
+- `~/mini-pineapple` on port 8000;
+- `~/pieapple-diet-bot` on port 8001.
+
+It writes their link keys and chooses Mini Pineapple's bot for the login codes. It also adds
+the people the bots already allow, for the apps they already use:
+- Mini Pineapple: approved private chats with the "parent" role, plus
+  `TELEGRAM_ALLOWED_CHAT_IDS`;
+- the diet bot: `OWNER_TELEGRAM_ID` and `EXTRA_TELEGRAM_IDS`.
+
+```
+bash deploy/hub-install.sh          # in ~/mini-pineapple: hub service + Funnel → hub
+bash deploy/install-web.sh          # in ~/pieapple-diet-bot: diet web app on 8001
+```
+
+Both are services of the Pi user (`systemctl --user …`, no sudo, kept running by linger).
+`deploy/update.sh` restarts the hub too. The hub's database is `data/hub/hub.db`, included
+in `deploy/backup.sh`.
+
+## Adding an app
+
+An app only has to:
+1. listen on `127.0.0.1:<its own port>`;
+2. when `HUB_SECRET` is set in its `.env`, accept only requests whose `X-Hub-Secret` header
+   matches (constant-time compare). Otherwise it answers 403 with the header
+   `X-Hub-Required: 1`; `/static` may stay open;
+3. read who is logged in from `X-Hub-User` (Telegram ID; `0` = the Admin without a linked
+   ID), `X-Hub-Name` (URL-encoded) and `X-Hub-Admin` (`1`/`0`);
+4. show a **🔀 Apps** link to `/hub`, and send "log out" to `/hub/logout`. If it cannot, tick
+   "floating ⇄ button" in the Admin menu instead.
+
+Then add it in Admin → Apps & bots. The hub never forwards its own cookie or a client's
+`X-Hub-*` headers to the apps.
+
+## Going back
+
+Remove `HUB_SECRET` from an app's `.env` and restart it: Mini Pineapple goes back to its
+`APP_PASSWORD` login, the diet app to Telegram Login. Then point Funnel at the app again, for
+example `tailscale funnel --bg --https=443 http://127.0.0.1:8000`.

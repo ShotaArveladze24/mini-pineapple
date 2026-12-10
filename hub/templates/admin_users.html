@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% block title %}Users · Admin{% endblock %}
+{% block content %}
+{% include "_admin_tabs.html" %}
+
+{% if not login_app or not bot_ready %}
+<p class="flash error">Telegram login is not ready: {% if not login_app %}choose the bot that sends the codes in <a href="/hub/admin/settings">Login</a>{% else %}the bot of {{ login_app.name }} has no token (<a href="/hub/admin/apps/{{ login_app.slug }}">set it</a>){% endif %}.</p>
+{% endif %}
+
+<form class="card" method="post" action="/hub/admin/users">
+  <h2 style="margin-top:0">Add a person</h2>
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <div class="row" style="align-items:flex-start">
+    <div style="flex:1 1 12rem"><label for="tid">Telegram ID</label><input id="tid" name="telegram_id" inputmode="numeric" placeholder="123456789" required></div>
+    <div style="flex:1 1 12rem"><label for="name">Name <span class="muted small">(optional)</span></label><input id="name" name="name" placeholder="Taken from Telegram if empty"></div>
+  </div>
+  <fieldset>
+    <legend>Apps</legend>
+    <label class="check"><input type="checkbox" name="all_apps" value="1" checked> <strong>All apps</strong>, including the ones added later</label>
+    {% for a in apps %}<label class="check"><input type="checkbox" name="apps" value="{{ a.slug }}"> {{ a.icon }} {{ a.name }}</label>{% endfor %}
+  </fieldset>
+  <label class="check"><input type="checkbox" name="notify" value="1" checked> Send a welcome message on Telegram{% if login_app and login_app.bot_username %} from @{{ login_app.bot_username }}{% endif %} (also checks that the ID is right)</label>
+  <p class="hint">The person must have pressed Start in that bot at least once, otherwise Telegram does not let the bot write to them.</p>
+  <p style="margin-top:.75rem"><button class="btn primary">Add</button></p>
+</form>
+
+<form class="card" method="post" action="/hub/admin/users/bulk">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <h2 style="margin-top:0">People ({{ users|length }})</h2>
+  {% if users %}
+  <table>
+    <thead><tr><th><span class="sr">Select</span></th><th>Name</th><th>Apps</th><th class="hide-sm">Last login</th></tr></thead>
+    <tbody>
+    {% for u in users %}
+    <tr>
+      <td><input type="checkbox" name="ids" value="{{ u.id }}" aria-label="Select {{ u.name or u.telegram_id }}"></td>
+      <td><a href="/hub/admin/users/{{ u.id }}"><strong>{{ u.name or '—' }}</strong></a><br><span class="muted small">{{ u.telegram_id }}</span>
+        {% if not u.active %}<br><span class="pill bad">blocked</span>{% elif not u.verified_at %}<br><span class="pill">never logged in</span>{% endif %}</td>
+      <td>{% if u.all_apps %}<span class="pill ok">All apps</span>{% else %}{% for a in apps if a.slug in grants[u.id] %}<span class="pill">{{ a.icon }} {{ a.name }}</span>{% else %}<span class="muted small">none</span>{% endfor %}{% endif %}</td>
+      <td class="hide-sm small muted">{{ (u.last_login_at or '')[:16]|replace('T', ' ') or '—' }}</td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  <div class="row" style="margin-top:.8rem">
+    <button class="btn small" name="action" value="all_apps">Give all apps</button>
+    <button class="btn small" name="action" value="activate">Unblock</button>
+    <button class="btn small danger" name="action" value="deactivate">Block</button>
+  </div>
+  <p class="hint">Applies to the ticked people, or to everyone when nobody is ticked.</p>
+  {% else %}
+  <p class="muted">Nobody yet. Add the first person above.</p>
+  {% endif %}
+</form>
+{% endblock %}

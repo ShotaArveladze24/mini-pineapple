@@ -8,8 +8,10 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import secrets
 from contextlib import asynccontextmanager
 from pathlib import Path
+from urllib.parse import unquote
 
 from fastapi import FastAPI, Request
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
@@ -129,8 +131,19 @@ async def require_login(request: Request, call_next):
         i18n._current.reset(lang)
 
 
+def _from_hub(request: Request) -> bool:
+    sent = request.headers.get("x-hub-secret", "")
+    return bool(sent) and secrets.compare_digest(sent.encode(), settings.hub_secret.encode())
+
+
 async def _guarded(request: Request, call_next):
-    if settings.app_password and not request.url.path.startswith(PUBLIC_PREFIXES):
+    if settings.hub_secret:
+        # Behind Pineapple Hub: the hub has logged the user in and says who it is
+        if _from_hub(request):
+            request.state.hub_user = unquote(request.headers.get("x-hub-name", "")) or request.headers.get("x-hub-user", "")
+        elif not request.url.path.startswith(("/static", "/healthz")):
+            return _hub_only_page()
+    elif settings.app_password and not request.url.path.startswith(PUBLIC_PREFIXES):
         if not request.session.get("auth"):
             return RedirectResponse("/login", status_code=303)
     response = await call_next(request)
@@ -142,6 +155,22 @@ async def _guarded(request: Request, call_next):
     if settings.cookie_secure:
         response.headers.setdefault("Strict-Transport-Security", "max-age=31536000")
     return response
+
+
+def _hub_only_page() -> HTMLResponse:
+    from html import escape
+
+    title = i18n.t("Open Mini Pineapple from the apps page")
+    link = (settings.public_url.split("/hub/")[0] + "/hub") if settings.public_url else ""
+    body = (
+        f'<!doctype html><html lang="{i18n.get_lang()}"><head><meta charset="utf-8">'
+        f'<meta name="viewport" content="width=device-width, initial-scale=1"><title>{escape(title)} · 🍍</title>'
+        f'<link rel="stylesheet" href="/static/style.css"></head><body><main><div class="card" style="margin-top:2rem">'
+        f"<h1>🍍 {escape(title)}</h1><p>{escape(i18n.t('Log in on the apps page, then choose Mini Pineapple.'))}</p>"
+        + (f'<p><a class="btn" href="{escape(link)}">{escape(i18n.t("Go to the apps page"))}</a></p>' if link else "")
+        + "</div></main></body></html>"
+    )
+    return HTMLResponse(body, status_code=403, headers={"X-Hub-Required": "1"})
 
 
 @app.exception_handler(StarletteHTTPException)

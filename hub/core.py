@@ -1,0 +1,448 @@
+"""Hub settings, database, .env files of the apps, Telegram calls and login codes."""
+
+import hashlib
+import hmac
+import os
+import re
+import secrets
+import sqlite3
+import time
+from contextlib import contextmanager
+from pathlib import Path
+
+import httpx
+from dotenv import dotenv_values
+
+BASE_DIR = Path(__file__).resolve().parent.parent  # the mini-pineapple folder
+
+
+def _truthy(value: str) -> bool:
+    return value.strip().lower() in ("1", "true", "yes", "on")
+
+
+class HubSettings:
+    """Read from the environment, then from mini-pineapple's .env (the hub lives in that repo)."""
+
+    def __init__(self) -> None:
+        env = {k: v for k, v in dotenv_values(BASE_DIR / ".env").items() if v is not None}
+        env.update(os.environ)
+
+        def get(key: str, default: str = "") -> str:
+            return (env.get(key) or default).strip()
+
+        # The Admin password; by default the same APP_PASSWORD used by Mini Pineapple until now.
+        self.admin_password = get("HUB_ADMIN_PASSWORD") or get("APP_PASSWORD")
+        data_dir = get("HUB_DATA_DIR")
+        self.data_dir = Path(data_dir) if data_dir else BASE_DIR / "data" / "hub"
+        self.data_dir.mkdir(parents=True, exist_ok=True)
+        self.db_path = self.data_dir / "hub.db"
+        self.cookie_secure = _truthy(get("HUB_COOKIE_SECURE") or get("COOKIE_SECURE", "false"))
+        self.session_days = int(get("HUB_SESSION_DAYS", "30") or 30)
+        # The .env files the Admin menu may edit must be inside this folder (the Pi user's home).
+        self.apps_root = Path(get("HUB_APPS_ROOT") or Path.home()).resolve()
+        self.seed_apps = _truthy(get("HUB_SEED_APPS", "true"))
+        key_file = self.data_dir / "secret_key"
+        if not key_file.exists():
+            key_file.write_text(secrets.token_hex(32))
+            try:
+                key_file.chmod(0o600)
+            except OSError:
+                pass
+        self.secret_key = key_file.read_text().strip()
+
+
+settings = HubSettings()
+
+# ------------------------------------------------------------------ database
+
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS users (
+    id INTEGER PRIMARY KEY,
+    telegram_id INTEGER NOT NULL UNIQUE,
+    name TEXT NOT NULL DEFAULT '',
+    active INTEGER NOT NULL DEFAULT 1,
+    all_apps INTEGER NOT NULL DEFAULT 0,
+    verified_at TEXT,
+    last_login_at TEXT,
+    last_app TEXT,
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE TABLE IF NOT EXISTS apps (
+    slug TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    icon TEXT NOT NULL DEFAULT '🧩',
+    description TEXT NOT NULL DEFAULT '',
+    upstream TEXT NOT NULL,
+    folder TEXT NOT NULL DEFAULT '',
+    token_key TEXT NOT NULL DEFAULT 'TELEGRAM_BOT_TOKEN',
+    bot_username TEXT NOT NULL DEFAULT '',
+    services TEXT NOT NULL DEFAULT '',
+    secret TEXT NOT NULL,
+    enabled INTEGER NOT NULL DEFAULT 1,
+    floating_button INTEGER NOT NULL DEFAULT 0,
+    position INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE TABLE IF NOT EXISTS grants (
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    app_slug TEXT NOT NULL REFERENCES apps(slug) ON DELETE CASCADE,
+    PRIMARY KEY (user_id, app_slug)
+);
+CREATE TABLE IF NOT EXISTS codes (
+    telegram_id INTEGER PRIMARY KEY,
+    code_hash TEXT NOT NULL,
+    expires_at REAL NOT NULL,
+    attempts INTEGER NOT NULL DEFAULT 0,
+    sent_at REAL NOT NULL
+);
+CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS activity (
+    id INTEGER PRIMARY KEY,
+    at TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
+    who TEXT NOT NULL,
+    what TEXT NOT NULL
+);
+"""
+
+
+def connect() -> sqlite3.Connection:
+    conn = sqlite3.connect(settings.db_path, timeout=10)
+    conn.row_factory = sqlite3.Row
+    conn.execute("PRAGMA foreign_keys = ON")
+    return conn
+
+
+@contextmanager
+def db():
+    conn = connect()
+    try:
+        yield conn
+        conn.commit()
+    finally:
+        conn.close()
+
+
+def init_db() -> None:
+    with db() as conn:
+        conn.executescript(SCHEMA)
+        conn.execute("PRAGMA journal_mode = WAL")
+
+
+def get_setting(conn, key: str, default: str = "") -> str:
+    row = conn.execute("SELECT value FROM settings WHERE key = ?", (key,)).fetchone()
+    return row["value"] if row else default
+
+
+def set_setting(conn, key: str, value: str) -> None:
+    conn.execute("INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+                 (key, value))
+
+
+def log_activity(conn, who: str, what: str) -> None:
+    conn.execute("INSERT INTO activity (who, what) VALUES (?, ?)", (who[:80], what[:300]))
+    conn.execute("DELETE FROM activity WHERE id <= (SELECT MAX(id) FROM activity) - 500")
+
+
+# ------------------------------------------------------------------ users and apps
+
+def list_apps(conn, enabled_only: bool = False) -> list[sqlite3.Row]:
+    sql = "SELECT * FROM apps" + (" WHERE enabled = 1" if enabled_only else "") + " ORDER BY position, name"
+    return conn.execute(sql).fetchall()
+
+
+def get_app(conn, slug: str):
+    return conn.execute("SELECT * FROM apps WHERE slug = ?", (slug,)).fetchone()
+
+
+def get_user(conn, user_id: int):
+    return conn.execute("SELECT * FROM users WHERE id = ?", (user_id,)).fetchone()
+
+
+def user_by_telegram(conn, telegram_id: int):
+    return conn.execute("SELECT * FROM users WHERE telegram_id = ?", (telegram_id,)).fetchone()
+
+
+def user_app_slugs(conn, user) -> set[str]:
+    """Enabled apps this user may open."""
+    if user["all_apps"]:
+        return {a["slug"] for a in list_apps(conn, enabled_only=True)}
+    rows = conn.execute(
+        "SELECT g.app_slug FROM grants g JOIN apps a ON a.slug = g.app_slug WHERE g.user_id = ? AND a.enabled = 1",
+        (user["id"],)).fetchall()
+    return {r["app_slug"] for r in rows}
+
+
+def set_grants(conn, user_id: int, slugs: set[str]) -> None:
+    conn.execute("DELETE FROM grants WHERE user_id = ?", (user_id,))
+    known = {a["slug"] for a in list_apps(conn)}
+    conn.executemany("INSERT INTO grants (user_id, app_slug) VALUES (?, ?)",
+                     [(user_id, s) for s in sorted(slugs & known)])
+
+
+SLUG_RE = re.compile(r"^[a-z0-9][a-z0-9-]{0,30}$")
+UNIT_RE = re.compile(r"^(user:)?[A-Za-z0-9@_][A-Za-z0-9@._-]*$")  # never starting with - (an option)
+ENV_KEY_RE = re.compile(r"^[A-Z_][A-Z0-9_]*$")
+
+
+def parse_services(text: str) -> list[str]:
+    """'mini-pineapple, user:pieapple-diet-web' -> validated systemd unit names."""
+    out = []
+    for part in re.split(r"[,\s]+", text or ""):
+        part = part.strip()
+        if part and UNIT_RE.match(part):
+            out.append(part)
+    return out
+
+
+# ------------------------------------------------------------------ .env files of the apps
+
+class EnvError(Exception):
+    pass
+
+
+def env_path(folder: str) -> Path:
+    """The .env of an app folder, refusing anything outside the apps root."""
+    if not folder:
+        raise EnvError("No folder set for this app.")
+    path = Path(folder).expanduser().resolve()
+    root = settings.apps_root
+    if path != root and root not in path.parents:
+        raise EnvError(f"The folder must be inside {root}.")
+    if not path.is_dir():
+        raise EnvError("That folder does not exist on this computer.")
+    return path / ".env"
+
+
+def read_env(folder: str, key: str) -> str:
+    try:
+        path = env_path(folder)
+    except EnvError:
+        return ""
+    if not path.exists():
+        return ""
+    return (dotenv_values(path).get(key) or "").strip()
+
+
+_PLAIN = re.compile(r"^[A-Za-z0-9_:\-./@+=]*$")
+
+
+def write_env(folder: str, key: str, value: str) -> None:
+    """Set KEY=value in the app's .env, keeping every other line. The file stays private (600)."""
+    if not ENV_KEY_RE.match(key):
+        raise EnvError("Invalid setting name.")
+    if "\n" in value or "\r" in value:
+        raise EnvError("The value cannot contain line breaks.")
+    path = env_path(folder)
+    line = f"{key}={value}" if _PLAIN.match(value) else f'{key}="' + value.replace("\\", "\\\\").replace('"', '\\"') + '"'
+    lines = path.read_text(encoding="utf-8").splitlines() if path.exists() else []
+    pattern = re.compile(rf"^\s*(export\s+)?{re.escape(key)}\s*=")
+    replaced = False
+    for i, existing in enumerate(lines):
+        if pattern.match(existing):
+            if not replaced:
+                lines[i] = line
+            else:
+                lines[i] = None  # drop duplicates
+            replaced = True
+    lines = [x for x in lines if x is not None]
+    if not replaced:
+        lines.append(line)
+    tmp = path.with_name(".env.hub-tmp")
+    tmp.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    try:
+        tmp.chmod(0o600)
+    except OSError:
+        pass
+    os.replace(tmp, path)
+
+
+def mask_token(token: str) -> str:
+    """'123456:ABC…xyz' -> '123456:••••wxyz' (the bot id is public, the rest is the secret)."""
+    if not token:
+        return ""
+    bot_id, _, rest = token.partition(":")
+    return f"{bot_id}:••••{rest[-4:]}" if rest else "••••"
+
+
+# ------------------------------------------------------------------ Telegram
+
+class TelegramError(Exception):
+    pass
+
+
+async def telegram(token: str, method: str, **params) -> dict:
+    """Calls the Bot API. Error messages never contain the token."""
+    if not token:
+        raise TelegramError("No bot token configured.")
+    try:
+        async with httpx.AsyncClient(timeout=15) as client:
+            r = await client.post(f"https://api.telegram.org/bot{token}/{method}", json=params)
+        data = r.json()
+    except (httpx.HTTPError, ValueError):
+        raise TelegramError("Telegram could not be reached.") from None
+    if not data.get("ok"):
+        raise TelegramError(str(data.get("description") or "Telegram refused the request.").replace(token, "•••"))
+    return data["result"]
+
+
+def explain_send_error(err: TelegramError, bot_username: str) -> str:
+    text = str(err)
+    bot = f"@{bot_username}" if bot_username else "the bot"
+    if "chat not found" in text or "bot can't initiate" in text or "Forbidden" in text:
+        return f"Telegram did not deliver it: this person must first open {bot} on Telegram and press Start."
+    return f"Telegram did not deliver it: {text}"
+
+
+# ------------------------------------------------------------------ login codes
+
+CODE_TTL = 10 * 60
+RESEND_AFTER = 60
+MAX_ATTEMPTS = 5
+
+
+def _code_hash(telegram_id: int, code: str) -> str:
+    return hmac.new(settings.secret_key.encode(), f"{telegram_id}:{code}".encode(), hashlib.sha256).hexdigest()
+
+
+def new_code(conn, telegram_id: int, now: float | None = None) -> str | None:
+    """A fresh 6-digit code, or None if one was sent less than a minute ago."""
+    now = now or time.time()
+    row = conn.execute("SELECT sent_at FROM codes WHERE telegram_id = ?", (telegram_id,)).fetchone()
+    if row and now - row["sent_at"] < RESEND_AFTER:
+        return None
+    code = f"{secrets.randbelow(1_000_000):06d}"
+    conn.execute(
+        "INSERT INTO codes (telegram_id, code_hash, expires_at, attempts, sent_at) VALUES (?, ?, ?, 0, ?) "
+        "ON CONFLICT(telegram_id) DO UPDATE SET code_hash = excluded.code_hash, expires_at = excluded.expires_at, "
+        "attempts = 0, sent_at = excluded.sent_at",
+        (telegram_id, _code_hash(telegram_id, code), now + CODE_TTL, now))
+    return code
+
+
+def check_code(conn, telegram_id: int, code: str, now: float | None = None) -> bool:
+    """True once for the right code; a code dies after 10 minutes or 5 wrong tries."""
+    now = now or time.time()
+    code = re.sub(r"\D", "", code or "")
+    row = conn.execute("SELECT * FROM codes WHERE telegram_id = ?", (telegram_id,)).fetchone()
+    if not row or row["expires_at"] < now or row["attempts"] >= MAX_ATTEMPTS:
+        return False
+    if len(code) == 6 and hmac.compare_digest(row["code_hash"], _code_hash(telegram_id, code)):
+        conn.execute("DELETE FROM codes WHERE telegram_id = ?", (telegram_id,))
+        return True
+    conn.execute("UPDATE codes SET attempts = attempts + 1 WHERE telegram_id = ?", (telegram_id,))
+    return False
+
+
+class Throttle:
+    """At most `limit` events per key in `window` seconds (in memory: resets on restart)."""
+
+    def __init__(self, limit: int, window: int) -> None:
+        self.limit, self.window, self.events = limit, window, {}
+
+    def blocked(self, key: str) -> bool:
+        now = time.time()
+        recent = [t for t in self.events.get(key, []) if now - t < self.window]
+        self.events[key] = recent
+        return len(recent) >= self.limit
+
+    def hit(self, key: str) -> None:
+        self.events.setdefault(key, []).append(time.time())
+
+    def clear(self, key: str) -> None:
+        self.events.pop(key, None)
+
+
+# ------------------------------------------------------------------ first start
+
+def seed_apps() -> None:
+    """On the first start, register the apps found next to the hub (this Pi's layout)."""
+    if not settings.seed_apps:
+        return
+    with db() as conn:
+        if conn.execute("SELECT 1 FROM apps LIMIT 1").fetchone():
+            return
+        candidates = [
+            ("mini-pineapple", "Mini Pineapple", "🍍", "Baby tracker: care, health, photos, calendar, finance",
+             "http://127.0.0.1:8000", BASE_DIR, "mini-pineapple"),
+            ("diet", "Pieapple Diet", "🥗", "Meal plan, recipes, groceries and diet tracking",
+             "http://127.0.0.1:8001", BASE_DIR.parent / "pieapple-diet-bot", "user:pieapple-diet-web, pieappledietbot"),
+        ]
+        for pos, (slug, name, icon, desc, upstream, folder, services) in enumerate(candidates):
+            if not folder.is_dir():
+                continue
+            secret = secrets.token_hex(24)
+            conn.execute(
+                "INSERT INTO apps (slug, name, icon, description, upstream, folder, services, secret, position) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                (slug, name, icon, desc, upstream, str(folder), services, secret, pos))
+            try:
+                write_env(str(folder), "HUB_SECRET", secret)
+            except (EnvError, OSError):
+                pass
+            if not get_setting(conn, "login_app"):
+                set_setting(conn, "login_app", slug)
+            log_activity(conn, "hub", f"Registered app {name}")
+        _seed_users(conn)
+
+
+def _env_ids(folder: Path, *keys: str) -> set[int]:
+    values = dotenv_values(folder / ".env") if (folder / ".env").exists() else {}
+    ids = set()
+    for key in keys:
+        for part in (values.get(key) or "").replace(" ", "").split(","):
+            if part.isdigit():  # private chats only: group ids are negative
+                ids.add(int(part))
+    return ids
+
+
+def _seed_users(conn) -> None:
+    """Give hub access to the people the apps' bots already allow, for the apps they already use."""
+    if conn.execute("SELECT 1 FROM users LIMIT 1").fetchone():
+        return
+    wanted: dict[int, set[str]] = {}
+    if get_app(conn, "mini-pineapple"):
+        ids = _env_ids(BASE_DIR, "TELEGRAM_ALLOWED_CHAT_IDS")
+        try:
+            baby = sqlite3.connect(BASE_DIR / "data" / "baby.db")
+            ids |= {r[0] for r in baby.execute(
+                "SELECT chat_id FROM telegram_chat WHERE approved = 1 AND role = 'parent' AND chat_id > 0")}
+            baby.close()
+        except sqlite3.Error:
+            pass
+        for tid in ids:
+            wanted.setdefault(tid, set()).add("mini-pineapple")
+    diet = get_app(conn, "diet")
+    if diet:
+        for tid in _env_ids(Path(diet["folder"]), "OWNER_TELEGRAM_ID", "EXTRA_TELEGRAM_IDS"):
+            wanted.setdefault(tid, set()).add("diet")
+    for tid, slugs in sorted(wanted.items()):
+        cur = conn.execute("INSERT INTO users (telegram_id) VALUES (?)", (tid,))
+        set_grants(conn, cur.lastrowid, slugs)
+    if wanted:
+        log_activity(conn, "hub", f"Added {len(wanted)} person(s) already allowed by the apps' bots")
+
+
+async def refresh_from_telegram() -> None:
+    """Fill in missing bot usernames and people's names (best effort, at startup)."""
+    with db() as conn:
+        apps = [dict(a) for a in list_apps(conn) if not a["bot_username"]]
+        login = get_app(conn, get_setting(conn, "login_app"))
+        nameless = [u["telegram_id"] for u in conn.execute("SELECT telegram_id FROM users WHERE name = ''")]
+    for app in apps:
+        try:
+            bot = await telegram(read_env(app["folder"], app["token_key"]), "getMe")
+        except TelegramError:
+            continue
+        with db() as conn:
+            conn.execute("UPDATE apps SET bot_username = ? WHERE slug = ?", (bot.get("username", ""), app["slug"]))
+    if not login or not nameless:
+        return
+    token = read_env(login["folder"], login["token_key"])
+    for tid in nameless:
+        try:
+            chat = await telegram(token, "getChat", chat_id=tid)
+        except TelegramError:
+            continue
+        name = " ".join(x for x in (chat.get("first_name"), chat.get("last_name")) if x) or chat.get("username", "")
+        with db() as conn:
+            conn.execute("UPDATE users SET name = ? WHERE telegram_id = ? AND name = ''", (name[:80], tid))

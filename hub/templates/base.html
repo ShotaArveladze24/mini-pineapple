@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>{% block title %}Pineapple apps{% endblock %} · 🍍</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🍍</text></svg>">
+  <link rel="stylesheet" href="/hub/static/hub.css?v=1">
+</head>
+<body>
+{% if me %}
+<header class="top">
+  <a class="brand" href="/hub">🍍 <span>Apps</span></a>
+  <span class="grow"></span>
+  {% if me.admin %}<a class="link" href="/hub/admin" {{ 'aria-current=page' if path.startswith('/hub/admin') }}>⚙️ Admin</a>{% endif %}
+  <span class="muted small hide-sm">{{ me.name or me.telegram_id }}</span>
+  <a class="link" href="/hub/logout">Log out</a>
+</header>
+{% endif %}
+<main class="wrap {% block wrapclass %}{% endblock %}">
+  {% if flash %}<p class="flash {{ flash.kind }}" role="status">{{ flash.message }}</p>{% endif %}
+  {% block content %}{% endblock %}
+</main>
+</body>
+</html>

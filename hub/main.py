@@ -1,0 +1,357 @@
+"""Pineapple Hub web app.
+
+Run on the Pi (see deploy/hub-install.sh):
+    .venv/bin/uvicorn hub.main:app --host 127.0.0.1 --port 8100 --proxy-headers
+"""
+
+import asyncio
+import logging
+import secrets
+from contextlib import asynccontextmanager
+from datetime import datetime
+from pathlib import Path
+from typing import Annotated
+
+from fastapi import FastAPI, Form, HTTPException, Request
+from fastapi.responses import HTMLResponse, RedirectResponse, Response
+from fastapi.staticfiles import StaticFiles
+from fastapi.templating import Jinja2Templates
+from starlette.middleware.sessions import SessionMiddleware
+
+from hub import core, proxy
+from hub.core import db, settings
+
+logging.getLogger("httpx").setLevel(logging.WARNING)  # httpx logs request URLs, which contain bot tokens
+log = logging.getLogger("hub")
+
+HERE = Path(__file__).parent
+templates = Jinja2Templates(directory=str(HERE / "templates"))
+
+admin_throttle = core.Throttle(limit=5, window=15 * 60)    # wrong Admin passwords per IP
+code_throttle = core.Throttle(limit=10, window=15 * 60)    # code requests per IP
+verify_throttle = core.Throttle(limit=20, window=15 * 60)  # code attempts per IP
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    core.init_db()
+    core.seed_apps()
+    if not settings.admin_password:
+        log.warning("No Admin password: set HUB_ADMIN_PASSWORD (or APP_PASSWORD) in .env")
+    app.state.http = getattr(app.state, "http", None) or proxy.make_client()
+    refresh = asyncio.create_task(core.refresh_from_telegram())
+    yield
+    refresh.cancel()
+    await app.state.http.aclose()
+
+
+app = FastAPI(title="Pineapple Hub", lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
+
+
+# ------------------------------------------------------------------ helpers
+
+def go(url: str) -> RedirectResponse:
+    return RedirectResponse(url, status_code=303)
+
+
+def client_ip(request: Request) -> str:
+    return request.client.host if request.client else "?"
+
+
+def csrf_token(request: Request) -> str:
+    token = request.session.get("csrf")
+    if not token:
+        token = secrets.token_urlsafe(24)
+        request.session["csrf"] = token
+    return token
+
+
+def check_csrf(request: Request, sent: str) -> None:
+    expected = request.session.get("csrf", "")
+    if not expected or not secrets.compare_digest(str(sent), expected):
+        raise HTTPException(403, "Your session expired. Reload the page and try again.")
+
+
+def identity(request: Request) -> dict | None:
+    """Who is logged in, re-read from the database on every request (so changes apply at once)."""
+    with db() as conn:
+        if request.session.get("admin"):
+            tid = core.get_setting(conn, "admin_telegram_id")
+            return {"admin": True, "uid": None, "telegram_id": int(tid) if tid.isdigit() else 0,
+                    "name": core.get_setting(conn, "admin_name", "Admin") or "Admin",
+                    "apps": {a["slug"] for a in core.list_apps(conn, enabled_only=True)}}
+        uid = request.session.get("uid")
+        user = core.get_user(conn, uid) if uid else None
+        if not user or not user["active"]:
+            return None
+        return {"admin": False, "uid": user["id"], "telegram_id": user["telegram_id"], "name": user["name"],
+                "apps": core.user_app_slugs(conn, user), "last_app": user["last_app"]}
+
+
+def render(request: Request, name: str, status_code: int = 200, **ctx) -> HTMLResponse:
+    if "me" not in ctx:
+        ctx["me"] = identity(request)
+    ctx.update(csrf=csrf_token(request), flash=request.session.pop("flash", None), path=request.url.path)
+    return templates.TemplateResponse(request, name, ctx, status_code=status_code)
+
+
+def flash(request: Request, message: str, kind: str = "ok") -> None:
+    request.session["flash"] = {"message": message, "kind": kind}
+
+
+def safe_next(value: str | None) -> str:
+    if value and value.startswith("/") and not value.startswith("//") and "\\" not in value:
+        return value
+    return ""
+
+
+def enter_app(request: Request, me: dict, slug: str) -> None:
+    request.session["app"] = slug
+    if me.get("uid"):
+        with db() as conn:
+            conn.execute("UPDATE users SET last_app = ? WHERE id = ?", (slug, me["uid"]))
+
+
+def after_login(request: Request) -> RedirectResponse:
+    nxt = safe_next(request.session.pop("next", ""))
+    me = identity(request)
+    last = me.get("last_app") if me else None
+    if me and last in me["apps"]:
+        request.session["app"] = last
+    elif me and len(me["apps"]) == 1:
+        request.session["app"] = next(iter(me["apps"]))
+    if nxt.startswith("/hub/open/") or (nxt and request.session.get("app")):
+        return go(nxt)
+    if me and len(me["apps"]) == 1:
+        return go("/")  # only one app: straight in
+    return go("/hub")
+
+
+# ------------------------------------------------------------------ login
+
+@app.get("/hub/login")
+def login_page(request: Request):
+    if identity(request):
+        return go("/hub")
+    with db() as conn:
+        login_app = core.get_app(conn, core.get_setting(conn, "login_app"))
+    return render(request, "login.html", me=None, step="id", bot=login_app["bot_username"] if login_app else "",
+                  telegram_ready=bool(login_app), tid=request.cookies.get("hub_tid", ""),
+                  admin_mode=request.query_params.get("admin") == "1")
+
+
+@app.post("/hub/login/code")
+async def login_code(request: Request, telegram_id: Annotated[str, Form()] = "", csrf: Annotated[str, Form()] = ""):
+    check_csrf(request, csrf)
+    tid_text = "".join(ch for ch in telegram_id if ch.isdigit())
+    if not tid_text:
+        flash(request, "Type your Telegram ID: it is a number.", "error")
+        return go("/hub/login")
+    tid = int(tid_text)
+    ip = client_ip(request)
+    if code_throttle.blocked(ip):
+        flash(request, "Too many requests. Try again in 15 minutes.", "error")
+        return go("/hub/login")
+    code_throttle.hit(ip)
+    with db() as conn:
+        user = core.user_by_telegram(conn, tid)
+        login_app = core.get_app(conn, core.get_setting(conn, "login_app"))
+        code = core.new_code(conn, tid) if user and user["active"] and login_app else None
+    request.session["pending_tid"] = tid
+    if code and login_app:
+        token = core.read_env(login_app["folder"], login_app["token_key"])
+        try:
+            await core.telegram(token, "sendMessage", chat_id=tid, text=(
+                f"🔐 Your Pineapple login code: {code}\n\nIt works for 10 minutes. "
+                "If you did not try to log in, ignore this message."))
+        except core.TelegramError as err:
+            with db() as conn:
+                core.log_activity(conn, f"telegram:{tid}", "Login code not delivered: "
+                                  + core.explain_send_error(err, login_app["bot_username"]))
+    elif user is None:
+        with db() as conn:
+            core.log_activity(conn, f"telegram:{tid}", f"Login attempt with an ID that has no access (from {ip})")
+    response = go("/hub/login/verify")
+    response.set_cookie("hub_tid", str(tid), max_age=365 * 86400, httponly=True, samesite="lax",
+                        secure=settings.cookie_secure)
+    return response
+
+
+@app.get("/hub/login/verify")
+def verify_page(request: Request):
+    if not request.session.get("pending_tid"):
+        return go("/hub/login")
+    with db() as conn:
+        login_app = core.get_app(conn, core.get_setting(conn, "login_app"))
+    return render(request, "login.html", me=None, step="code", tid=request.session["pending_tid"],
+                  bot=login_app["bot_username"] if login_app else "", telegram_ready=True)
+
+
+@app.post("/hub/login/verify")
+def verify(request: Request, code: Annotated[str, Form()] = "", csrf: Annotated[str, Form()] = ""):
+    check_csrf(request, csrf)
+    tid = request.session.get("pending_tid")
+    if not tid:
+        return go("/hub/login")
+    ip = client_ip(request)
+    if verify_throttle.blocked(ip):
+        flash(request, "Too many attempts. Try again in 15 minutes.", "error")
+        return go("/hub/login/verify")
+    with db() as conn:
+        user = core.user_by_telegram(conn, tid)
+        ok = bool(user and user["active"]) and core.check_code(conn, tid, code)
+        if ok:
+            now = datetime.now().isoformat(timespec="seconds")
+            conn.execute("UPDATE users SET last_login_at = ?, verified_at = COALESCE(verified_at, ?) WHERE id = ?",
+                         (now, now, user["id"]))
+            core.log_activity(conn, f"telegram:{tid}", f"{user['name'] or tid} logged in")
+    if not ok:
+        verify_throttle.hit(ip)
+        flash(request, "That code is not right or has expired. Check Telegram, or ask for a new code.", "error")
+        return go("/hub/login/verify")
+    nxt = request.session.get("next", "")
+    request.session.clear()
+    request.session.update(uid=user["id"], next=nxt)
+    return after_login(request)
+
+
+@app.post("/hub/login/admin")
+async def login_admin(request: Request, password: Annotated[str, Form()] = "", csrf: Annotated[str, Form()] = ""):
+    check_csrf(request, csrf)
+    ip = client_ip(request)
+    if admin_throttle.blocked(ip):
+        flash(request, "Too many attempts. Try again in 15 minutes.", "error")
+        return go("/hub/login?admin=1")
+    if settings.admin_password and secrets.compare_digest(password.encode(), settings.admin_password.encode()):
+        admin_throttle.clear(ip)
+        nxt = request.session.get("next", "")
+        request.session.clear()
+        request.session.update(admin=True, next=nxt)
+        with db() as conn:
+            core.log_activity(conn, "admin", f"Admin logged in (from {ip})")
+        return after_login(request)
+    admin_throttle.hit(ip)
+    await asyncio.sleep(1)
+    flash(request, "Wrong password.", "error")
+    return go("/hub/login?admin=1")
+
+
+@app.get("/hub/logout")
+def logout(request: Request):
+    request.session.clear()
+    return go("/hub/login")
+
+
+# ------------------------------------------------------------------ picker and switching
+
+@app.get("/hub")
+def picker(request: Request):
+    me = identity(request)
+    if not me:
+        return go("/hub/login")
+    with db() as conn:
+        apps = [a for a in core.list_apps(conn, enabled_only=True) if a["slug"] in me["apps"]]
+    return render(request, "picker.html", me=me, apps=apps, current=request.session.get("app"))
+
+
+@app.get("/hub/open/{slug}")
+@app.get("/hub/open/{slug}/{rest:path}")
+def open_app(request: Request, slug: str, rest: str = ""):
+    """Enter an app (deep links: /hub/open/<app>/<page inside the app>)."""
+    me = identity(request)
+    if not me:
+        request.session["next"] = request.url.path + (f"?{request.url.query}" if request.url.query else "")
+        return go("/hub/login")
+    if slug not in me["apps"]:
+        flash(request, "You do not have access to that app.", "error")
+        return go("/hub")
+    enter_app(request, me, slug)
+    target = "/" + rest.lstrip("/")
+    return go(safe_next(target + (f"?{request.url.query}" if request.url.query else "")) or "/")
+
+
+@app.post("/hub/focus/{slug}")
+def focus(request: Request, slug: str):
+    """Sent by every app page when its tab comes to the front, so several tabs can show different apps."""
+    me = identity(request)
+    if me and slug in me["apps"]:
+        request.session["app"] = slug
+    return Response(status_code=204)
+
+
+@app.get("/hub/healthz")
+def healthz():
+    return {"ok": True}
+
+
+# ------------------------------------------------------------------ errors
+
+@app.exception_handler(HTTPException)
+async def http_error(request: Request, exc: HTTPException):
+    titles = {403: "Request blocked", 404: "Not found"}
+    return render(request, "message.html", status_code=exc.status_code,
+                  title=titles.get(exc.status_code, "Something went wrong"),
+                  detail=exc.detail if isinstance(exc.detail, str) else "")
+
+
+# ------------------------------------------------------------------ admin and static (before the catch-all)
+
+from hub.admin import router as admin_router  # noqa: E402
+
+app.include_router(admin_router)
+app.mount("/hub/static", StaticFiles(directory=str(HERE / "static")), name="hub-static")
+
+
+# ------------------------------------------------------------------ everything else goes to the current app
+
+@app.api_route("/{path:path}", methods=["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+               include_in_schema=False)
+async def to_app(request: Request, path: str):
+    if path == "hub" or path.startswith("hub/"):
+        raise HTTPException(404, "That page does not exist.")
+    me = identity(request)
+    if not me:
+        if request.method == "GET":
+            request.session["next"] = "/" + path + (f"?{request.url.query}" if request.url.query else "")
+            return go("/hub/login")
+        return Response("Not logged in", status_code=401)
+    slug = request.session.get("app")
+    if slug not in me["apps"]:
+        request.session.pop("app", None)
+        if len(me["apps"]) == 1:
+            slug = next(iter(me["apps"]))
+            enter_app(request, me, slug)
+        else:
+            return go("/hub")
+    with db() as conn:
+        target = core.get_app(conn, slug)
+    response = await proxy.forward(request, request.app.state.http, target, me)
+    if response is None:
+        return render(request, "message.html", status_code=502, me=me, title=f"{target['name']} is not responding",
+                      detail="It may be restarting: wait a few seconds and reload. If it lasts, the Admin can "
+                             "check it in the Admin menu.", show_apps=True)
+    return response
+
+
+# Added last so it wraps everything (the session is available everywhere)
+app.add_middleware(
+    SessionMiddleware,
+    secret_key=settings.secret_key,
+    max_age=settings.session_days * 86400,
+    same_site="lax",
+    session_cookie="hub_session",
+    https_only=settings.cookie_secure,
+)
+
+
+@app.middleware("http")
+async def hardening(request: Request, call_next):
+    response = await call_next(request)
+    if request.url.path.startswith("/hub"):
+        response.headers.setdefault("X-Frame-Options", "DENY")
+        response.headers.setdefault("X-Content-Type-Options", "nosniff")
+        response.headers.setdefault("Referrer-Policy", "same-origin")
+        response.headers.setdefault("Cache-Control", "no-store")
+    return response
+
+

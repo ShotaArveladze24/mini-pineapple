@@ -29,6 +29,10 @@ main() {  # wrapped in a function so bash reads the whole script before "git pul
 
   echo "==> Restarting the app"
   sudo systemctl restart mini-pineapple
+  if systemctl --user cat pineapple-hub >/dev/null 2>&1; then
+    echo "==> Restarting Pineapple Hub"
+    systemctl --user restart pineapple-hub
+  fi
   sleep 3
   systemctl is-active --quiet mini-pineapple && echo "==> Running $(git log --oneline -1)" \
     || { echo "!! The app did not start - see: journalctl -u mini-pineapple -n 50"; exit 1; }

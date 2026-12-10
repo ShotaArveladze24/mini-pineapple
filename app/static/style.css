@@ -381,3 +381,4 @@ fieldset.ins-box legend { padding: 0 .3rem; font-weight: 600; }
   .top, .drawer, .todo-tabs, form.filters, .drawer-foot { display: none !important; }
   .card { break-inside: avoid; box-shadow: none; }
 }
+.top-inner .hub-switch { margin-left: auto; text-decoration: none; }

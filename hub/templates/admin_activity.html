@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block title %}Activity · Admin{% endblock %}
+{% block content %}
+{% include "_admin_tabs.html" %}
+<div class="card">
+  {% if rows %}
+  <table>
+    <thead><tr><th>When</th><th>Who</th><th>What</th></tr></thead>
+    <tbody>{% for r in rows %}<tr><td class="small muted" style="white-space:nowrap">{{ r.at[:16] }}</td><td class="small">{{ r.who }}</td><td class="small">{{ r.what }}</td></tr>{% endfor %}</tbody>
+  </table>
+  {% else %}<p class="muted">Nothing yet.</p>{% endif %}
+</div>
+{% endblock %}

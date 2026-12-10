@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block title %}{{ user.name or user.telegram_id }} · Admin{% endblock %}
+{% block content %}
+{% include "_admin_tabs.html" %}
+<p><a href="/hub/admin/users">← People</a></p>
+
+<form class="card" method="post" action="/hub/admin/users/{{ user.id }}">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <h2 style="margin-top:0">{{ user.name or user.telegram_id }}</h2>
+  <p class="muted small">Telegram ID {{ user.telegram_id }} · added {{ user.created_at[:10] }}
+    · {% if user.verified_at %}first login {{ user.verified_at[:10] }}{% else %}never logged in{% endif %}</p>
+  <label for="name">Name</label>
+  <input id="name" name="name" value="{{ user.name }}">
+  <label class="check"><input type="checkbox" name="active" value="1" {{ 'checked' if user.active }}> Can log in</label>
+  <fieldset>
+    <legend>Apps</legend>
+    <label class="check"><input type="checkbox" name="all_apps" value="1" {{ 'checked' if user.all_apps }}> <strong>All apps</strong>, including the ones added later</label>
+    {% for a in apps %}<label class="check"><input type="checkbox" name="apps" value="{{ a.slug }}" {{ 'checked' if a.slug in granted }}> {{ a.icon }} {{ a.name }}{% if not a.enabled %} <span class="pill">disabled</span>{% endif %}</label>{% endfor %}
+  </fieldset>
+  <p><button class="btn primary">Save</button></p>
+</form>
+
+<div class="card">
+  <div class="row">
+    <form method="post" action="/hub/admin/users/{{ user.id }}/message"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="btn">✉️ Send the welcome message again</button></form>
+    <form method="post" action="/hub/admin/users/{{ user.id }}/delete" onsubmit="return confirm('Remove this person from the hub? Their data inside the apps is kept.')"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="btn danger">Remove</button></form>
+  </div>
+</div>
+
+{% if history %}
+<div class="card">
+  <h2 style="margin-top:0">Recent activity</h2>
+  <table>{% for h in history %}<tr><td class="small muted" style="white-space:nowrap">{{ h.at[:16] }}</td><td class="small">{{ h.what }}</td></tr>{% endfor %}</table>
+</div>
+{% endif %}
+{% endblock %}

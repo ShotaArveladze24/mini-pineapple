@@ -35,6 +35,7 @@
   <div class="top-inner">
     <button type="button" class="icon-btn" id="menu-open" aria-controls="drawer" aria-expanded="false" aria-label="Open menu">☰</button>
     <a class="brand" href="/">🍍 Mini Pineapple</a>
+    {% if hub_mode %}<a class="icon-btn hub-switch" href="/hub" title="Switch app" aria-label="Switch app">🔀</a>{% endif %}
   </div>
 </header>
 
@@ -59,7 +60,8 @@
     </nav>
     <div class="drawer-foot">
       <a class="item {{ 'on' if section == 'settings' }}" href="/settings"><span class="ico">⚙️</span>Settings</a>
-      {% if login_enabled %}<a class="item" href="/logout"><span class="ico">🚪</span>Log out</a>{% endif %}
+      {% if hub_mode %}<a class="item" href="/hub"><span class="ico">🔀</span>Apps</a>{% endif %}
+      {% if login_enabled %}<a class="item" href="{{ '/hub/logout' if hub_mode else '/logout' }}"><span class="ico">🚪</span>Log out{% if hub_mode and request.state.hub_user is defined and request.state.hub_user %} <span class="muted small">· {{ request.state.hub_user }}</span>{% endif %}</a>{% endif %}
     </div>
   </div>
 </dialog>

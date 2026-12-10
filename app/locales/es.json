@@ -988,5 +988,10 @@
   "{n} expenses": "{n} gastos",
   "{n} to submit": "{n} por enviar",
   "“Submitted on” and “Reimbursed amount” are used for the matching status.": "“Enviada el” e “Importe reembolsado” se usan para el estado correspondiente.",
-  "Measurements": "Mediciones"
+  "Measurements": "Mediciones",
+  "Apps": "Apps",
+  "Go to the apps page": "Ir a la página de apps",
+  "Log in on the apps page, then choose Mini Pineapple.": "Inicia sesión en la página de apps y luego elige Mini Pineapple.",
+  "Open Mini Pineapple from the apps page": "Abre Mini Pineapple desde la página de apps",
+  "Switch app": "Cambiar de app"
 }

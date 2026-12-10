@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% block title %}Log in{% endblock %}
+{% block wrapclass %}narrow{% endblock %}
+{% block content %}
+<h1 style="margin-top:1.5rem">🍍 Pineapple apps</h1>
+
+{% if step == "code" %}
+<div class="card">
+  <p>We sent a 6-digit code to the Telegram account <strong>{{ tid }}</strong>{% if bot %}, in the chat with <strong>@{{ bot }}</strong>{% endif %}.</p>
+  <form method="post" action="/hub/login/verify">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <label for="code">Code</label>
+    <input id="code" name="code" class="code" inputmode="numeric" autocomplete="one-time-code" maxlength="7" required autofocus>
+    <p style="margin-top:1rem"><button class="btn primary block">Log in</button></p>
+  </form>
+  <p class="hint">No code? It arrives only if the Admin has given this Telegram ID access{% if bot %} and you have pressed Start in @{{ bot }}{% endif %}. You can ask for a new one after a minute.</p>
+  <p class="row"><a href="/hub/login">← Use another ID</a></p>
+</div>
+
+{% elif admin_mode %}
+<div class="card">
+  <h2 style="margin-top:0">Admin</h2>
+  <form method="post" action="/hub/login/admin">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <label for="password">Password</label>
+    <input id="password" type="password" name="password" autocomplete="current-password" required autofocus>
+    <p style="margin-top:1rem"><button class="btn primary block">Log in as Admin</button></p>
+  </form>
+  <p><a href="/hub/login">← Log in with Telegram</a></p>
+</div>
+
+{% else %}
+<div class="card">
+  {% if telegram_ready %}
+  <form method="post" action="/hub/login/code">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <label for="tid">Your Telegram ID</label>
+    <input id="tid" name="telegram_id" inputmode="numeric" autocomplete="username" value="{{ tid }}" placeholder="123456789" required {{ 'autofocus' if not tid }}>
+    <p class="hint">A number, not your @username.{% if bot %} Don't know it? Send /id to @{{ bot }}.{% endif %}</p>
+    <p style="margin-top:1rem"><button class="btn primary block">Send me a code on Telegram</button></p>
+  </form>
+  {% else %}
+  <p>Logging in with Telegram is not set up yet. The Admin must choose a bot in Admin → Settings.</p>
+  {% endif %}
+</div>
+<p class="or"><a href="/hub/login?admin=1">Admin login</a></p>
+{% endif %}
+{% endblock %}

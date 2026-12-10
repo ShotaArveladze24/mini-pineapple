@@ -34,7 +34,7 @@ templates.env.globals.update(
     CATEGORIES=svc.CATEGORIES, KINDS=svc.KINDS, REMIND_OPTIONS=svc.REMIND_OPTIONS, TODO_NO_REMINDER=todo.NO_REMINDER,
     google_url=cal_export.google_url, whatsapp_url=cal_export.whatsapp_url,
     embed_url=svc.embed_url, humanize=svc.humanize_delta, age_str=svc.age_str,
-    login_enabled=bool(settings.app_password),
+    login_enabled=bool(settings.app_password) or bool(settings.hub_secret), hub_mode=bool(settings.hub_secret),
     vx_status=vx.status, vx_labels=vx.STATUS_LABELS, vx_categories=vx.CATEGORY_LABELS, vx_days=vx.days_text,
 )
 templates.env.filters["d"] = lambda v: v.strftime("%d/%m/%Y") if v else ""
@@ -73,6 +73,8 @@ def get_or_404(s: Session, model, obj_id):
 
 @router.get("/login")
 def login_page(request: Request):
+    if settings.hub_secret:
+        return go("/hub/login")
     return render(request, "login.html", error="")
 
 
@@ -83,6 +85,9 @@ MAX_FAILURES, WINDOW_SECONDS = 5, 15 * 60
 @router.post("/login")
 async def login(request: Request, password: Annotated[str, Form()] = ""):
     import time
+
+    if settings.hub_secret:
+        return go("/hub/login")
 
     ip = request.client.host if request.client else "?"
     recent = [t for t in _failed_logins.get(ip, []) if time.time() - t < WINDOW_SECONDS]
@@ -101,7 +106,7 @@ async def login(request: Request, password: Annotated[str, Form()] = ""):
 @router.get("/logout")
 def logout(request: Request):
     request.session.clear()
-    return go("/login")
+    return go("/hub/logout" if settings.hub_secret else "/login")
 
 
 @router.get("/healthz")

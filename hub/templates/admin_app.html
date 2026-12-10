@@ -1,0 +1,79 @@
+{% extends "base.html" %}
+{% block title %}{{ app.name if app else 'New app' }} · Admin{% endblock %}
+{% block content %}
+{% include "_admin_tabs.html" %}
+<p><a href="/hub/admin/apps">← Apps</a></p>
+{% set new = is_new or not app or not app.secret %}
+
+{% if not new %}
+<div class="card">
+  <h2 style="margin-top:0">{{ app.icon }} {{ app.name }}</h2>
+  <p>{% if status.up %}<span class="pill ok">running</span>{% else %}<span class="pill bad">not responding</span>{% endif %}
+    {% if status.protected %}<span class="pill ok">hub only</span>{% elif status.up %}<span class="pill bad">open without the hub</span>{% endif %}
+    {% if secret_written %}<span class="pill ok">link key in .env</span>{% else %}<span class="pill bad">link key not in .env</span>{% endif %}</p>
+  <div class="row">
+    <form method="post" action="/hub/admin/apps/{{ slug }}/restart"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="btn" {{ 'disabled' if not app.services }}>🔄 Restart</button></form>
+    <a class="btn" href="/hub/open/{{ slug }}/">Open ↗</a>
+  </div>
+  {% if app.services %}<p class="hint">Restarts: {{ app.services }}</p>{% endif %}
+</div>
+
+<form class="card" method="post" action="/hub/admin/apps/{{ slug }}/token">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <h2 style="margin-top:0">🤖 Telegram bot</h2>
+  <p>{% if token %}Current bot: {% if app.bot_username %}<strong>@{{ app.bot_username }}</strong>{% endif %} <code>{{ token }}</code>{% else %}<span class="muted">No token in the app's .env yet.</span>{% endif %}</p>
+  <label for="token">New token from @BotFather</label>
+  <input id="token" name="token" type="password" autocomplete="off" spellcheck="false" placeholder="123456789:AA…">
+  <p class="hint">Checked with Telegram, then saved only in <code>{{ app.folder or '?' }}/.env</code> as <code>{{ app.token_key }}</code> — never shown again in full. Restart the app afterwards.</p>
+  <div class="row" style="margin-top:.6rem">
+    <button class="btn primary">Save the token</button>
+  </div>
+</form>
+<form method="post" action="/hub/admin/apps/{{ slug }}/check-bot" style="margin:-.5rem 0 1rem"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="btn small" {{ 'disabled' if not token }}>Check the current bot</button></form>
+{% endif %}
+
+<form class="card" method="post" action="{{ '/hub/admin/apps/new' if new else '/hub/admin/apps/' ~ slug }}">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <h2 style="margin-top:0">{{ 'New app' if new else 'Settings' }}</h2>
+  {% if new %}
+  <label for="slug">Short name</label>
+  <input id="slug" name="slug" value="{{ app.slug if app else '' }}" pattern="[a-z0-9][a-z0-9\-]*" placeholder="garden" required>
+  <p class="hint">Small letters, digits and -. Used in links: /hub/open/<em>short-name</em>/. Cannot be changed later.</p>
+  {% endif %}
+  <div class="row" style="align-items:flex-start">
+    <div style="flex:0 0 5rem"><label for="icon">Icon</label><input id="icon" name="icon" value="{{ app.icon if app else '🧩' }}"></div>
+    <div style="flex:1 1 12rem"><label for="name">Name</label><input id="name" name="name" value="{{ app.name if app else '' }}" required></div>
+  </div>
+  <label for="description">Description</label>
+  <input id="description" name="description" value="{{ app.description if app else '' }}">
+  <label for="upstream">Local address</label>
+  <input id="upstream" name="upstream" value="{{ app.upstream if app else 'http://127.0.0.1:8002' }}" required>
+  <p class="hint">Where the app listens on the Pi. Each app needs its own port.</p>
+  <label for="folder">Folder on the Pi</label>
+  <input id="folder" name="folder" value="{{ app.folder if app else '' }}" placeholder="/home/ciccunitt/my-app">
+  <p class="hint">Its <code>.env</code> receives the bot token and the link key.</p>
+  <label for="token_key">Name of the token setting in .env</label>
+  <input id="token_key" name="token_key" value="{{ app.token_key if app else 'TELEGRAM_BOT_TOKEN' }}">
+  <label for="services">Services to restart</label>
+  <input id="services" name="services" value="{{ app.services if app else '' }}" placeholder="user:my-app-web, my-app-bot">
+  <p class="hint">systemd services, comma separated. <code>user:</code> = a service of the Pi user (no password needed).</p>
+  <label for="position">Order</label>
+  <input id="position" name="position" type="number" value="{{ app.position if app else 0 }}">
+  <label class="check"><input type="checkbox" name="enabled" value="1" {{ 'checked' if not app or app.enabled }}> Shown to users</label>
+  <label class="check"><input type="checkbox" name="floating_button" value="1" {{ 'checked' if app and app.floating_button }}> Add a floating ⇄ button to switch app (for apps without their own 🔀 Apps button)</label>
+  <p style="margin-top:.75rem"><button class="btn primary">{{ 'Add the app' if new else 'Save' }}</button></p>
+</form>
+
+{% if not new %}
+<div class="card">
+  <h2 style="margin-top:0">Access and link key</h2>
+  <div class="row">
+    <form method="post" action="/hub/admin/apps/{{ slug }}/grant-all"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="btn">👥 Give every user access</button></form>
+    <form method="post" action="/hub/admin/apps/{{ slug }}/secret"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="btn">🔑 Write the link key to .env</button></form>
+    <form method="post" action="/hub/admin/apps/{{ slug }}/secret" onsubmit="return confirm('Make a new link key? The app must be restarted, until then it refuses the hub.')"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="renew" value="1"><button class="btn">New link key</button></form>
+  </div>
+  <p class="hint">The link key (<code>HUB_SECRET</code>) proves to the app that a request comes from this hub, which tells it who is logged in.</p>
+  <form method="post" action="/hub/admin/apps/{{ slug }}/delete" onsubmit="return confirm('Remove {{ app.name }} from the hub? The app and its data stay on the Pi.')" style="margin-top:1rem"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="btn danger small">Remove from the hub</button></form>
+</div>
+{% endif %}
+{% endblock %}

@@ -166,9 +166,19 @@ bash deploy/backup.sh                  # backup DB + photos to ./backups
 
 > Only one copy of the bot can run per token. Stop the app on your PC before starting it on the Pi (and the old `babybot` project if it uses the same token).
 
-## Remote access
+## Remote access and the other apps (Pineapple Hub)
 
-The web app is meant for your home network. To reach it from outside, use [Tailscale](https://tailscale.com/) on the Pi and your phone rather than opening ports on your router. The Telegram bot works from anywhere without this.
+On the Pi, Mini Pineapple runs behind **Pineapple Hub** (`hub/`), which gives all the apps on the Pi — Mini Pineapple,
+[Pieapple Diet](https://github.com/ShotaArveladze24/pieapple-diet-bot) and the next ones — one public address (Tailscale
+Funnel) and one login:
+
+- people log in with their **Telegram ID** and a code the bot sends them; the Admin with the password (`APP_PASSWORD`,
+  or `HUB_ADMIN_PASSWORD` if set);
+- after logging in they choose an app; the **🔀** button (top right, and Apps in the menu) switches app;
+- the **Admin menu** (`/hub/admin`) lists the people and the apps each one may open, and holds each app's Telegram bot.
+
+When `HUB_SECRET` is in `.env` (written by the hub), Mini Pineapple accepts only requests coming through the hub; remove it
+to go back to the password login. Install: `bash deploy/hub-install.sh`. Details, and how to add an app: [docs/PLATFORM.md](docs/PLATFORM.md).
 
 ## Running on a PC (for testing)
 
@@ -186,6 +196,7 @@ and Spanish versions to `app/locales/it.json` and `es.json`, then run `.venv\Scr
 ## Project layout
 
 ```
+hub/             Pineapple Hub: login by Telegram ID, app picker, Admin menu, forwarding to the apps (docs/PLATFORM.md)
 app/
   main.py        FastAPI app, starts the bot and the reminder loop
   services.py    all business logic (shared by web and bot)

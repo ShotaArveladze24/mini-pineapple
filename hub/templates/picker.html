@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}Apps{% endblock %}
+{% block content %}
+<h1>Hi{% if me.name %} {{ me.name.split(' ')[0] }}{% endif %} 👋</h1>
+{% if apps %}
+<p class="muted">Choose an app. Inside each app, the <strong>🔀 Apps</strong> button brings you back here.</p>
+<nav class="apps" aria-label="Apps">
+  {% for a in apps %}
+  <a class="tile {{ 'current' if a.slug == current }}" href="/hub/open/{{ a.slug }}/">
+    <span class="ico" aria-hidden="true">{{ a.icon }}</span>
+    <span class="name">{{ a.name }}</span>
+    {% if a.description %}<span class="desc">{{ a.description }}</span>{% endif %}
+  </a>
+  {% endfor %}
+</nav>
+{% else %}
+<div class="card"><p>You don't have access to any app yet. Ask the Admin to give you access.</p></div>
+{% endif %}
+{% if me.admin %}<p style="margin-top:1.5rem"><a class="btn" href="/hub/admin">⚙️ Admin menu</a></p>{% endif %}
+{% endblock %}

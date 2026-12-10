@@ -36,6 +36,9 @@ class Settings:
         # Set to true when the app is served over HTTPS (e.g. behind Cloudflare Tunnel)
         self.cookie_secure = _bool("COOKIE_SECURE", False)
         self.public_url = os.getenv("PUBLIC_URL", "").strip().rstrip("/")
+        # Set by Pineapple Hub (Admin → Apps): when present, only requests coming through the hub are accepted
+        # and the hub's login replaces APP_PASSWORD. Remove it to go back to the password login.
+        self.hub_secret = os.getenv("HUB_SECRET", "").strip()
 
         data_dir = os.getenv("DATA_DIR", "").strip()
         self.data_dir = Path(data_dir) if data_dir else BASE_DIR / "data"

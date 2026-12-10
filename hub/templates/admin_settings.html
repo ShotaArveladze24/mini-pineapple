@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block title %}Login · Admin{% endblock %}
+{% block content %}
+{% include "_admin_tabs.html" %}
+<form class="card" method="post" action="/hub/admin/settings">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <h2 style="margin-top:0">Login codes</h2>
+  <label for="login_app">Bot that sends the login codes</label>
+  <select id="login_app" name="login_app">
+    <option value="">— none (only the Admin can log in) —</option>
+    {% for a in apps %}<option value="{{ a.slug }}" {{ 'selected' if a.slug == values.login_app }}>{{ a.icon }} {{ a.name }}{% if a.bot_username %} · @{{ a.bot_username }}{% endif %}</option>{% endfor %}
+  </select>
+  <p class="hint">Choose a bot everybody has already started: Telegram lets a bot write only to people who pressed Start in it. Sending codes does not disturb the app that uses the same bot.</p>
+
+  <h2>Admin</h2>
+  <label for="admin_name">Admin name</label>
+  <input id="admin_name" name="admin_name" value="{{ values.admin_name }}" placeholder="Admin">
+  <label for="admin_telegram_id">Admin's Telegram ID <span class="muted small">(optional)</span></label>
+  <input id="admin_telegram_id" name="admin_telegram_id" inputmode="numeric" value="{{ values.admin_telegram_id }}">
+  <p class="hint">Passed to the apps when you use them as Admin, so what you do is recorded as yours. The Admin password is <code>HUB_ADMIN_PASSWORD</code> in the hub's .env (by default the same as <code>APP_PASSWORD</code>).</p>
+  <p style="margin-top:.75rem"><button class="btn primary">Save</button></p>
+</form>
+{% endblock %}
