@@ -9,7 +9,8 @@ phone ──https──▶ Tailscale Funnel ──▶ Hub 127.0.0.1:8100 ──�
                                       Admin menu          ──▶ PNC Organizer  127.0.0.1:8002
                                                           ──▶ GitHub Trending 127.0.0.1:8003
                                                           ──▶ World Monitor  127.0.0.1:8004 (Docker)
-                                                          ──▶ next app       127.0.0.1:8005 …
+                                                          ──▶ Tabboz Simulator 127.0.0.1:8005 (static game)
+                                                          ──▶ next app       127.0.0.1:8006 …
 ```
 
 - The hub owns every path under `/hub`. Every other path goes to the app the user is in,
@@ -82,7 +83,7 @@ the people the bots already allow, for the apps they already use:
   `TELEGRAM_ALLOWED_CHAT_IDS`;
 - the diet bot: `OWNER_TELEGRAM_ID` and `EXTRA_TELEGRAM_IDS`.
 
-Apps added to the hub later (`LATER_APPS` in `hub/core.py`: PNC Organizer, GitHub Trending, World Monitor) are
+Apps added to the hub later (`LATER_APPS` in `hub/core.py`: PNC Organizer, GitHub Trending, World Monitor, Tabboz Simulator) are
 registered once, at the first start after their folder appears next to the hub, with a new link
 key in their `.env` and access for the people their bot's `.env` already allows. An app the Admin
 deletes is not added back.
@@ -106,7 +107,7 @@ An app only has to:
 3. read who is logged in from `X-Hub-User` (Telegram ID; `0` = the Admin without a linked
    ID), `X-Hub-Name` (URL-encoded) and `X-Hub-Admin` (`1`/`0`);
 4. show a **🔀 Apps** link to `/hub`, and send "log out" to `/hub/logout`. If it cannot, tick
-   "floating ⇄ button" in the Admin menu instead;
+   "floating 🍍 Hub button" in the Admin menu instead;
 5. optionally, let its Telegram bot answer the people the Admin menu allows: ask
    `GET http://127.0.0.1:8100/hub/api/apps/<app>/telegram-ids` with the header
    `X-Hub-Secret: <its HUB_SECRET>` (about once a minute). The answer is
@@ -116,8 +117,9 @@ An app only has to:
    (`hub_access.py`) do this.
 
 A third-party app that cannot check `X-Hub-Secret` can still sit behind the hub if it listens on
-`127.0.0.1` only, so nothing but the hub reaches it: World Monitor does this
-(see [WORLDMONITOR.md](WORLDMONITOR.md)).
+`127.0.0.1` only, so nothing but the hub reaches it: World Monitor and Tabboz Simulator do this
+(see [WORLDMONITOR.md](WORLDMONITOR.md) and [TABBOZ.md](TABBOZ.md)). Tick the floating 🍍 Hub button for them:
+the hub adds it, in the bottom-left corner, to every page it forwards.
 
 Then add it in Admin → Apps & bots. The hub never forwards its own cookie or a client's
 `X-Hub-*` headers to the apps.

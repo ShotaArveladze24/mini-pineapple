@@ -1,0 +1,12 @@
+# Tabboz Simulator's web build, behind Pineapple Hub on 127.0.0.1:8005.
+# Installed by deploy/tabboz/install.sh (__TB_DIR__ and __SERVE__ are filled in there).
+[Unit]
+Description=Tabboz Simulator (static web build behind Pineapple Hub)
+
+[Service]
+ExecStart=/usr/bin/python3 __SERVE__ __TB_DIR__ 8005
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=default.target

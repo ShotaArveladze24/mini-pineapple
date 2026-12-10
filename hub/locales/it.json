@@ -50,7 +50,7 @@
   "a service of the Pi user (no password needed)": "un servizio dell'utente del Pi (senza password)",
   "Order": "Ordine",
   "Shown to users": "Visibile agli utenti",
-  "Add a floating ⇄ button to switch app (for apps without their own 🔀 Apps button)": "Aggiungi un pulsante mobile ⇄ per cambiare app (per le app senza un proprio pulsante 🔀 App)",
+  "Add a floating 🍍 Hub button back to the apps page (for apps without their own Hub button)": "Aggiungi un pulsante mobile 🍍 Hub per tornare alla pagina delle app (per le app senza un proprio pulsante Hub)",
   "Access and link key": "Accesso e chiave di collegamento",
   "Give every user access": "Dai accesso a tutti gli utenti",
   "Write the link key to .env": "Scrivi la chiave di collegamento nel .env",
@@ -235,5 +235,6 @@
   "Nothing here yet: new apps will appear here when they are available": "Ancora niente: le nuove app compariranno qui quando saranno disponibili",
   "OTHER": "OTHER",
   "Show it inside the 📁 OTHER folder instead of the main apps page": "Mostrala nella cartella 📁 OTHER invece che nella pagina principale delle app",
-  "Who can use which app, apps and their Telegram bots, login, activity": "Chi può usare quale app, app e bot Telegram, accesso, attività"
+  "Who can use which app, apps and their Telegram bots, login, activity": "Chi può usare quale app, app e bot Telegram, accesso, attività",
+  "The 1990s Italian teen-life simulator, in a Windows 98 desktop": "Il simulatore di vita da tamarro anni '90, in un desktop Windows 98"
 }

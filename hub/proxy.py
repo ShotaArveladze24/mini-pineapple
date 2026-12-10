@@ -26,14 +26,22 @@ def _strip_hub_cookies(header: str) -> str:
 
 
 def _switch_button(app) -> bytes:
-    """A floating button back to the app list, for apps without their own 🔀 Apps button."""
+    """A floating "🍍 Hub" button back to the apps page (/hub), for apps without their own Hub button."""
     script = ""
     if app["floating_button"]:
-        script += ('<a href="/hub" title="Switch app" aria-label="Switch app" style="position:fixed;left:12px;bottom:12px;'
-                   "z-index:2147483000;width:44px;height:44px;border-radius:50%;display:flex;align-items:center;"
-                   "justify-content:center;background:#16262b;color:#fff;font:20px/1 system-ui;text-decoration:none;"
-                   'box-shadow:0 2px 8px rgba(0,0,0,.3)">⇄</a>')
+        script += ('<a href="/hub" title="Back to the apps page" aria-label="Back to the apps page" '
+                   'style="position:fixed;left:12px;bottom:12px;z-index:2147483000;height:40px;padding:0 14px;'
+                   "border-radius:20px;display:flex;align-items:center;gap:6px;background:#16262b;color:#fff;"
+                   "font:600 15px/1 system-ui,sans-serif;text-decoration:none;box-shadow:0 2px 8px rgba(0,0,0,.35);"
+                   'opacity:.92">🍍 Hub</a>')
     return script.encode()
+
+
+def _is_page_load(request: Request) -> bool:
+    """True when the browser is opening a page (not a script fetching something). Browsers that do not send
+    Sec-Fetch-Dest count as page loads."""
+    dest = request.headers.get("sec-fetch-dest", "document")
+    return dest in ("document", "iframe", "frame")
 
 
 async def forward(request: Request, client: httpx.AsyncClient, app, identity: dict) -> Response:
@@ -85,12 +93,16 @@ async def forward(request: Request, client: httpx.AsyncClient, app, identity: di
         out_headers.append((k, value))
 
     ctype = r.headers.get("content-type", "")
-    if ctype.startswith("text/html") and not r.headers.get("content-encoding") and request.method != "HEAD":
+    if ctype.startswith("text/html") and not r.headers.get("content-encoding") and request.method != "HEAD" \
+            and _is_page_load(request):
         html = await r.aread()
         await r.aclose()
         snippet = _switch_button(app)
-        idx = html.rfind(b"</body>")
-        html = html[:idx] + snippet + html[idx:] if idx >= 0 else html + snippet
+        idx = html.lower().rfind(b"</body>")
+        # Only full pages get the snippet: an HTML piece a page fetches for itself (e.g. Tabboz's dialog
+        # templates) must reach it unchanged.
+        if idx >= 0:
+            html = html[:idx] + snippet + html[idx:]
         resp = Response(html, status_code=r.status_code)
         resp.raw_headers = [(k, v) for k, v in out_headers if k != b"content-length"] + [
             (b"content-length", str(len(html)).encode())]

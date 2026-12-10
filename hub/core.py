@@ -420,7 +420,7 @@ def seed_apps() -> None:
 
 # Apps added after the first start: registered once at the next start if their folder is there.
 # (slug, name, icon, description, upstream, folder name next to the hub, services, token setting, in OTHER,
-#  floating ⇄ button: for apps without their own Apps button)
+#  floating 🍍 Hub button: for apps without their own Hub button)
 LATER_APPS = [
     ("pnc", "PNC Organizer", "🗂", N_("Team tasks: projects, deadlines, reminders, Eisenhower matrix"),
      "http://127.0.0.1:8002", "pnc-organizer-bot", "user:pnc-organizer-web, user:pnc-organizer-bot", "TASKBOT_TOKEN",
@@ -431,6 +431,9 @@ LATER_APPS = [
     # Third-party app (github.com/koala73/worldmonitor) in Docker, without a bot: deploy/worldmonitor/install.sh
     ("worldmonitor", "World Monitor", "🌍", N_("Live world map: conflicts, disasters, shipping, markets and news"),
      "http://127.0.0.1:8004", "worldmonitor", "user:worldmonitor", "TELEGRAM_BOT_TOKEN", 1, 1),
+    # Third-party game (github.com/andreax79/tabboz, GPL-3.0), a static web build: deploy/tabboz/install.sh
+    ("tabboz", "Tabboz Simulator", "🛵", N_("The 1990s Italian teen-life simulator, in a Windows 98 desktop"),
+     "http://127.0.0.1:8005", "tabboz", "user:tabboz", "TELEGRAM_BOT_TOKEN", 0, 1),
 ]
 
 # Settings in each app's .env that list who its bot allowed before the hub (shown in Admin → Access)

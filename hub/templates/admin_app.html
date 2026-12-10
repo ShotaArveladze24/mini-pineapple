@@ -61,7 +61,7 @@
   <input id="position" name="position" type="number" value="{{ app.position if app else 0 }}">
   <label class="check"><input type="checkbox" name="enabled" value="1" {{ 'checked' if not app or app.enabled }}> Shown to users</label>
   <label class="check"><input type="checkbox" name="in_other" value="1" {{ 'checked' if app and app.in_other }}> Show it inside the 📁 OTHER folder instead of the main apps page</label>
-  <label class="check"><input type="checkbox" name="floating_button" value="1" {{ 'checked' if app and app.floating_button }}> Add a floating ⇄ button to switch app (for apps without their own 🔀 Apps button)</label>
+  <label class="check"><input type="checkbox" name="floating_button" value="1" {{ 'checked' if app and app.floating_button }}> Add a floating 🍍 Hub button back to the apps page (for apps without their own Hub button)</label>
   <p style="margin-top:.75rem"><button class="btn primary">{{ _('Add the app') if new else _('Save') }}</button></p>
 </form>
 

@@ -15,7 +15,7 @@ phone ──▶ Hub (login, Admin → Access) ──▶ 127.0.0.1:8004 ──▶
   `127.0.0.1:8079`.
 - It has no Telegram bot and no accounts of its own: everyone with access sees the same data.
   Panel layout and settings are kept in each browser.
-- The hub adds its floating ⇄ button to World Monitor's pages, to get back to the apps.
+- The hub adds its floating 🍍 Hub button to World Monitor's pages, to get back to the apps page.
 - Licence: GNU AGPL v3. The Pi runs the published code and images without changes.
 
 ## Install on the Raspberry Pi 5
