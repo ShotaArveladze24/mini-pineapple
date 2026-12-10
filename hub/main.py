@@ -18,14 +18,20 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from starlette.middleware.sessions import SessionMiddleware
 
-from hub import core, proxy
+from app.i18n import AutoTranslate
+from hub import core, i18n, proxy
 from hub.core import db, settings
+from hub.i18n import t
 
 logging.getLogger("httpx").setLevel(logging.WARNING)  # httpx logs request URLs, which contain bot tokens
 log = logging.getLogger("hub")
 
 HERE = Path(__file__).parent
 templates = Jinja2Templates(directory=str(HERE / "templates"))
+templates.env.add_extension(AutoTranslate)  # static template text is looked up in hub/locales
+templates.env.filters["tr"] = i18n.t  # texts from the database: translated if in the catalogue, escaped
+templates.env.globals.update(_=i18n.tm, _t=i18n.tm, _js=i18n.js, lang=i18n.get_lang, LANGUAGES=i18n.LANGUAGES,
+                             SHORT_LANG=i18n.SHORT)
 
 admin_throttle = core.Throttle(limit=5, window=15 * 60)    # wrong Admin passwords per IP
 code_throttle = core.Throttle(limit=10, window=15 * 60)    # code requests per IP
@@ -69,7 +75,7 @@ def csrf_token(request: Request) -> str:
 def check_csrf(request: Request, sent: str) -> None:
     expected = request.session.get("csrf", "")
     if not expected or not secrets.compare_digest(str(sent), expected):
-        raise HTTPException(403, "Your session expired. Reload the page and try again.")
+        raise HTTPException(403, t("Your session expired. Reload the page and try again."))
 
 
 def identity(request: Request) -> dict | None:
@@ -145,12 +151,12 @@ async def login_code(request: Request, telegram_id: Annotated[str, Form()] = "",
     check_csrf(request, csrf)
     tid_text = "".join(ch for ch in telegram_id if ch.isdigit())
     if not tid_text:
-        flash(request, "Type your Telegram ID: it is a number.", "error")
+        flash(request, t("Type your Telegram ID: it is a number."), "error")
         return go("/hub/login")
     tid = int(tid_text)
     ip = client_ip(request)
     if code_throttle.blocked(ip):
-        flash(request, "Too many requests. Try again in 15 minutes.", "error")
+        flash(request, t("Too many requests. Try again in 15 minutes."), "error")
         return go("/hub/login")
     code_throttle.hit(ip)
     with db() as conn:
@@ -161,9 +167,9 @@ async def login_code(request: Request, telegram_id: Annotated[str, Form()] = "",
     if code and login_app:
         token = core.read_env(login_app["folder"], login_app["token_key"])
         try:
-            await core.telegram(token, "sendMessage", chat_id=tid, text=(
-                f"🔐 Your Pineapple login code: {code}\n\nIt works for 10 minutes. "
-                "If you did not try to log in, ignore this message."))
+            await core.telegram(token, "sendMessage", chat_id=tid, text=t(
+                "🔐 Your Pineapple login code: {code}\n\nIt works for 10 minutes. "
+                "If you did not try to log in, ignore this message.", code=code))
         except core.TelegramError as err:
             with db() as conn:
                 core.log_activity(conn, f"telegram:{tid}", "Login code not delivered: "
@@ -195,7 +201,7 @@ def verify(request: Request, code: Annotated[str, Form()] = "", csrf: Annotated[
         return go("/hub/login")
     ip = client_ip(request)
     if verify_throttle.blocked(ip):
-        flash(request, "Too many attempts. Try again in 15 minutes.", "error")
+        flash(request, t("Too many attempts. Try again in 15 minutes."), "error")
         return go("/hub/login/verify")
     with db() as conn:
         user = core.user_by_telegram(conn, tid)
@@ -207,7 +213,7 @@ def verify(request: Request, code: Annotated[str, Form()] = "", csrf: Annotated[
             core.log_activity(conn, f"telegram:{tid}", f"{user['name'] or tid} logged in")
     if not ok:
         verify_throttle.hit(ip)
-        flash(request, "That code is not right or has expired. Check Telegram, or ask for a new code.", "error")
+        flash(request, t("That code is not right or has expired. Check Telegram, or ask for a new code."), "error")
         return go("/hub/login/verify")
     nxt = request.session.get("next", "")
     request.session.clear()
@@ -220,7 +226,7 @@ async def login_admin(request: Request, password: Annotated[str, Form()] = "", c
     check_csrf(request, csrf)
     ip = client_ip(request)
     if admin_throttle.blocked(ip):
-        flash(request, "Too many attempts. Try again in 15 minutes.", "error")
+        flash(request, t("Too many attempts. Try again in 15 minutes."), "error")
         return go("/hub/login?admin=1")
     if settings.admin_password and secrets.compare_digest(password.encode(), settings.admin_password.encode()):
         admin_throttle.clear(ip)
@@ -232,7 +238,7 @@ async def login_admin(request: Request, password: Annotated[str, Form()] = "", c
         return after_login(request)
     admin_throttle.hit(ip)
     await asyncio.sleep(1)
-    flash(request, "Wrong password.", "error")
+    flash(request, t("Wrong password."), "error")
     return go("/hub/login?admin=1")
 
 
@@ -263,7 +269,7 @@ def open_app(request: Request, slug: str, rest: str = ""):
         request.session["next"] = request.url.path + (f"?{request.url.query}" if request.url.query else "")
         return go("/hub/login")
     if slug not in me["apps"]:
-        flash(request, "You do not have access to that app.", "error")
+        flash(request, t("You do not have access to that app."), "error")
         return go("/hub")
     enter_app(request, me, slug)
     target = "/" + rest.lstrip("/")
@@ -279,6 +285,15 @@ def focus(request: Request, slug: str):
     return Response(status_code=204)
 
 
+@app.get("/hub/lang/{code}")
+def set_language(request: Request, code: str, next: str = ""):
+    response = go(safe_next(next) or "/hub")
+    if code in i18n.LANGUAGES:
+        response.set_cookie("hub_lang", code, max_age=365 * 86400, httponly=True, samesite="lax",
+                            secure=settings.cookie_secure)
+    return response
+
+
 @app.get("/hub/healthz")
 def healthz():
     return {"ok": True}
@@ -288,9 +303,9 @@ def healthz():
 
 @app.exception_handler(HTTPException)
 async def http_error(request: Request, exc: HTTPException):
-    titles = {403: "Request blocked", 404: "Not found"}
+    titles = {403: t("Request blocked"), 404: t("Not found")}
     return render(request, "message.html", status_code=exc.status_code,
-                  title=titles.get(exc.status_code, "Something went wrong"),
+                  title=titles.get(exc.status_code, t("Something went wrong")),
                   detail=exc.detail if isinstance(exc.detail, str) else "")
 
 
@@ -308,7 +323,7 @@ app.mount("/hub/static", StaticFiles(directory=str(HERE / "static")), name="hub-
                include_in_schema=False)
 async def to_app(request: Request, path: str):
     if path == "hub" or path.startswith("hub/"):
-        raise HTTPException(404, "That page does not exist.")
+        raise HTTPException(404, t("That page does not exist."))
     me = identity(request)
     if not me:
         if request.method == "GET":
@@ -327,9 +342,9 @@ async def to_app(request: Request, path: str):
         target = core.get_app(conn, slug)
     response = await proxy.forward(request, request.app.state.http, target, me)
     if response is None:
-        return render(request, "message.html", status_code=502, me=me, title=f"{target['name']} is not responding",
-                      detail="It may be restarting: wait a few seconds and reload. If it lasts, the Admin can "
-                             "check it in the Admin menu.", show_apps=True)
+        return render(request, "message.html", status_code=502, me=me, title=t("{app} is not responding", app=target["name"]),
+                      detail=t("It may be restarting: wait a few seconds and reload. If it lasts, the Admin can "
+                               "check it in the Admin menu."), show_apps=True)
     return response
 
 
@@ -346,7 +361,11 @@ app.add_middleware(
 
 @app.middleware("http")
 async def hardening(request: Request, call_next):
-    response = await call_next(request)
+    token = i18n.use(i18n.pick(request.cookies.get("hub_lang"), request.headers.get("accept-language")))
+    try:
+        response = await call_next(request)
+    finally:
+        i18n.reset(token)
     if request.url.path.startswith("/hub"):
         response.headers.setdefault("X-Frame-Options", "DENY")
         response.headers.setdefault("X-Content-Type-Options", "nosniff")

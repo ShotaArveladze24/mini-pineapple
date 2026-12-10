@@ -1,12 +1,12 @@
 <!doctype html>
-<html lang="en">
+<html lang="{{ lang() }}">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light dark">
   <title>{% block title %}Pineapple apps{% endblock %} · 🍍</title>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🍍</text></svg>">
-  <link rel="stylesheet" href="/hub/static/hub.css?v=1">
+  <link rel="stylesheet" href="/hub/static/hub.css?v=2">
 </head>
 <body>
 {% if me %}
@@ -22,5 +22,9 @@
   {% if flash %}<p class="flash {{ flash.kind }}" role="status">{{ flash.message }}</p>{% endif %}
   {% block content %}{% endblock %}
 </main>
+<footer class="langs" aria-label="Language">
+  {% for code, label in LANGUAGES.items() %}<a href="/hub/lang/{{ code }}?next={{ path | urlencode }}" lang="{{ code }}"
+     {{ 'aria-current=true' if code == lang() }}>{{ label }}</a>{% endfor %}
+</footer>
 </body>
 </html>

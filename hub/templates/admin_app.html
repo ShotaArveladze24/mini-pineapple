@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}{{ app.name if app else 'New app' }} · Admin{% endblock %}
+{% block title %}{{ app.name if app else _('New app') }} · Admin{% endblock %}
 {% block content %}
 {% include "_admin_tabs.html" %}
 <p><a href="/hub/admin/apps">← Apps</a></p>
@@ -34,7 +34,7 @@
 
 <form class="card" method="post" action="{{ '/hub/admin/apps/new' if new else '/hub/admin/apps/' ~ slug }}">
   <input type="hidden" name="csrf" value="{{ csrf }}">
-  <h2 style="margin-top:0">{{ 'New app' if new else 'Settings' }}</h2>
+  <h2 style="margin-top:0">{{ _('New app') if new else _('Settings') }}</h2>
   {% if new %}
   <label for="slug">Short name</label>
   <input id="slug" name="slug" value="{{ app.slug if app else '' }}" pattern="[a-z0-9][a-z0-9\-]*" placeholder="garden" required>
@@ -61,7 +61,7 @@
   <input id="position" name="position" type="number" value="{{ app.position if app else 0 }}">
   <label class="check"><input type="checkbox" name="enabled" value="1" {{ 'checked' if not app or app.enabled }}> Shown to users</label>
   <label class="check"><input type="checkbox" name="floating_button" value="1" {{ 'checked' if app and app.floating_button }}> Add a floating ⇄ button to switch app (for apps without their own 🔀 Apps button)</label>
-  <p style="margin-top:.75rem"><button class="btn primary">{{ 'Add the app' if new else 'Save' }}</button></p>
+  <p style="margin-top:.75rem"><button class="btn primary">{{ _('Add the app') if new else _('Save') }}</button></p>
 </form>
 
 {% if not new %}
@@ -73,7 +73,7 @@
     <form method="post" action="/hub/admin/apps/{{ slug }}/secret" onsubmit="return confirm('Make a new link key? The app must be restarted, until then it refuses the hub.')"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="renew" value="1"><button class="btn">New link key</button></form>
   </div>
   <p class="hint">The link key (<code>HUB_SECRET</code>) proves to the app that a request comes from this hub, which tells it who is logged in.</p>
-  <form method="post" action="/hub/admin/apps/{{ slug }}/delete" onsubmit="return confirm('Remove {{ app.name }} from the hub? The app and its data stay on the Pi.')" style="margin-top:1rem"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="btn danger small">Remove from the hub</button></form>
+  <form method="post" action="/hub/admin/apps/{{ slug }}/delete" onsubmit="return confirm({{ _js('Remove {app} from the hub? The app and its data stay on the Pi.', app=app.name) }})" style="margin-top:1rem"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="btn danger small">Remove from the hub</button></form>
 </div>
 {% endif %}
 {% endblock %}

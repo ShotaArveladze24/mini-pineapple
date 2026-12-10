@@ -191,7 +191,7 @@ py -3.13 -m venv .venv
 
 **Changing a text or adding a page:** write it in English in the template or in `t("...")` in Python, add the Italian
 and Spanish versions to `app/locales/it.json` and `es.json`, then run `.venv\Scripts\python -m app.i18n_check`
-(it lists anything missing).
+(it lists anything missing). The hub's own texts are in `hub/locales/` (`python -m hub.i18n_check`).
 
 ## Project layout
 

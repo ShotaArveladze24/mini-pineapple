@@ -11,6 +11,7 @@ from fastapi import APIRouter, Form, HTTPException, Request
 
 from hub import core
 from hub.core import db
+from hub.i18n import t
 
 router = APIRouter(prefix="/hub/admin")
 
@@ -26,7 +27,7 @@ def _main():
 def require_admin(request: Request) -> dict:
     me = _main().identity(request)
     if not me or not me["admin"]:
-        raise HTTPException(403, "Only the Admin can open this page.")
+        raise HTTPException(403, t("Only the Admin can open this page."))
     return me
 
 
@@ -63,12 +64,13 @@ async def send_welcome(request: Request, telegram_id: int) -> tuple[bool, str]:
     with db() as conn:
         app, token = login_bot(conn)
     if not app:
-        return False, "No bot is chosen for login codes yet (Admin → Settings)."
+        return False, t("No bot is chosen for login codes yet (Admin → Settings).")
     try:
-        await core.telegram(token, "sendMessage", chat_id=telegram_id, text=(
-            f"👋 You now have access to the Pineapple apps.\n\nOpen {public_url(request)}/hub/login and log in "
-            f"with your Telegram ID: {telegram_id}\nA code will arrive here, in this chat."))
-        return True, "Welcome message delivered on Telegram."
+        await core.telegram(token, "sendMessage", chat_id=telegram_id, text=t(
+            "👋 You now have access to the Pineapple apps.\n\nOpen {url} and log in "
+            "with your Telegram ID: {id}\nA code will arrive here, in this chat.",
+            url=public_url(request) + "/hub/login", id=telegram_id))
+        return True, t("Welcome message delivered on Telegram.")
     except core.TelegramError as err:
         return False, core.explain_send_error(err, app["bot_username"])
 
@@ -113,12 +115,12 @@ async def add_user(request: Request, csrf: Annotated[str, Form()] = "", telegram
     admin_form(request, csrf)
     digits = "".join(ch for ch in telegram_id if ch.isdigit())
     if not digits or len(digits) > 15:
-        flash(request, "The Telegram ID is a number, like 123456789.", "error")
+        flash(request, t("The Telegram ID is a number, like 123456789."), "error")
         return go("/hub/admin/users")
     tid = int(digits)
     with db() as conn:
         if core.user_by_telegram(conn, tid):
-            flash(request, "That Telegram ID is already in the list.", "error")
+            flash(request, t("That Telegram ID is already in the list."), "error")
             return go("/hub/admin/users")
     name = name.strip()[:80] or await telegram_name(tid)
     with db() as conn:
@@ -126,7 +128,7 @@ async def add_user(request: Request, csrf: Annotated[str, Form()] = "", telegram
                            (tid, name, 1 if all_apps else 0))
         core.set_grants(conn, cur.lastrowid, set(apps))
         core.log_activity(conn, "admin", f"Added user {name or tid}")
-    message = f"Added {name or tid}."
+    message = t("Added {name}.", name=name or tid)
     kind = "ok"
     if notify:
         ok, text = await send_welcome(request, tid)
@@ -152,7 +154,7 @@ def bulk_users(request: Request, csrf: Annotated[str, Form()] = "", action: Anno
             conn.executemany("UPDATE users SET active = 0 WHERE id = ?", [(i,) for i in targets])
             text = "are blocked (they are logged out at their next click)"
         else:
-            raise HTTPException(400, "Unknown action")
+            raise HTTPException(400, t("Unknown action"))
         core.log_activity(conn, "admin", f"Bulk {action} on {len(targets)} user(s)")
     flash(request, f"{len(targets)} user(s) {text}.")
     return go("/hub/admin/users")
@@ -161,7 +163,7 @@ def bulk_users(request: Request, csrf: Annotated[str, Form()] = "", action: Anno
 def _user_or_404(conn, user_id: int):
     user = core.get_user(conn, user_id)
     if not user:
-        raise HTTPException(404, "That user does not exist.")
+        raise HTTPException(404, t("That user does not exist."))
     return user
 
 
@@ -187,7 +189,7 @@ def save_user(request: Request, user_id: int, csrf: Annotated[str, Form()] = "",
                      (name.strip()[:80], 1 if active else 0, 1 if all_apps else 0, user_id))
         core.set_grants(conn, user_id, set(apps))
         core.log_activity(conn, "admin", f"Changed access of {name.strip() or user['telegram_id']}")
-    flash(request, "Saved. The change applies at the user's next click.")
+    flash(request, t("Saved. The change applies at the user's next click."))
     return go(f"/hub/admin/users/{user_id}")
 
 
@@ -209,7 +211,7 @@ def delete_user(request: Request, user_id: int, csrf: Annotated[str, Form()] = "
         conn.execute("DELETE FROM users WHERE id = ?", (user_id,))
         conn.execute("DELETE FROM codes WHERE telegram_id = ?", (user["telegram_id"],))
         core.log_activity(conn, "admin", f"Removed user {user['name'] or user['telegram_id']}")
-    flash(request, "User removed. Their data inside the apps is kept.")
+    flash(request, t("User removed. Their data inside the apps is kept."))
     return go("/hub/admin/users")
 
 
@@ -246,10 +248,10 @@ async def apps_page(request: Request):
 def _clean_app_form(form: dict) -> dict:
     upstream = form["upstream"].strip().rstrip("/")
     if not re.match(r"^http://(127\.0\.0\.1|localhost|\[::1\]):\d{2,5}$", upstream):
-        raise ValueError("The address must be a local one, like http://127.0.0.1:8002.")
+        raise ValueError(t("The address must be a local one, like http://127.0.0.1:8002."))
     token_key = form["token_key"].strip() or "TELEGRAM_BOT_TOKEN"
     if not core.ENV_KEY_RE.match(token_key):
-        raise ValueError("The token setting name may contain only capital letters, digits and _.")
+        raise ValueError(t("The token setting name may contain only capital letters, digits and _."))
     folder = form["folder"].strip()
     if folder:
         core.env_path(folder)  # raises EnvError when outside the allowed folder
@@ -278,11 +280,11 @@ async def create_app(request: Request):
     data = {k: str(form.get(k, "")) for k in APP_FIELDS + ("enabled", "floating_button")}
     try:
         if not core.SLUG_RE.match(slug) or slug == "hub":
-            raise ValueError("The short name may contain only small letters, digits and -, like 'garden'.")
+            raise ValueError(t("The short name may contain only small letters, digits and -, like 'garden'."))
         clean = _clean_app_form(data)
         with db() as conn:
             if core.get_app(conn, slug):
-                raise ValueError("Another app already uses that short name.")
+                raise ValueError(t("Another app already uses that short name."))
     except (ValueError, core.EnvError) as err:
         flash(request, str(err), "error")
         return page(request, "admin_app.html", app=data | {"slug": slug}, token="", status=None, slug=slug,
@@ -310,7 +312,7 @@ async def create_app(request: Request):
 def _app_or_404(conn, slug: str):
     app = core.get_app(conn, slug)
     if not app:
-        raise HTTPException(404, "That app does not exist.")
+        raise HTTPException(404, t("That app does not exist."))
     return app
 
 
@@ -346,7 +348,7 @@ async def save_app(request: Request, slug: str):
              clean["token_key"], clean["services"], clean["enabled"], clean["floating_button"], clean["position"],
              slug))
         core.log_activity(conn, "admin", f"Changed app {clean['name']}")
-    flash(request, "Saved.")
+    flash(request, t("Saved."))
     return go(f"/hub/admin/apps/{slug}")
 
 
@@ -358,23 +360,23 @@ async def save_token(request: Request, slug: str, csrf: Annotated[str, Form()] =
     with db() as conn:
         app = _app_or_404(conn, slug)
     if not TOKEN_RE.match(token):
-        flash(request, "That does not look like a bot token from @BotFather (digits, a colon, then letters).",
+        flash(request, t("That does not look like a bot token from @BotFather (digits, a colon, then letters)."),
               "error")
         return go(f"/hub/admin/apps/{slug}")
     try:
         bot = await core.telegram(token, "getMe")
     except core.TelegramError as err:
-        flash(request, f"Telegram did not accept this token: {err}", "error")
+        flash(request, t("Telegram did not accept this token: {error}", error=err), "error")
         return go(f"/hub/admin/apps/{slug}")
     try:
         core.write_env(app["folder"], app["token_key"], token)
     except (core.EnvError, OSError) as err:
-        flash(request, f"The token is valid but could not be saved: {err}", "error")
+        flash(request, t("The token is valid but could not be saved: {error}", error=err), "error")
         return go(f"/hub/admin/apps/{slug}")
     with db() as conn:
         conn.execute("UPDATE apps SET bot_username = ? WHERE slug = ?", (bot.get("username", ""), slug))
         core.log_activity(conn, "admin", f"Changed the Telegram bot of {app['name']} to @{bot.get('username', '')}")
-    flash(request, f"Bot @{bot.get('username', '')} saved in the app's .env. Restart the app to use it.")
+    flash(request, t("Bot @{bot} saved in the app's .env. Restart the app to use it.", bot=bot.get("username", "")))
     return go(f"/hub/admin/apps/{slug}")
 
 
@@ -386,11 +388,11 @@ async def check_bot(request: Request, slug: str, csrf: Annotated[str, Form()] = 
     try:
         bot = await core.telegram(core.read_env(app["folder"], app["token_key"]), "getMe")
     except core.TelegramError as err:
-        flash(request, f"Bot check failed: {err}", "error")
+        flash(request, t("Bot check failed: {error}", error=err), "error")
         return go(f"/hub/admin/apps/{slug}")
     with db() as conn:
         conn.execute("UPDATE apps SET bot_username = ? WHERE slug = ?", (bot.get("username", ""), slug))
-    flash(request, f"The bot works: @{bot.get('username', '')}.")
+    flash(request, t("The bot works: @{bot}.", bot=bot.get("username", "")))
     return go(f"/hub/admin/apps/{slug}")
 
 
@@ -403,11 +405,11 @@ def write_secret(request: Request, slug: str, csrf: Annotated[str, Form()] = "",
         try:
             core.write_env(app["folder"], "HUB_SECRET", secret)
         except (core.EnvError, OSError) as err:
-            flash(request, f"Could not write the link key: {err}", "error")
+            flash(request, t("Could not write the link key: {error}", error=err), "error")
             return go(f"/hub/admin/apps/{slug}")
         conn.execute("UPDATE apps SET secret = ? WHERE slug = ?", (secret, slug))
         core.log_activity(conn, "admin", f"Wrote the link key of {app['name']}")
-    flash(request, "Link key written to the app's .env. Restart the app to apply it.")
+    flash(request, t("Link key written to the app's .env. Restart the app to apply it."))
     return go(f"/hub/admin/apps/{slug}")
 
 
@@ -415,7 +417,7 @@ async def restart_units(units: list[str]) -> list[tuple[str, bool, str]]:
     results = []
     for unit in units:
         if sys.platform.startswith("win"):
-            results.append((unit, False, "Restarting works only on the Pi."))
+            results.append((unit, False, t("Restarting works only on the Pi.")))
             continue
         cmd = ["systemctl", "--user", "restart", unit[5:]] if unit.startswith("user:") else \
             ["sudo", "-n", "systemctl", "restart", unit]
@@ -424,12 +426,13 @@ async def restart_units(units: list[str]) -> list[tuple[str, bool, str]]:
                                                         stderr=asyncio.subprocess.STDOUT)
             out, _ = await asyncio.wait_for(proc.communicate(), timeout=60)
         except (OSError, asyncio.TimeoutError) as err:
-            results.append((unit, False, str(err) or "timed out"))
+            results.append((unit, False, str(err) or t("timed out")))
             continue
         text = out.decode(errors="replace").strip()[-300:]
         if "password is required" in text:
-            text = (f"needs the Pi password. To allow it, run once on the Pi: echo \"$USER ALL=(root) NOPASSWD: "
-                    f"/usr/bin/systemctl restart {unit}\" | sudo tee /etc/sudoers.d/{unit}")
+            text = t("needs the Pi password. To allow it, run once on the Pi: {command}",
+                     command=f"echo \"$USER ALL=(root) NOPASSWD: /usr/bin/systemctl restart {unit}\" | "
+                             f"sudo tee /etc/sudoers.d/{unit}")
         results.append((unit, proc.returncode == 0, text))
     return results
 
@@ -441,7 +444,7 @@ async def restart_app(request: Request, slug: str, csrf: Annotated[str, Form()] 
         app = _app_or_404(conn, slug)
     units = core.parse_services(app["services"])
     if not units:
-        flash(request, "No services are listed for this app.", "error")
+        flash(request, t("No services are listed for this app."), "error")
         return go(f"/hub/admin/apps/{slug}")
     results = await restart_units(units)
     with db() as conn:
@@ -449,9 +452,9 @@ async def restart_app(request: Request, slug: str, csrf: Annotated[str, Form()] 
             f"{u} {'ok' if ok else 'failed'}" for u, ok, _ in results))
     failed = [f"{u}: {text}" for u, ok, text in results if not ok]
     if failed:
-        flash(request, "Not everything restarted. " + " | ".join(failed), "error")
+        flash(request, t("Not everything restarted.") + " " + " | ".join(failed), "error")
     else:
-        flash(request, "Restarted: " + ", ".join(u for u, _, _ in results) + ".")
+        flash(request, t("Restarted: {services}.", services=", ".join(u for u, _, _ in results)))
     return go(f"/hub/admin/apps/{slug}")
 
 
@@ -462,7 +465,7 @@ def grant_all(request: Request, slug: str, csrf: Annotated[str, Form()] = ""):
         app = _app_or_404(conn, slug)
         conn.execute("INSERT OR IGNORE INTO grants (user_id, app_slug) SELECT id, ? FROM users", (slug,))
         core.log_activity(conn, "admin", f"Gave every user access to {app['name']}")
-    flash(request, f"Every user can now open {app['name']}.")
+    flash(request, t("Every user can now open {app}.", app=app["name"]))
     return go(f"/hub/admin/apps/{slug}")
 
 
@@ -493,12 +496,12 @@ def save_settings(request: Request, csrf: Annotated[str, Form()] = "", login_app
     admin_form(request, csrf)
     with db() as conn:
         if login_app and not core.get_app(conn, login_app):
-            raise HTTPException(400, "Unknown app")
+            raise HTTPException(400, t("Unknown app"))
         core.set_setting(conn, "login_app", login_app)
         core.set_setting(conn, "admin_telegram_id", "".join(ch for ch in admin_telegram_id if ch.isdigit()))
         core.set_setting(conn, "admin_name", admin_name.strip()[:80])
         core.log_activity(conn, "admin", "Changed the hub settings")
-    flash(request, "Saved.")
+    flash(request, t("Saved."))
     return go("/hub/admin/settings")
 
 

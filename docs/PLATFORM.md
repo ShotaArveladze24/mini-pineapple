@@ -30,6 +30,10 @@ phone ──https──▶ Tailscale Funnel ──▶ Hub 127.0.0.1:8100 ──�
 - **The Admin** logs in with the password `HUB_ADMIN_PASSWORD` from this repo's `.env`. When
   it is not set, `APP_PASSWORD` is used, the password Mini Pineapple had until now.
   Wrong passwords are limited to 5 every 15 minutes per address.
+- The hub's pages (login, app list, Admin menu) and its Telegram messages are in **English,
+  Italian or Spanish**. They follow the browser's language until someone picks one at the
+  bottom of the page; the choice is remembered in that browser. Texts live in
+  `hub/locales/it.json` and `es.json`; check them with `.venv/bin/python -m hub.i18n_check`.
 
 ## Admin menu (`/hub/admin`)
 

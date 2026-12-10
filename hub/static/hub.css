@@ -70,3 +70,7 @@ code { background: var(--bg); border: 1px solid var(--line); border-radius: 5px;
 details summary { cursor: pointer; font-weight: 600; }
 @media (max-width: 34rem) { .hide-sm { display: none; } }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+.langs { display: flex; justify-content: center; gap: 14px; padding: 18px 12px 28px; font-size: .9rem; }
+.langs a { color: inherit; opacity: .65; text-decoration: none; }
+.langs a[aria-current] { opacity: 1; font-weight: 600; }

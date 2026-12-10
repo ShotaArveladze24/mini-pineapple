@@ -12,7 +12,7 @@
         {% if not a.enabled %}<br><span class="pill">disabled</span>{% endif %}</td>
       <td>{% if st.up %}<span class="pill ok">running</span>{% else %}<span class="pill bad">not responding</span>{% endif %}
         {% if st.protected %}<span class="pill ok">hub only</span>{% elif st.up %}<span class="pill bad" title="Restart the app so it reads its link key">open without the hub</span>{% endif %}</td>
-      <td class="hide-sm small">{% if a.bot_username %}@{{ a.bot_username }}<br>{% endif %}<span class="muted">{{ tokens[a.slug] or 'no token' }}</span>
+      <td class="hide-sm small">{% if a.bot_username %}@{{ a.bot_username }}<br>{% endif %}<span class="muted">{{ tokens[a.slug] or _('no token') }}</span>
         {% if a.slug == login_slug %}<br><span class="pill ok">sends login codes</span>{% endif %}</td>
     </tr>
     {% else %}

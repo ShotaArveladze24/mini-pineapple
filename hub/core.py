@@ -11,6 +11,8 @@ from contextlib import contextmanager
 from pathlib import Path
 
 import httpx
+
+from hub.i18n import N_, t
 from dotenv import dotenv_values
 
 BASE_DIR = Path(__file__).resolve().parent.parent  # the mini-pineapple folder
@@ -203,13 +205,13 @@ class EnvError(Exception):
 def env_path(folder: str) -> Path:
     """The .env of an app folder, refusing anything outside the apps root."""
     if not folder:
-        raise EnvError("No folder set for this app.")
+        raise EnvError(t("No folder set for this app."))
     path = Path(folder).expanduser().resolve()
     root = settings.apps_root
     if path != root and root not in path.parents:
-        raise EnvError(f"The folder must be inside {root}.")
+        raise EnvError(t("The folder must be inside {root}.", root=root))
     if not path.is_dir():
-        raise EnvError("That folder does not exist on this computer.")
+        raise EnvError(t("That folder does not exist on this computer."))
     return path / ".env"
 
 
@@ -229,9 +231,9 @@ _PLAIN = re.compile(r"^[A-Za-z0-9_:\-./@+=]*$")
 def write_env(folder: str, key: str, value: str) -> None:
     """Set KEY=value in the app's .env, keeping every other line. The file stays private (600)."""
     if not ENV_KEY_RE.match(key):
-        raise EnvError("Invalid setting name.")
+        raise EnvError(t("Invalid setting name."))
     if "\n" in value or "\r" in value:
-        raise EnvError("The value cannot contain line breaks.")
+        raise EnvError(t("The value cannot contain line breaks."))
     path = env_path(folder)
     line = f"{key}={value}" if _PLAIN.match(value) else f'{key}="' + value.replace("\\", "\\\\").replace('"', '\\"') + '"'
     lines = path.read_text(encoding="utf-8").splitlines() if path.exists() else []
@@ -273,13 +275,13 @@ class TelegramError(Exception):
 async def telegram(token: str, method: str, **params) -> dict:
     """Calls the Bot API. Error messages never contain the token."""
     if not token:
-        raise TelegramError("No bot token configured.")
+        raise TelegramError(t("No bot token configured."))
     try:
         async with httpx.AsyncClient(timeout=15) as client:
             r = await client.post(f"https://api.telegram.org/bot{token}/{method}", json=params)
         data = r.json()
     except (httpx.HTTPError, ValueError):
-        raise TelegramError("Telegram could not be reached.") from None
+        raise TelegramError(t("Telegram could not be reached.")) from None
     if not data.get("ok"):
         raise TelegramError(str(data.get("description") or "Telegram refused the request.").replace(token, "•••"))
     return data["result"]
@@ -287,10 +289,10 @@ async def telegram(token: str, method: str, **params) -> dict:
 
 def explain_send_error(err: TelegramError, bot_username: str) -> str:
     text = str(err)
-    bot = f"@{bot_username}" if bot_username else "the bot"
+    bot = f"@{bot_username}" if bot_username else t("the bot")
     if "chat not found" in text or "bot can't initiate" in text or "Forbidden" in text:
-        return f"Telegram did not deliver it: this person must first open {bot} on Telegram and press Start."
-    return f"Telegram did not deliver it: {text}"
+        return t("Telegram did not deliver it: this person must first open {bot} on Telegram and press Start.", bot=bot)
+    return t("Telegram did not deliver it: {error}", error=text)
 
 
 # ------------------------------------------------------------------ login codes
@@ -362,10 +364,10 @@ def seed_apps() -> None:
         if conn.execute("SELECT 1 FROM apps LIMIT 1").fetchone():
             return
         candidates = [
-            ("mini-pineapple", "Mini Pineapple", "🍍", "Baby tracker: care, health, photos, calendar, finance",
+            ("mini-pineapple", "Mini Pineapple", "🍍", N_("Baby tracker: care, health, photos, calendar, finance"),
              "http://127.0.0.1:8000", BASE_DIR, "mini-pineapple"),
-            ("diet", "Pieapple Diet", "🥗", "Meal plan, recipes, groceries and diet tracking",
-             "http://127.0.0.1:8001", BASE_DIR.parent / "pieapple-diet-bot", "user:pieapple-diet-web, pieappledietbot"),
+            ("diet", "Pieapple Diet", "🥗", N_("Meal plan, recipes, groceries and diet tracking"),
+             "http://127.0.0.1:8001", BASE_DIR.parent / "pieapple-diet-bot", "user:pieapple-diet-web, user:pieapple-diet-bot"),
         ]
         for pos, (slug, name, icon, desc, upstream, folder, services) in enumerate(candidates):
             if not folder.is_dir():
