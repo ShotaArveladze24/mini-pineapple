@@ -9,7 +9,7 @@ phone ──https──▶ Tailscale Funnel ──▶ Hub 127.0.0.1:8100 ──�
                                       Admin menu          ──▶ PNC Organizer  127.0.0.1:8002
                                                           ──▶ GitHub Trending 127.0.0.1:8003
                                                           ──▶ World Monitor  127.0.0.1:8004 (Docker)
-                                                          ──▶ Tabboz Simulator 127.0.0.1:8005 (static game)
+                                                          ──▶ Game-Anything  127.0.0.1:8005 (static games)
                                                           ──▶ next app       127.0.0.1:8006 …
 ```
 
@@ -83,7 +83,7 @@ the people the bots already allow, for the apps they already use:
   `TELEGRAM_ALLOWED_CHAT_IDS`;
 - the diet bot: `OWNER_TELEGRAM_ID` and `EXTRA_TELEGRAM_IDS`.
 
-Apps added to the hub later (`LATER_APPS` in `hub/core.py`: PNC Organizer, GitHub Trending, World Monitor, Tabboz Simulator) are
+Apps added to the hub later (`LATER_APPS` in `hub/core.py`: PNC Organizer, GitHub Trending, World Monitor, Game-Anything) are
 registered once, at the first start after their folder appears next to the hub, with a new link
 key in their `.env` and access for the people their bot's `.env` already allows. An app the Admin
 deletes is not added back.
@@ -117,8 +117,8 @@ An app only has to:
    (`hub_access.py`) do this.
 
 A third-party app that cannot check `X-Hub-Secret` can still sit behind the hub if it listens on
-`127.0.0.1` only, so nothing but the hub reaches it: World Monitor and Tabboz Simulator do this
-(see [WORLDMONITOR.md](WORLDMONITOR.md) and [TABBOZ.md](TABBOZ.md)). Tick the floating 🍍 Hub button for them:
+`127.0.0.1` only, so nothing but the hub reaches it: World Monitor and Game-Anything do this
+(see [WORLDMONITOR.md](WORLDMONITOR.md) and [GAMEANYTHING.md](GAMEANYTHING.md)). Tick the floating 🍍 Hub button for them:
 the hub adds it, in the bottom-left corner, to every page it forwards.
 
 Then add it in Admin → Apps & bots. The hub never forwards its own cookie or a client's

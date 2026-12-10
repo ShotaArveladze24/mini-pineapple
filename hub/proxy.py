@@ -99,7 +99,7 @@ async def forward(request: Request, client: httpx.AsyncClient, app, identity: di
         await r.aclose()
         snippet = _switch_button(app)
         idx = html.lower().rfind(b"</body>")
-        # Only full pages get the snippet: an HTML piece a page fetches for itself (e.g. Tabboz's dialog
+        # Only full pages get the snippet: an HTML piece a page fetches for itself (e.g. a game's dialog
         # templates) must reach it unchanged.
         if idx >= 0:
             html = html[:idx] + snippet + html[idx:]

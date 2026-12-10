@@ -182,8 +182,8 @@ to go back to the password login. Install: `bash deploy/hub-install.sh`. Details
 
 The hub also opens **🌍 World Monitor** (a live world map, run in Docker): install it with
 `bash deploy/worldmonitor/install.sh`, see [docs/WORLDMONITOR.md](docs/WORLDMONITOR.md).
-It also opens **🛵 Tabboz Simulator** (the 1990s Italian game, as a WebAssembly build served from the Pi): install it with
-`bash deploy/tabboz/install.sh`, see [docs/TABBOZ.md](docs/TABBOZ.md).
+It also opens **🎮 Game-Anything** (16 short learning games, served from the Pi): install them with
+`bash deploy/gameanything/install.sh`, see [docs/GAMEANYTHING.md](docs/GAMEANYTHING.md).
 
 ## Running on a PC (for testing)
 

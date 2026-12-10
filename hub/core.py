@@ -431,9 +431,10 @@ LATER_APPS = [
     # Third-party app (github.com/koala73/worldmonitor) in Docker, without a bot: deploy/worldmonitor/install.sh
     ("worldmonitor", "World Monitor", "🌍", N_("Live world map: conflicts, disasters, shipping, markets and news"),
      "http://127.0.0.1:8004", "worldmonitor", "user:worldmonitor", "TELEGRAM_BOT_TOKEN", 1, 1),
-    # Third-party game (github.com/andreax79/tabboz, GPL-3.0), a static web build: deploy/tabboz/install.sh
-    ("tabboz", "Tabboz Simulator", "🛵", N_("The 1990s Italian teen-life simulator, in a Windows 98 desktop"),
-     "http://127.0.0.1:8005", "tabboz", "user:tabboz", "TELEGRAM_BOT_TOKEN", 0, 1),
+    # Third-party games (github.com/HKUDS/Game-Anything, MIT), static files: deploy/gameanything/install.sh.
+    # serve.py puts its own 🍍 Hub bar above every game, so no floating button
+    ("gameanything", "Game-Anything", "🎮", N_("Learn by playing: 16 short games on science, music, law and more"),
+     "http://127.0.0.1:8005", "game-anything", "user:game-anything", "TELEGRAM_BOT_TOKEN", 0, 0),
 ]
 
 # Settings in each app's .env that list who its bot allowed before the hub (shown in Admin → Access)
