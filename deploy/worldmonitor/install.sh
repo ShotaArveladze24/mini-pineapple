@@ -93,7 +93,10 @@ docker port worldmonitor | grep -q "^8080/tcp -> 127.0.0.1:8004$" \
 # ------------------------------------------------------------------ data refresh
 if [ "$NODE_OK" = 1 ]; then
   say "Installing the data refresh tools (npm ci; the first time this takes several minutes)"
-  nice -n 10 npm ci --no-audit --no-fund --loglevel=error
+  # World Monitor's package-lock.json is written by npm 11 (Node 24); npm 10 (Node 22) rejects it.
+  NPM=(npm)
+  [ "$(npm --version | cut -d. -f1)" -ge 11 ] || NPM=(npx --yes npm@11)
+  nice -n 10 "${NPM[@]}" ci --no-audit --no-fund --loglevel=error
   systemctl --user enable --now worldmonitor-seed.timer >/dev/null
   systemctl --user start --no-block worldmonitor-seed.service
   echo "A data refresh is running in the background (the first one takes 10-30 minutes)."
