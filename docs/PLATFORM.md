@@ -11,9 +11,10 @@ phone ──https──▶ Tailscale Funnel ──▶ Hub 127.0.0.1:8100 ──�
 
 - The hub owns every path under `/hub`. Every other path goes to the app the user is in,
   so each app keeps its own URLs and needs almost no changes.
-- Several people can be logged in at once, each in their own app. The same person can also
-  keep several tabs on different apps: when a tab comes to the front it tells the hub which
-  app it shows.
+- **One app at a time per person.** At every login the person chooses the app to use from the
+  app list; the 🔀 Apps button inside each app brings them back to choose another. The choice
+  is kept on the person, not on the browser, so all their tabs and devices follow it. Different
+  people can use different apps at the same time.
 - `/hub/open/<app>/<page>` opens a page of a given app (useful in bot messages; Mini
   Pineapple's `PUBLIC_URL` is `https://<pi>/hub/open/mini-pineapple`).
 

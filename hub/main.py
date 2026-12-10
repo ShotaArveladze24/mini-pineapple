@@ -85,13 +85,14 @@ def identity(request: Request) -> dict | None:
             tid = core.get_setting(conn, "admin_telegram_id")
             return {"admin": True, "uid": None, "telegram_id": int(tid) if tid.isdigit() else 0,
                     "name": core.get_setting(conn, "admin_name", "Admin") or "Admin",
-                    "apps": {a["slug"] for a in core.list_apps(conn, enabled_only=True)}}
+                    "apps": {a["slug"] for a in core.list_apps(conn, enabled_only=True)},
+                    "current": core.get_setting(conn, "admin_app") or None}
         uid = request.session.get("uid")
         user = core.get_user(conn, uid) if uid else None
         if not user or not user["active"]:
             return None
         return {"admin": False, "uid": user["id"], "telegram_id": user["telegram_id"], "name": user["name"],
-                "apps": core.user_app_slugs(conn, user), "last_app": user["last_app"]}
+                "apps": core.user_app_slugs(conn, user), "current": user["last_app"]}
 
 
 def render(request: Request, name: str, status_code: int = 200, **ctx) -> HTMLResponse:
@@ -111,25 +112,27 @@ def safe_next(value: str | None) -> str:
     return ""
 
 
-def enter_app(request: Request, me: dict, slug: str) -> None:
-    request.session["app"] = slug
-    if me.get("uid"):
-        with db() as conn:
+def enter_app(request: Request, me: dict, slug: str | None) -> None:
+    """The app this person uses now. One app at a time per person: it is stored on the person,
+    not on the browser, so every tab and device of theirs follows it (different people can be in
+    different apps at the same time)."""
+    with db() as conn:
+        if me.get("admin"):
+            core.set_setting(conn, "admin_app", slug or "")
+        else:
             conn.execute("UPDATE users SET last_app = ? WHERE id = ?", (slug, me["uid"]))
 
 
 def after_login(request: Request) -> RedirectResponse:
+    """At every login the person chooses the app to use (a deep link /hub/open/<app> is a choice)."""
     nxt = safe_next(request.session.pop("next", ""))
     me = identity(request)
-    last = me.get("last_app") if me else None
-    if me and last in me["apps"]:
-        request.session["app"] = last
-    elif me and len(me["apps"]) == 1:
-        request.session["app"] = next(iter(me["apps"]))
-    if nxt.startswith("/hub/open/") or (nxt and request.session.get("app")):
+    if me:
+        enter_app(request, me, None)
+    if nxt.startswith("/hub/open/"):
         return go(nxt)
-    if me and len(me["apps"]) == 1:
-        return go("/")  # only one app: straight in
+    if nxt:
+        request.session["next_in_app"] = nxt  # opened after the app is chosen
     return go("/hub")
 
 
@@ -257,7 +260,7 @@ def picker(request: Request):
         return go("/hub/login")
     with db() as conn:
         apps = [a for a in core.list_apps(conn, enabled_only=True) if a["slug"] in me["apps"]]
-    return render(request, "picker.html", me=me, apps=apps, current=request.session.get("app"))
+    return render(request, "picker.html", me=me, apps=apps, current=me["current"])
 
 
 @app.get("/hub/open/{slug}")
@@ -273,16 +276,9 @@ def open_app(request: Request, slug: str, rest: str = ""):
         return go("/hub")
     enter_app(request, me, slug)
     target = "/" + rest.lstrip("/")
+    if target == "/" and not request.url.query:
+        target = request.session.pop("next_in_app", "") or "/"
     return go(safe_next(target + (f"?{request.url.query}" if request.url.query else "")) or "/")
-
-
-@app.post("/hub/focus/{slug}")
-def focus(request: Request, slug: str):
-    """Sent by every app page when its tab comes to the front, so several tabs can show different apps."""
-    me = identity(request)
-    if me and slug in me["apps"]:
-        request.session["app"] = slug
-    return Response(status_code=204)
 
 
 @app.get("/hub/lang/{code}")
@@ -330,14 +326,11 @@ async def to_app(request: Request, path: str):
             request.session["next"] = "/" + path + (f"?{request.url.query}" if request.url.query else "")
             return go("/hub/login")
         return Response("Not logged in", status_code=401)
-    slug = request.session.get("app")
-    if slug not in me["apps"]:
-        request.session.pop("app", None)
-        if len(me["apps"]) == 1:
-            slug = next(iter(me["apps"]))
-            enter_app(request, me, slug)
-        else:
-            return go("/hub")
+    slug = me["current"]
+    if slug not in me["apps"]:  # not chosen yet since the login, or no longer allowed
+        if request.method == "GET":
+            request.session["next_in_app"] = "/" + path + (f"?{request.url.query}" if request.url.query else "")
+        return go("/hub")
     with db() as conn:
         target = core.get_app(conn, slug)
     response = await proxy.forward(request, request.app.state.http, target, me)

@@ -3,13 +3,14 @@
 {% block content %}
 <h1>Hi{% if me.name %} {{ me.name.split(' ')[0] }}{% endif %} 👋</h1>
 {% if apps %}
-<p class="muted">Choose an app. Inside each app, the <strong>🔀 Apps</strong> button brings you back here.</p>
+<p class="muted">Choose the app to use now. Inside each app, the <strong>🔀 Apps</strong> button brings you back here.</p>
 <nav class="apps" aria-label="Apps">
   {% for a in apps %}
   <a class="tile {{ 'current' if a.slug == current }}" href="/hub/open/{{ a.slug }}/">
     <span class="ico" aria-hidden="true">{{ a.icon }}</span>
     <span class="name">{{ a.name }}</span>
     {% if a.description %}<span class="desc">{{ a.description | tr }}</span>{% endif %}
+    {% if a.slug == current %}<span class="pill ok">In use</span>{% endif %}
   </a>
   {% endfor %}
 </nav>

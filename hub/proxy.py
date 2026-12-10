@@ -1,6 +1,5 @@
 """Forwards a request to the app the user is in, telling the app who the user is."""
 
-import json
 from urllib.parse import quote
 
 import httpx
@@ -26,14 +25,9 @@ def _strip_hub_cookies(header: str) -> str:
     return "; ".join(p for p in parts if p.split("=", 1)[0].strip() not in HUB_COOKIES)
 
 
-def _focus_snippet(app) -> bytes:
-    """Keeps the hub's 'current app' on the app of the tab the user is looking at (several tabs)."""
-    slug = json.dumps(app["slug"])
-    script = (
-        "<script>(function(){var a=" + slug + ";function f(){if(document.hidden)return;var u='/hub/focus/'+a;"
-        "if(navigator.sendBeacon){navigator.sendBeacon(u)}else{fetch(u,{method:'POST',credentials:'same-origin'})}}"
-        "document.addEventListener('visibilitychange',f);window.addEventListener('pageshow',function(e){if(e.persisted)f()})})();</script>"
-    )
+def _switch_button(app) -> bytes:
+    """A floating button back to the app list, for apps without their own 🔀 Apps button."""
+    script = ""
     if app["floating_button"]:
         script += ('<a href="/hub" title="Switch app" aria-label="Switch app" style="position:fixed;left:12px;bottom:12px;'
                    "z-index:2147483000;width:44px;height:44px;border-radius:50%;display:flex;align-items:center;"
@@ -94,7 +88,7 @@ async def forward(request: Request, client: httpx.AsyncClient, app, identity: di
     if ctype.startswith("text/html") and not r.headers.get("content-encoding") and request.method != "HEAD":
         html = await r.aread()
         await r.aclose()
-        snippet = _focus_snippet(app)
+        snippet = _switch_button(app)
         idx = html.rfind(b"</body>")
         html = html[:idx] + snippet + html[idx:] if idx >= 0 else html + snippet
         resp = Response(html, status_code=r.status_code)

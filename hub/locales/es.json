@@ -140,7 +140,6 @@
   "Admin login": "Acceso de Admin",
   "Back": "Atrás",
   "Hi": "Hola",
-  "Choose an app. Inside each app, the": "Elige una app. Dentro de cada app, el botón",
   "button brings you back here": "te trae de vuelta aquí",
   "You don't have access to any app yet. Ask the Admin to give you access": "Todavía no tienes acceso a ninguna app. Pide al Admin que te dé acceso",
   "Admin menu": "Menú de Admin",
@@ -202,5 +201,7 @@
   "Something went wrong": "Algo salió mal",
   "{app} is not responding": "{app} no responde",
   "It may be restarting: wait a few seconds and reload. If it lasts, the Admin can check it in the Admin menu.": "Puede que se esté reiniciando: espera unos segundos y recarga. Si sigue así, el Admin puede revisarla en el menú de Admin.",
-  "🔐 Your Pineapple login code: {code}\n\nIt works for 10 minutes. If you did not try to log in, ignore this message.": "🔐 Tu código de acceso Pineapple: {code}\n\nVale 10 minutos. Si no has intentado entrar, ignora este mensaje."
+  "🔐 Your Pineapple login code: {code}\n\nIt works for 10 minutes. If you did not try to log in, ignore this message.": "🔐 Tu código de acceso Pineapple: {code}\n\nVale 10 minutos. Si no has intentado entrar, ignora este mensaje.",
+  "Choose the app to use now. Inside each app, the": "Elige la app que quieres usar ahora. Dentro de cada app, el botón",
+  "In use": "En uso"
 }
