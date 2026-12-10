@@ -174,6 +174,22 @@ def user_app_slugs(conn, user) -> set[str]:
     return {r["app_slug"] for r in rows}
 
 
+def telegram_ids_for_app(conn, slug: str) -> list[int]:
+    """Telegram IDs of the active people who may use this app (for its bot), plus the Admin's
+    linked ID. Empty if the app is disabled."""
+    app = get_app(conn, slug)
+    if not app or not app["enabled"]:
+        return []
+    rows = conn.execute(
+        "SELECT telegram_id FROM users WHERE active = 1 AND (all_apps = 1 OR id IN "
+        "(SELECT user_id FROM grants WHERE app_slug = ?))", (slug,)).fetchall()
+    ids = {r["telegram_id"] for r in rows}
+    admin_tid = get_setting(conn, "admin_telegram_id")
+    if admin_tid.isdigit():
+        ids.add(int(admin_tid))
+    return sorted(ids)
+
+
 def set_grants(conn, user_id: int, slugs: set[str]) -> None:
     conn.execute("DELETE FROM grants WHERE user_id = ?", (user_id,))
     known = {a["slug"] for a in list_apps(conn)}

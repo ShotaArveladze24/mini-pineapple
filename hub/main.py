@@ -290,6 +290,18 @@ def set_language(request: Request, code: str, next: str = ""):
     return response
 
 
+@app.get("/hub/api/apps/{slug}/telegram-ids")
+def app_telegram_ids(request: Request, slug: str):
+    """For an app's Telegram bot: who may use it, as set in the Admin menu. The app proves itself
+    with its link key (X-Hub-Secret), like the hub does towards the app."""
+    with db() as conn:
+        target = core.get_app(conn, slug)
+        sent = request.headers.get("x-hub-secret", "")
+        if not target or not target["secret"] or not secrets.compare_digest(sent.encode(), target["secret"].encode()):
+            return Response(status_code=403)
+        return {"app": slug, "telegram_ids": core.telegram_ids_for_app(conn, slug)}
+
+
 @app.get("/hub/healthz")
 def healthz():
     return {"ok": True}

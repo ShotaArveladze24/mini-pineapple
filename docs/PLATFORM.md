@@ -89,7 +89,13 @@ An app only has to:
 3. read who is logged in from `X-Hub-User` (Telegram ID; `0` = the Admin without a linked
    ID), `X-Hub-Name` (URL-encoded) and `X-Hub-Admin` (`1`/`0`);
 4. show a **🔀 Apps** link to `/hub`, and send "log out" to `/hub/logout`. If it cannot, tick
-   "floating ⇄ button" in the Admin menu instead.
+   "floating ⇄ button" in the Admin menu instead;
+5. optionally, let its Telegram bot answer the people the Admin menu allows: ask
+   `GET http://127.0.0.1:8100/hub/api/apps/<app>/telegram-ids` with the header
+   `X-Hub-Secret: <its HUB_SECRET>` (about once a minute). The answer is
+   `{"app": "<app>", "telegram_ids": [...]}`: active people with access to the app, plus the
+   Admin's linked Telegram ID. A wrong or missing key gets 403. Pieapple Diet's bot does this
+   (`access_control.py`).
 
 Then add it in Admin → Apps & bots. The hub never forwards its own cookie or a client's
 `X-Hub-*` headers to the apps.
