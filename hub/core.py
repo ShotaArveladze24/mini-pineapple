@@ -430,7 +430,7 @@ LATER_APPS = [
      "TELEGRAM_BOT_TOKEN", 1, 0),
     # Third-party app (github.com/koala73/worldmonitor) in Docker, without a bot: deploy/worldmonitor/install.sh
     ("worldmonitor", "World Monitor", "🌍", N_("Live world map: conflicts, disasters, shipping, markets and news"),
-     "http://127.0.0.1:8004", "worldmonitor", "user:worldmonitor", "TELEGRAM_BOT_TOKEN", 0, 1),
+     "http://127.0.0.1:8004", "worldmonitor", "user:worldmonitor", "TELEGRAM_BOT_TOKEN", 1, 1),
 ]
 
 # Settings in each app's .env that list who its bot allowed before the hub (shown in Admin → Access)

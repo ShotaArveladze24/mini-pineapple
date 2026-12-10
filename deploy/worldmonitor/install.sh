@@ -106,7 +106,7 @@ fi
 say "Adding the 🌍 World Monitor tile to Pineapple Hub"
 if systemctl --user is-active --quiet pineapple-hub; then
   systemctl --user restart pineapple-hub
-  echo "Done. Open the hub, tap 🌍 World Monitor. Others need it ticked in Admin → Access."
+  echo "Done. Open the hub, then 📁 OTHER → 🌍 World Monitor. People who log in with Telegram need it ticked in Admin → Access."
 else
   echo "Pineapple Hub is not running here; the tile appears at its next start."
 fi

@@ -2,7 +2,7 @@
 
 [World Monitor](https://github.com/koala73/worldmonitor) is an open-source live world dashboard: a map
 with conflicts, earthquakes, fires, weather, shipping, flights, markets and news. The Pi runs it
-unchanged, in Docker, and the hub shows it as the **🌍 World Monitor** tile.
+unchanged, in Docker, and the hub shows it as the **🌍 World Monitor** tile in the **📁 OTHER** folder.
 
 ```
 phone ──▶ Hub (login, Admin → Access) ──▶ 127.0.0.1:8004 ──▶ World Monitor stack (Docker)
@@ -50,8 +50,9 @@ The script:
 
 You can run the script again at any time: it updates World Monitor and keeps the existing secrets.
 
-**3. Give access.** Open the hub. As Admin, you see 🌍 World Monitor straight away. For anyone
-else, tick World Monitor for them in 📁 OTHER → Admin → 🔑 Access.
+**3. Give access.** Open the hub, then 📁 OTHER. As Admin, you see 🌍 World Monitor straight away.
+People who log in with Telegram, you included, see it only once it is ticked for them in
+📁 OTHER → Admin → 🔑 Access.
 
 Right after installing, some panels stay empty until the first data refresh ends. Earthquakes,
 weather and the other free sources need no key.
