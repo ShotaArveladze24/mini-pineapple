@@ -419,14 +419,18 @@ def seed_apps() -> None:
 
 
 # Apps added after the first start: registered once at the next start if their folder is there.
-# (slug, name, icon, description, upstream, folder name next to the hub, services, token setting, in OTHER)
+# (slug, name, icon, description, upstream, folder name next to the hub, services, token setting, in OTHER,
+#  floating ⇄ button: for apps without their own Apps button)
 LATER_APPS = [
     ("pnc", "PNC Organizer", "🗂", N_("Team tasks: projects, deadlines, reminders, Eisenhower matrix"),
      "http://127.0.0.1:8002", "pnc-organizer-bot", "user:pnc-organizer-web, user:pnc-organizer-bot", "TASKBOT_TOKEN",
-     0),
+     0, 0),
     ("trending", "GitHub Trending", "📈", N_("New GitHub projects ranked by stars, by category, with bookmarks"),
      "http://127.0.0.1:8003", "scan_new_programs_rasp", "user:scan-new-programs-web, user:scan-new-programs-rasp",
-     "TELEGRAM_BOT_TOKEN", 1),
+     "TELEGRAM_BOT_TOKEN", 1, 0),
+    # Third-party app (github.com/koala73/worldmonitor) in Docker, without a bot: deploy/worldmonitor/install.sh
+    ("worldmonitor", "World Monitor", "🌍", N_("Live world map: conflicts, disasters, shipping, markets and news"),
+     "http://127.0.0.1:8004", "worldmonitor", "user:worldmonitor", "TELEGRAM_BOT_TOKEN", 0, 1),
 ]
 
 # Settings in each app's .env that list who its bot allowed before the hub (shown in Admin → Access)
@@ -446,7 +450,7 @@ def register_later_apps() -> None:
     if not settings.seed_apps:
         return
     with db() as conn:
-        for slug, name, icon, desc, upstream, folder_name, services, token_key, in_other in LATER_APPS:
+        for slug, name, icon, desc, upstream, folder_name, services, token_key, in_other, button in LATER_APPS:
             if get_setting(conn, f"registered:{slug}"):
                 continue
             folder = BASE_DIR.parent / folder_name
@@ -459,8 +463,8 @@ def register_later_apps() -> None:
             pos = conn.execute("SELECT COALESCE(MAX(position), -1) + 1 FROM apps").fetchone()[0]
             conn.execute(
                 "INSERT INTO apps (slug, name, icon, description, upstream, folder, token_key, services, secret, "
-                "position, in_other) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-                (slug, name, icon, desc, upstream, str(folder), token_key, services, secret, pos, in_other))
+                "position, in_other, floating_button) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                (slug, name, icon, desc, upstream, str(folder), token_key, services, secret, pos, in_other, button))
             try:
                 write_env(str(folder), "HUB_SECRET", secret)
             except (EnvError, OSError):

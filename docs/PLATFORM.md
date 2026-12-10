@@ -8,7 +8,8 @@ phone ──https──▶ Tailscale Funnel ──▶ Hub 127.0.0.1:8100 ──�
                  (443 and 8443)       login, app picker,  ──▶ Pieapple Diet  127.0.0.1:8001
                                       Admin menu          ──▶ PNC Organizer  127.0.0.1:8002
                                                           ──▶ GitHub Trending 127.0.0.1:8003
-                                                          ──▶ next app       127.0.0.1:8004 …
+                                                          ──▶ World Monitor  127.0.0.1:8004 (Docker)
+                                                          ──▶ next app       127.0.0.1:8005 …
 ```
 
 - The hub owns every path under `/hub`. Every other path goes to the app the user is in,
@@ -81,7 +82,7 @@ the people the bots already allow, for the apps they already use:
   `TELEGRAM_ALLOWED_CHAT_IDS`;
 - the diet bot: `OWNER_TELEGRAM_ID` and `EXTRA_TELEGRAM_IDS`.
 
-Apps added to the hub later (`LATER_APPS` in `hub/core.py`: PNC Organizer, GitHub Trending) are
+Apps added to the hub later (`LATER_APPS` in `hub/core.py`: PNC Organizer, GitHub Trending, World Monitor) are
 registered once, at the first start after their folder appears next to the hub, with a new link
 key in their `.env` and access for the people their bot's `.env` already allows. An app the Admin
 deletes is not added back.
@@ -113,6 +114,10 @@ An app only has to:
    Admin's linked Telegram ID. A wrong or missing key gets 403. The bots of Pieapple Diet
    (`access_control.py`), PNC Organizer (`taskbot/hub_access.py`) and GitHub Trending
    (`hub_access.py`) do this.
+
+A third-party app that cannot check `X-Hub-Secret` can still sit behind the hub if it listens on
+`127.0.0.1` only, so nothing but the hub reaches it: World Monitor does this
+(see [WORLDMONITOR.md](WORLDMONITOR.md)).
 
 Then add it in Admin → Apps & bots. The hub never forwards its own cookie or a client's
 `X-Hub-*` headers to the apps.

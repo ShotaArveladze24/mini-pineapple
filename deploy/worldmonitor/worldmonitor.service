@@ -1,0 +1,17 @@
+# World Monitor's Docker stack, behind Pineapple Hub on 127.0.0.1:8004.
+# Installed by deploy/worldmonitor/install.sh (__WM_DIR__ is filled in there).
+[Unit]
+Description=World Monitor (Docker stack behind Pineapple Hub)
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+WorkingDirectory=__WM_DIR__
+# A user service cannot wait for the system's Docker service, so wait for Docker here (after a reboot).
+ExecStartPre=/bin/sh -c 'for i in $(seq 1 90); do docker info >/dev/null 2>&1 && exit 0; sleep 2; done; exit 1'
+ExecStart=/usr/bin/docker compose up -d --remove-orphans
+ExecStop=/usr/bin/docker compose stop
+TimeoutStartSec=15min
+
+[Install]
+WantedBy=default.target

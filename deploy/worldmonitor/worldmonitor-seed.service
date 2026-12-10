@@ -1,0 +1,18 @@
+# Refreshes World Monitor's data (its scripts/run-seeders.sh), started by worldmonitor-seed.timer.
+# Installed by deploy/worldmonitor/install.sh (__WM_DIR__ and __NODE_DIR__ are filled in there).
+[Unit]
+Description=World Monitor data refresh
+Requires=worldmonitor.service
+After=worldmonitor.service
+
+[Service]
+Type=oneshot
+WorkingDirectory=__WM_DIR__
+Environment=PATH=__NODE_DIR__:/usr/local/bin:/usr/bin:/bin
+# Each source gets at most 10 minutes, so one slow website cannot hold up the rest.
+Environment=SEED_TIMEOUT=600
+ExecStart=__WM_DIR__/scripts/run-seeders.sh
+# Low priority: the other apps on the Pi stay quick while it runs.
+Nice=15
+IOSchedulingClass=idle
+TimeoutStartSec=3h

@@ -1,0 +1,10 @@
+# Refreshes World Monitor's data 10 minutes after the Pi starts, then 30 minutes after each refresh ends.
+[Unit]
+Description=World Monitor data refresh, every 30 minutes
+
+[Timer]
+OnBootSec=10min
+OnUnitInactiveSec=30min
+
+[Install]
+WantedBy=timers.target

@@ -180,6 +180,9 @@ Funnel) and one login:
 When `HUB_SECRET` is in `.env` (written by the hub), Mini Pineapple accepts only requests coming through the hub; remove it
 to go back to the password login. Install: `bash deploy/hub-install.sh`. Details, and how to add an app: [docs/PLATFORM.md](docs/PLATFORM.md).
 
+The hub also opens **🌍 World Monitor** (a live world map, run in Docker): install it with
+`bash deploy/worldmonitor/install.sh`, see [docs/WORLDMONITOR.md](docs/WORLDMONITOR.md).
+
 ## Running on a PC (for testing)
 
 ```powershell
