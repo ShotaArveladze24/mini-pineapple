@@ -74,3 +74,16 @@ details summary { cursor: pointer; font-weight: 600; }
 .langs { display: flex; justify-content: center; gap: 14px; padding: 18px 12px 28px; font-size: .9rem; }
 .langs a { color: inherit; opacity: .65; text-decoration: none; }
 .langs a[aria-current] { opacity: 1; font-weight: 600; }
+
+/* Admin → Access: people x apps */
+.scroll-x { overflow-x: auto; }
+table.matrix th.c, table.matrix td.c { text-align: center; vertical-align: middle; }
+table.matrix tr.off td { opacity: .55; }
+table.matrix input[type=checkbox] { width: 1.15rem; height: 1.15rem; }
+.envmark { font-size: .75rem; opacity: .7; margin-left: .15rem; }
+
+/* Apps page: a 3 x 3 grid, up to 8 apps + the OTHER folder */
+.apps.grid9 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+@media (max-width: 560px) { .apps.grid9 { grid-template-columns: repeat(2, minmax(0, 1fr)); } .apps.grid9 .tile.empty { display: none; } }
+.tile.empty { border: 1px dashed var(--line, rgba(127,127,127,.25)); background: transparent; box-shadow: none; pointer-events: none; }
+.tile.folder { border-style: dashed; }

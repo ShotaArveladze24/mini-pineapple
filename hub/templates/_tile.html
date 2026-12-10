@@ -1,0 +1,6 @@
+<a class="tile {{ 'current' if a.slug == current }}" href="/hub/open/{{ a.slug }}/">
+  <span class="ico" aria-hidden="true">{{ a.icon }}</span>
+  <span class="name">{{ a.name }}</span>
+  {% if a.description %}<span class="desc">{{ a.description | tr }}</span>{% endif %}
+  {% if a.slug == current %}<span class="pill ok">In use</span>{% endif %}
+</a>

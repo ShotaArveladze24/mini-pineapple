@@ -1,0 +1,84 @@
+{% extends "base.html" %}
+{% block title %}Access · Admin{% endblock %}
+{% block content %}
+{% include "_admin_tabs.html" %}
+
+<form class="card" method="post" action="/hub/admin/access/grant">
+  <h2 style="margin-top:0">Give access</h2>
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <label for="ids">Telegram IDs</label>
+  <input id="ids" name="telegram_ids" inputmode="numeric" placeholder="123456789, 987654321" required>
+  <p class="hint">One or more IDs, separated by commas. People already in the list keep their other apps.</p>
+  <fieldset>
+    <legend>Apps</legend>
+    {% for a in apps %}<label class="check"><input type="checkbox" name="apps" value="{{ a.slug }}"> {{ a.icon }} {{ a.name|tr }}</label>{% endfor %}
+    <label class="check"><input type="checkbox" name="all_apps" value="1"> <strong>All apps</strong>, including the ones added later</label>
+  </fieldset>
+  <label class="check"><input type="checkbox" name="notify" value="1" checked> Send a welcome message on Telegram to the new people</label>
+  <p style="margin-top:.75rem"><button class="btn primary">Give access</button></p>
+</form>
+
+<form class="card" method="post" action="/hub/admin/access" id="matrix">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <h2 style="margin-top:0">Who can use which app</h2>
+  <p class="hint">Tick or untick, then save. The web apps apply it at the person's next click, the Telegram bots within a minute.</p>
+  {% if users %}
+  <div class="scroll-x">
+  <table class="matrix">
+    <thead><tr>
+      <th>Person</th>
+      <th class="c" title="Can log in">Active</th>
+      <th class="c">All apps</th>
+      {% for a in apps %}<th class="c">{{ a.icon }}<br><span class="small">{{ a.name|tr }}</span><br><span class="muted small">{{ counts[a.slug] }}</span></th>{% endfor %}
+      <th><span class="sr">Remove</span></th>
+    </tr></thead>
+    <tbody>
+    {% for u in users %}
+    <tr class="{{ '' if u.active else 'off' }}">
+      <td><input type="hidden" name="row" value="{{ u.id }}">
+        <a href="/hub/admin/users/{{ u.id }}"><strong>{{ u.name or '—' }}</strong></a><br>
+        <span class="muted small">{{ u.telegram_id }}{% if admin_tid and admin_tid == u.telegram_id|string %} · Admin{% endif %}</span></td>
+      <td class="c"><input type="checkbox" name="active:{{ u.id }}" value="1" {{ 'checked' if u.active }} aria-label="Active"></td>
+      <td class="c"><input type="checkbox" name="all:{{ u.id }}" value="1" {{ 'checked' if u.all_apps }} aria-label="All apps"></td>
+      {% for a in apps %}
+      <td class="c"><input type="checkbox" name="g:{{ u.id }}" value="{{ a.slug }}" {{ 'checked' if a.slug in granted[u.id] }}
+          aria-label="{{ a.name|tr }}">
+        {% if u.telegram_id in in_env[a.slug] %}<span class="envmark" title="Also listed in this app's own settings">⚙</span>{% endif %}</td>
+      {% endfor %}
+      <td class="c"><button class="btn small danger" form="remove-{{ u.id }}" title="Remove from the list">✕</button></td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  <p style="margin-top:.8rem"><button class="btn primary">Save</button></p>
+  <p class="hint">⚙ = also listed in the app's own settings (.env). The Mini Pineapple bot also keeps its own approvals.</p>
+  {% else %}
+  <p class="muted">Nobody yet. Give access above.</p>
+  {% endif %}
+</form>
+{% for u in users %}
+<form id="remove-{{ u.id }}" method="post" action="/hub/admin/access/{{ u.id }}/remove" data-confirm="{{ _('Remove this person from the list? They lose every app.') }}">
+  <input type="hidden" name="csrf" value="{{ csrf }}"></form>
+{% endfor %}
+
+{% if missing %}
+<div class="card">
+  <h2 style="margin-top:0">Found in the apps' own settings</h2>
+  <p class="hint">These IDs are allowed by an app's .env but are not in the list above yet.</p>
+  {% for a in apps if a.slug in missing %}
+  <form method="post" action="/hub/admin/access/import/{{ a.slug }}" class="row" style="align-items:center">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <span>{{ a.icon }} {{ a.name|tr }}: {{ missing[a.slug]|join(', ') }}</span>
+    <button class="btn small">Add them with this app</button>
+  </form>
+  {% endfor %}
+</div>
+{% endif %}
+
+<script>
+document.querySelectorAll("form[data-confirm]").forEach(function (f) {
+  f.addEventListener("submit", function (e) { if (!confirm(f.dataset.confirm)) e.preventDefault(); });
+});
+</script>
+{% endblock %}

@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}OTHER{% endblock %}
+{% block content %}
+<p><a href="/hub">← All apps</a></p>
+<h1>📁 OTHER</h1>
+<nav class="apps" aria-label="Apps">
+  {% for a in apps %}{% include "_tile.html" %}{% endfor %}
+  {% if me.admin %}
+  <a class="tile" href="/hub/admin">
+    <span class="ico" aria-hidden="true">⚙️</span>
+    <span class="name">Admin</span>
+    <span class="desc">Who can use which app, apps and their Telegram bots, login, activity</span>
+  </a>
+  {% endif %}
+</nav>
+{% if not apps and not me.admin %}<p class="muted">Nothing here yet: new apps will appear here when they are available.</p>{% endif %}
+{% endblock %}

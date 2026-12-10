@@ -42,6 +42,7 @@ verify_throttle = core.Throttle(limit=20, window=15 * 60)  # code attempts per I
 async def lifespan(app: FastAPI):
     core.init_db()
     core.seed_apps()
+    core.register_later_apps()
     if not settings.admin_password:
         log.warning("No Admin password: set HUB_ADMIN_PASSWORD (or APP_PASSWORD) in .env")
     app.state.http = getattr(app.state, "http", None) or proxy.make_client()
@@ -260,7 +261,20 @@ def picker(request: Request):
         return go("/hub/login")
     with db() as conn:
         apps = [a for a in core.list_apps(conn, enabled_only=True) if a["slug"] in me["apps"]]
-    return render(request, "picker.html", me=me, apps=apps, current=me["current"])
+    main, other = core.split_for_picker(apps)
+    return render(request, "picker.html", me=me, apps=main, other=other, current=me["current"],
+                  empty_slots=core.MAIN_TILES - len(main))
+
+
+@app.get("/hub/other")
+def other_folder(request: Request):
+    """The OTHER folder: apps beyond the main grid (or marked "in OTHER") and, for the Admin, the Admin menu."""
+    me = identity(request)
+    if not me:
+        return go("/hub/login")
+    with db() as conn:
+        apps = [a for a in core.list_apps(conn, enabled_only=True) if a["slug"] in me["apps"]]
+    return render(request, "other.html", me=me, apps=core.split_for_picker(apps)[1], current=me["current"])
 
 
 @app.get("/hub/open/{slug}")

@@ -2,20 +2,20 @@
 {% block title %}Apps{% endblock %}
 {% block content %}
 <h1>Hi{% if me.name %} {{ me.name.split(' ')[0] }}{% endif %} 👋</h1>
-{% if apps %}
+{% if apps or other or me.admin %}
 <p class="muted">Choose the app to use now. Inside each app, the <strong>🔀 Apps</strong> button brings you back here.</p>
-<nav class="apps" aria-label="Apps">
-  {% for a in apps %}
-  <a class="tile {{ 'current' if a.slug == current }}" href="/hub/open/{{ a.slug }}/">
-    <span class="ico" aria-hidden="true">{{ a.icon }}</span>
-    <span class="name">{{ a.name }}</span>
-    {% if a.description %}<span class="desc">{{ a.description | tr }}</span>{% endif %}
-    {% if a.slug == current %}<span class="pill ok">In use</span>{% endif %}
-  </a>
-  {% endfor %}
-</nav>
 {% else %}
 <div class="card"><p>You don't have access to any app yet. Ask the Admin to give you access.</p></div>
 {% endif %}
-{% if me.admin %}<p style="margin-top:1.5rem"><a class="btn" href="/hub/admin">⚙️ Admin menu</a></p>{% endif %}
+<nav class="apps grid9" aria-label="Apps">
+  {% for a in apps %}{% include "_tile.html" %}{% endfor %}
+  {% for _i in range(empty_slots) %}<span class="tile empty" aria-hidden="true"></span>{% endfor %}
+  <a class="tile folder" href="/hub/other">
+    <span class="ico" aria-hidden="true">📁</span>
+    <span class="name">OTHER</span>
+    <span class="desc">{% if me.admin %}{{ _("Admin menu and more apps") }}{% else %}{{ _("More apps") }}{% endif %}
+      {% if other %}· {{ other|length }}{% endif %}</span>
+    {% if current in other|map(attribute='slug')|list %}<span class="pill ok">In use</span>{% endif %}
+  </a>
+</nav>
 {% endblock %}

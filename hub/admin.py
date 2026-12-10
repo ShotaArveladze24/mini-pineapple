@@ -215,6 +215,133 @@ def delete_user(request: Request, user_id: int, csrf: Annotated[str, Form()] = "
     return go("/hub/admin/users")
 
 
+# ------------------------------------------------------------------ access (people x apps)
+
+def _parse_ids(text: str) -> tuple[list[int], list[str]]:
+    ids, bad = [], []
+    for part in re.split(r"[,;\s]+", text or ""):
+        if not part:
+            continue
+        if part.isdigit() and len(part) <= 15:
+            ids.append(int(part))
+        else:
+            bad.append(part[:20])
+    return list(dict.fromkeys(ids)), bad
+
+
+@router.get("/access")
+def access_page(request: Request):
+    with db() as conn:
+        users = conn.execute("SELECT * FROM users ORDER BY active DESC, name COLLATE NOCASE, telegram_id").fetchall()
+        apps = core.list_apps(conn)
+        granted = {u["id"]: set() for u in users}
+        for r in conn.execute("SELECT user_id, app_slug FROM grants"):
+            granted.setdefault(r["user_id"], set()).add(r["app_slug"])
+        in_env = {a["slug"]: core.env_allowed_ids(conn, a["slug"]) for a in apps}
+        known = {u["telegram_id"] for u in users}
+        missing = {slug: sorted(ids - known) for slug, ids in in_env.items() if ids - known}
+        counts = {a["slug"]: len(core.telegram_ids_for_app(conn, a["slug"])) for a in apps}
+        admin_tid = core.get_setting(conn, "admin_telegram_id")
+    return page(request, "admin_access.html", users=users, apps=apps, granted=granted, in_env=in_env,
+                missing=missing, counts=counts, admin_tid=admin_tid)
+
+
+@router.post("/access")
+async def save_access(request: Request):
+    form = await request.form()
+    admin_form(request, str(form.get("csrf", "")))
+    rows = [int(v) for v in form.getlist("row") if str(v).isdigit()]
+    changed = 0
+    with db() as conn:
+        for uid in rows:
+            user = core.get_user(conn, uid)
+            if not user:
+                continue
+            slugs = {str(v) for v in form.getlist(f"g:{uid}")}
+            all_apps = 1 if form.get(f"all:{uid}") else 0
+            active = 1 if form.get(f"active:{uid}") else 0
+            before = ({r["app_slug"] for r in conn.execute("SELECT app_slug FROM grants WHERE user_id = ?", (uid,))},
+                      user["all_apps"], user["active"])
+            if before == (slugs & {a["slug"] for a in core.list_apps(conn)}, all_apps, active):
+                continue
+            conn.execute("UPDATE users SET all_apps = ?, active = ? WHERE id = ?", (all_apps, active, uid))
+            core.set_grants(conn, uid, slugs)
+            changed += 1
+        if changed:
+            core.log_activity(conn, "admin", f"Changed app access of {changed} person(s)")
+    flash(request, t("Saved for {n} person(s). Apps and bots follow within a minute.", n=changed) if changed
+          else t("Nothing changed."))
+    return go("/hub/admin/access")
+
+
+@router.post("/access/grant")
+async def grant_access(request: Request, csrf: Annotated[str, Form()] = "", telegram_ids: Annotated[str, Form()] = "",
+                       apps: Annotated[list[str], Form()] = [], all_apps: Annotated[str, Form()] = "",
+                       notify: Annotated[str, Form()] = ""):
+    admin_form(request, csrf)
+    ids, bad = _parse_ids(telegram_ids)
+    if bad or not ids:
+        flash(request, t("A Telegram ID is a number, like 123456789. Separate several IDs with commas."), "error")
+        return go("/hub/admin/access")
+    if not apps and not all_apps:
+        flash(request, t("Tick at least one app."), "error")
+        return go("/hub/admin/access")
+    added, updated, new_ids = 0, 0, []
+    with db() as conn:
+        known = {a["slug"] for a in core.list_apps(conn)}
+        for tid in ids:
+            user = core.user_by_telegram(conn, tid)
+            if user:
+                uid = user["id"]
+                conn.execute("UPDATE users SET active = 1, all_apps = MAX(all_apps, ?) WHERE id = ?",
+                             (1 if all_apps else 0, uid))
+                updated += 1
+            else:
+                uid = conn.execute("INSERT INTO users (telegram_id, all_apps) VALUES (?, ?)",
+                                   (tid, 1 if all_apps else 0)).lastrowid
+                added += 1
+                new_ids.append(tid)
+            conn.executemany("INSERT OR IGNORE INTO grants (user_id, app_slug) VALUES (?, ?)",
+                             [(uid, s) for s in sorted(set(apps) & known)])
+        core.log_activity(conn, "admin", f"Granted apps to {len(ids)} Telegram ID(s)")
+    for tid in new_ids:
+        name = await telegram_name(tid)
+        if name:
+            with db() as conn:
+                conn.execute("UPDATE users SET name = ? WHERE telegram_id = ? AND name = ''", (name[:80], tid))
+    message, kind = t("Access given: {added} new, {updated} already in the list.", added=added, updated=updated), "ok"
+    if notify:
+        for tid in new_ids:
+            ok, text = await send_welcome(request, tid)
+            if not ok:
+                message, kind = message + " " + text, "error"
+    flash(request, message, kind)
+    return go("/hub/admin/access")
+
+
+@router.post("/access/import/{slug}")
+def import_env_people(request: Request, slug: str, csrf: Annotated[str, Form()] = ""):
+    admin_form(request, csrf)
+    with db() as conn:
+        _app_or_404(conn, slug)
+        n = core.grant_env_people(conn, slug)
+        core.log_activity(conn, "admin", f"Added {n} person(s) from the settings of {slug}")
+    flash(request, t("{n} person(s) added.", n=n))
+    return go("/hub/admin/access")
+
+
+@router.post("/access/{user_id}/remove")
+def remove_person(request: Request, user_id: int, csrf: Annotated[str, Form()] = ""):
+    admin_form(request, csrf)
+    with db() as conn:
+        user = _user_or_404(conn, user_id)
+        conn.execute("DELETE FROM users WHERE id = ?", (user_id,))
+        conn.execute("DELETE FROM codes WHERE telegram_id = ?", (user["telegram_id"],))
+        core.log_activity(conn, "admin", f"Removed user {user['name'] or user['telegram_id']}")
+    flash(request, t("User removed. Their data inside the apps is kept."))
+    return go("/hub/admin/access")
+
+
 # ------------------------------------------------------------------ apps
 
 async def app_status(request: Request, app) -> dict:
@@ -260,6 +387,7 @@ def _clean_app_form(form: dict) -> dict:
         "description": form["description"].strip()[:200], "upstream": upstream, "folder": folder,
         "token_key": token_key, "services": ", ".join(core.parse_services(form["services"])),
         "enabled": 1 if form.get("enabled") else 0, "floating_button": 1 if form.get("floating_button") else 0,
+        "in_other": 1 if form.get("in_other") else 0,
         "position": int(form["position"]) if str(form.get("position", "")).lstrip("-").isdigit() else 0,
     }
 
@@ -277,7 +405,7 @@ async def create_app(request: Request):
     form = await request.form()
     admin_form(request, str(form.get("csrf", "")))
     slug = str(form.get("slug", "")).strip().lower()
-    data = {k: str(form.get(k, "")) for k in APP_FIELDS + ("enabled", "floating_button")}
+    data = {k: str(form.get(k, "")) for k in APP_FIELDS + ("enabled", "floating_button", "in_other")}
     try:
         if not core.SLUG_RE.match(slug) or slug == "hub":
             raise ValueError(t("The short name may contain only small letters, digits and -, like 'garden'."))
@@ -293,10 +421,10 @@ async def create_app(request: Request):
     with db() as conn:
         conn.execute(
             "INSERT INTO apps (slug, name, icon, description, upstream, folder, token_key, services, enabled, "
-            "floating_button, position, secret) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            "floating_button, position, secret, in_other) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (slug, clean["name"], clean["icon"], clean["description"], clean["upstream"], clean["folder"],
              clean["token_key"], clean["services"], clean["enabled"], clean["floating_button"], clean["position"],
-             secret))
+             secret, clean["in_other"]))
         core.log_activity(conn, "admin", f"Added app {clean['name']}")
     text = f"{clean['name']} added."
     if clean["folder"]:
@@ -332,7 +460,7 @@ async def app_page(request: Request, slug: str):
 async def save_app(request: Request, slug: str):
     form = await request.form()
     admin_form(request, str(form.get("csrf", "")))
-    data = {k: str(form.get(k, "")) for k in APP_FIELDS + ("enabled", "floating_button")}
+    data = {k: str(form.get(k, "")) for k in APP_FIELDS + ("enabled", "floating_button", "in_other")}
     with db() as conn:
         _app_or_404(conn, slug)
     try:
@@ -343,10 +471,10 @@ async def save_app(request: Request, slug: str):
     with db() as conn:
         conn.execute(
             "UPDATE apps SET name=?, icon=?, description=?, upstream=?, folder=?, token_key=?, services=?, "
-            "enabled=?, floating_button=?, position=? WHERE slug=?",
+            "enabled=?, floating_button=?, position=?, in_other=? WHERE slug=?",
             (clean["name"], clean["icon"], clean["description"], clean["upstream"], clean["folder"],
              clean["token_key"], clean["services"], clean["enabled"], clean["floating_button"], clean["position"],
-             slug))
+             clean["in_other"], slug))
         core.log_activity(conn, "admin", f"Changed app {clean['name']}")
     flash(request, t("Saved."))
     return go(f"/hub/admin/apps/{slug}")

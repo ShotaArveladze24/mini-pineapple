@@ -82,6 +82,7 @@ CREATE TABLE IF NOT EXISTS apps (
     secret TEXT NOT NULL,
     enabled INTEGER NOT NULL DEFAULT 1,
     floating_button INTEGER NOT NULL DEFAULT 0,
+    in_other INTEGER NOT NULL DEFAULT 0,
     position INTEGER NOT NULL DEFAULT 0,
     created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
@@ -128,6 +129,20 @@ def init_db() -> None:
     with db() as conn:
         conn.executescript(SCHEMA)
         conn.execute("PRAGMA journal_mode = WAL")
+        columns = {r["name"] for r in conn.execute("PRAGMA table_info(apps)")}
+        if "in_other" not in columns:  # added later: hubs created before keep their data
+            conn.execute("ALTER TABLE apps ADD COLUMN in_other INTEGER NOT NULL DEFAULT 0")
+
+
+MAIN_TILES = 8  # the apps page is a 3 x 3 grid: up to 8 apps, then the OTHER folder
+
+
+def split_for_picker(apps: list) -> tuple[list, list]:
+    """(apps on the main grid, apps in the OTHER folder). Apps marked "in OTHER" go there, and so do the
+    ones beyond the first MAIN_TILES."""
+    main = [a for a in apps if not a["in_other"]]
+    other = [a for a in apps if a["in_other"]]
+    return main[:MAIN_TILES], main[MAIN_TILES:] + other
 
 
 def get_setting(conn, key: str, default: str = "") -> str:
@@ -401,6 +416,84 @@ def seed_apps() -> None:
                 set_setting(conn, "login_app", slug)
             log_activity(conn, "hub", f"Registered app {name}")
         _seed_users(conn)
+
+
+# Apps added after the first start: registered once at the next start if their folder is there.
+# (slug, name, icon, description, upstream, folder name next to the hub, services, token setting, in OTHER)
+LATER_APPS = [
+    ("pnc", "PNC Organizer", "🗂", N_("Team tasks: projects, deadlines, reminders, Eisenhower matrix"),
+     "http://127.0.0.1:8002", "pnc-organizer-bot", "user:pnc-organizer-web, user:pnc-organizer-bot", "TASKBOT_TOKEN",
+     0),
+    ("trending", "GitHub Trending", "📈", N_("New GitHub projects ranked by stars, by category, with bookmarks"),
+     "http://127.0.0.1:8003", "scan_new_programs_rasp", "user:scan-new-programs-web, user:scan-new-programs-rasp",
+     "TELEGRAM_BOT_TOKEN", 1),
+]
+
+# Settings in each app's .env that list who its bot allowed before the hub (shown in Admin → Access)
+ENV_ID_KEYS = {
+    "mini-pineapple": ("TELEGRAM_ALLOWED_CHAT_IDS",),
+    "diet": ("OWNER_TELEGRAM_ID", "EXTRA_TELEGRAM_IDS"),
+    "pnc": ("TASKBOT_ALLOWED_USERS",),
+    "trending": ("OWNER_TELEGRAM_ID",),
+}
+
+
+def register_later_apps() -> None:
+    """Register the apps of LATER_APPS once (an app the Admin deletes is not added back).
+
+    The people its bot already allows get access to it, so nobody loses the bot.
+    """
+    if not settings.seed_apps:
+        return
+    with db() as conn:
+        for slug, name, icon, desc, upstream, folder_name, services, token_key, in_other in LATER_APPS:
+            if get_setting(conn, f"registered:{slug}"):
+                continue
+            folder = BASE_DIR.parent / folder_name
+            if not folder.is_dir():
+                continue
+            set_setting(conn, f"registered:{slug}", "1")
+            if get_app(conn, slug):
+                continue
+            secret = secrets.token_hex(24)
+            pos = conn.execute("SELECT COALESCE(MAX(position), -1) + 1 FROM apps").fetchone()[0]
+            conn.execute(
+                "INSERT INTO apps (slug, name, icon, description, upstream, folder, token_key, services, secret, "
+                "position, in_other) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                (slug, name, icon, desc, upstream, str(folder), token_key, services, secret, pos, in_other))
+            try:
+                write_env(str(folder), "HUB_SECRET", secret)
+            except (EnvError, OSError):
+                pass
+            added = grant_env_people(conn, slug)
+            log_activity(conn, "hub", f"Registered app {name}; {added} person(s) from its bot's settings")
+
+
+def env_allowed_ids(conn, slug: str) -> set[int]:
+    """Telegram IDs listed in the app's own .env (who its bot allowed before the hub)."""
+    app = get_app(conn, slug)
+    if not app or slug not in ENV_ID_KEYS or not app["folder"]:
+        return set()
+    try:
+        path = env_path(app["folder"])
+    except EnvError:
+        return set()
+    return _env_ids(path.parent, *ENV_ID_KEYS[slug])
+
+
+def grant_env_people(conn, slug: str) -> int:
+    """Give the app to everyone its .env lists, adding them to the hub if needed. Returns how many."""
+    n = 0
+    for tid in sorted(env_allowed_ids(conn, slug)):
+        user = user_by_telegram(conn, tid)
+        if user:
+            if user["all_apps"]:
+                continue
+            uid = user["id"]
+        else:
+            uid = conn.execute("INSERT INTO users (telegram_id) VALUES (?)", (tid,)).lastrowid
+        n += conn.execute("INSERT OR IGNORE INTO grants (user_id, app_slug) VALUES (?, ?)", (uid, slug)).rowcount
+    return n
 
 
 def _env_ids(folder: Path, *keys: str) -> set[int]:

@@ -6,7 +6,9 @@ The Pi runs several apps (Mini Pineapple, Pieapple Diet, and more to come). **Pi
 ```
 phone ──https──▶ Tailscale Funnel ──▶ Hub 127.0.0.1:8100 ──▶ Mini Pineapple 127.0.0.1:8000
                  (443 and 8443)       login, app picker,  ──▶ Pieapple Diet  127.0.0.1:8001
-                                      Admin menu          ──▶ next app       127.0.0.1:8002 …
+                                      Admin menu          ──▶ PNC Organizer  127.0.0.1:8002
+                                                          ──▶ GitHub Trending 127.0.0.1:8003
+                                                          ──▶ next app       127.0.0.1:8004 …
 ```
 
 - The hub owns every path under `/hub`. Every other path goes to the app the user is in,
@@ -15,6 +17,9 @@ phone ──https──▶ Tailscale Funnel ──▶ Hub 127.0.0.1:8100 ──�
   app list; the 🔀 Apps button inside each app brings them back to choose another. The choice
   is kept on the person, not on the browser, so all their tabs and devices follow it. Different
   people can use different apps at the same time.
+- **The apps page is a 3 × 3 grid**: up to 8 apps, then the **📁 OTHER** folder (`/hub/other`).
+  OTHER holds the apps ticked "inside OTHER" in Admin → Apps & bots (GitHub Trending is), any app
+  beyond the first 8, and, for the Admin, the **Admin menu**.
 - `/hub/open/<app>/<page>` opens a page of a given app (useful in bot messages; Mini
   Pineapple's `PUBLIC_URL` is `https://<pi>/hub/open/mini-pineapple`).
 
@@ -36,8 +41,14 @@ phone ──https──▶ Tailscale Funnel ──▶ Hub 127.0.0.1:8100 ──�
   bottom of the page; the choice is remembered in that browser. Texts live in
   `hub/locales/it.json` and `es.json`; check them with `.venv/bin/python -m hub.i18n_check`.
 
-## Admin menu (`/hub/admin`)
+## Admin menu (`/hub/admin`, in the OTHER folder)
 
+- **Access**: one table with every person and every app. Tick or untick the apps each person
+  may use, block or unblock them, remove them; give access to one or more new Telegram IDs at
+  once (people already listed keep their other apps). It also lists the IDs that an app's own
+  `.env` allows but the hub does not know yet, with a button to add them. The web apps follow
+  at the person's next click; the bots of Pieapple Diet, PNC Organizer and GitHub Trending
+  within a minute (step 5 below). Mini Pineapple's bot also keeps its own approvals.
 - **Users**: add a person by Telegram ID. Their name comes from Telegram if left empty. An
   optional welcome message also proves the ID is right, or explains that they must press
   Start first.
@@ -70,6 +81,11 @@ the people the bots already allow, for the apps they already use:
   `TELEGRAM_ALLOWED_CHAT_IDS`;
 - the diet bot: `OWNER_TELEGRAM_ID` and `EXTRA_TELEGRAM_IDS`.
 
+Apps added to the hub later (`LATER_APPS` in `hub/core.py`: PNC Organizer, GitHub Trending) are
+registered once, at the first start after their folder appears next to the hub, with a new link
+key in their `.env` and access for the people their bot's `.env` already allows. An app the Admin
+deletes is not added back.
+
 ```
 bash deploy/hub-install.sh          # in ~/mini-pineapple: hub service + Funnel → hub
 bash deploy/install-web.sh          # in ~/pieapple-diet-bot: diet web app on 8001
@@ -94,8 +110,9 @@ An app only has to:
    `GET http://127.0.0.1:8100/hub/api/apps/<app>/telegram-ids` with the header
    `X-Hub-Secret: <its HUB_SECRET>` (about once a minute). The answer is
    `{"app": "<app>", "telegram_ids": [...]}`: active people with access to the app, plus the
-   Admin's linked Telegram ID. A wrong or missing key gets 403. Pieapple Diet's bot does this
-   (`access_control.py`).
+   Admin's linked Telegram ID. A wrong or missing key gets 403. The bots of Pieapple Diet
+   (`access_control.py`), PNC Organizer (`taskbot/hub_access.py`) and GitHub Trending
+   (`hub_access.py`) do this.
 
 Then add it in Admin → Apps & bots. The hub never forwards its own cookie or a client's
 `X-Hub-*` headers to the apps.
