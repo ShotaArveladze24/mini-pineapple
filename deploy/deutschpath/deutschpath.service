@@ -1,0 +1,13 @@
+# DeutschPath's front door (serve.py): 🍍 Hub bar, /dpapi → backend, rest → frontend. Port 8007, behind Pineapple Hub.
+# Installed by deploy/deutschpath/install.sh (__DIR__, __SERVE__ and __PY__ are filled in there).
+[Unit]
+Description=DeutschPath (German learning) behind Pineapple Hub
+Wants=deutschpath-api.service deutschpath-web.service
+
+[Service]
+ExecStart=__PY__ __SERVE__ __DIR__ 8007 8107 8207
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=default.target

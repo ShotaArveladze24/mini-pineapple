@@ -10,7 +10,9 @@ phone ──https──▶ Tailscale Funnel ──▶ Hub 127.0.0.1:8100 ──�
                                                           ──▶ GitHub Trending 127.0.0.1:8003
                                                           ──▶ World Monitor  127.0.0.1:8004 (Docker)
                                                           ──▶ Game-Anything  127.0.0.1:8005 (static games)
-                                                          ──▶ next app       127.0.0.1:8006 …
+                                                          ──▶ OHLC Patterns  127.0.0.1:8006
+                                                          ──▶ DeutschPath    127.0.0.1:8007 (FastAPI + Next.js)
+                                                          ──▶ next app       127.0.0.1:8008 …
 ```
 
 - The hub owns every path under `/hub`. Every other path goes to the app the user is in,
@@ -20,7 +22,7 @@ phone ──https──▶ Tailscale Funnel ──▶ Hub 127.0.0.1:8100 ──�
   is kept on the person, not on the browser, so all their tabs and devices follow it. Different
   people can use different apps at the same time.
 - **The apps page is a 3 × 3 grid**: up to 8 apps, then the **📁 OTHER** folder (`/hub/other`).
-  OTHER holds the apps ticked "inside OTHER" in Admin → Apps & bots (GitHub Trending, World Monitor and Game-Anything are), any app
+  OTHER holds the apps ticked "inside OTHER" in Admin → Apps & bots (GitHub Trending, World Monitor, Game-Anything, OHLC Patterns and DeutschPath are), any app
   beyond the first 8, and, for the Admin, the **Admin menu**.
 - `/hub/open/<app>/<page>` opens a page of a given app (useful in bot messages; Mini
   Pineapple's `PUBLIC_URL` is `https://<pi>/hub/open/mini-pineapple`).
@@ -83,7 +85,7 @@ the people the bots already allow, for the apps they already use:
   `TELEGRAM_ALLOWED_CHAT_IDS`;
 - the diet bot: `OWNER_TELEGRAM_ID` and `EXTRA_TELEGRAM_IDS`.
 
-Apps added to the hub later (`LATER_APPS` in `hub/core.py`: PNC Organizer, GitHub Trending, World Monitor, Game-Anything) are
+Apps added to the hub later (`LATER_APPS` in `hub/core.py`: PNC Organizer, GitHub Trending, World Monitor, Game-Anything, OHLC Patterns, DeutschPath) are
 registered once, at the first start after their folder appears next to the hub, with a new link
 key in their `.env` and access for the people their bot's `.env` already allows. An app the Admin
 deletes is not added back.
@@ -118,7 +120,9 @@ An app only has to:
 
 A third-party app that cannot check `X-Hub-Secret` can still sit behind the hub if it listens on
 `127.0.0.1` only, so nothing but the hub reaches it: World Monitor and Game-Anything do this
-(see [WORLDMONITOR.md](WORLDMONITOR.md) and [GAMEANYTHING.md](GAMEANYTHING.md)). Tick the floating 🍍 Hub button for them:
+(see [WORLDMONITOR.md](WORLDMONITOR.md) and [GAMEANYTHING.md](GAMEANYTHING.md)). OHLC Patterns and DeutschPath sit
+behind a small front server of ours that checks `X-Hub-Secret` and shows its own 🍍 Hub bar
+(see [OHLCPATTERN.md](OHLCPATTERN.md) and [DEUTSCHPATH.md](DEUTSCHPATH.md)). Tick the floating 🍍 Hub button for them:
 the hub adds it, in the bottom-left corner, to every page it forwards.
 
 Then add it in Admin → Apps & bots. The hub never forwards its own cookie or a client's

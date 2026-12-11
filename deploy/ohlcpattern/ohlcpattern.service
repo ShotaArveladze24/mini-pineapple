@@ -1,0 +1,13 @@
+# OHLC Patterns (the ohlcpattern library with a web page), behind Pineapple Hub on 127.0.0.1:8006.
+# Installed by deploy/ohlcpattern/install.sh (__DIR__ and __SERVE__ are filled in there).
+[Unit]
+Description=OHLC Patterns: candlestick pattern finder behind Pineapple Hub
+
+[Service]
+ExecStart=__DIR__/.venv/bin/python __SERVE__ __DIR__ 8006
+Restart=on-failure
+RestartSec=5
+Nice=5
+
+[Install]
+WantedBy=default.target

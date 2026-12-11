@@ -1,0 +1,13 @@
+# DeutschPath's Next.js frontend (production build), 127.0.0.1:8207 (reached only through deutschpath.service).
+[Unit]
+Description=DeutschPath frontend (Next.js)
+
+[Service]
+WorkingDirectory=__DIR__/frontend
+Environment=NODE_ENV=production NEXT_TELEMETRY_DISABLED=1
+ExecStart=__NODE__ __DIR__/frontend/node_modules/next/dist/bin/next start -H 127.0.0.1 -p 8207
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=default.target

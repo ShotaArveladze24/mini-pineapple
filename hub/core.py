@@ -435,6 +435,15 @@ LATER_APPS = [
     # serve.py puts its own 🍍 Hub bar above every game, so no floating button
     ("gameanything", "Game-Anything", "🎮", N_("Learn by playing: 16 short games on science, music, law and more"),
      "http://127.0.0.1:8005", "game-anything", "user:game-anything", "TELEGRAM_BOT_TOKEN", 1, 0),
+    # Third-party library (github.com/tempusoneps/ohlcpattern, MIT) with a web page of ours: deploy/ohlcpattern/install.sh.
+    # serve.py has its own 🍍 Hub bar, so no floating button
+    ("ohlcpattern", "OHLC Patterns", "🕯", N_("Find candlestick patterns in price charts (OHLC data)"),
+     "http://127.0.0.1:8006", "ohlcpattern", "user:ohlcpattern", "TELEGRAM_BOT_TOKEN", 1, 0),
+    # Third-party app (github.com/sjelodari/DeutschPath, AGPL-3.0), FastAPI + Next.js behind deploy/deutschpath/serve.py,
+    # which adds a 🍍 Hub bar: deploy/deutschpath/install.sh
+    ("deutschpath", "DeutschPath", "🇩🇪", N_("Learn German: book reader, vocabulary, grammar and AI conversations"),
+     "http://127.0.0.1:8007", "deutschpath", "user:deutschpath, user:deutschpath-api, user:deutschpath-web",
+     "TELEGRAM_BOT_TOKEN", 1, 0),
 ]
 
 # Settings in each app's .env that list who its bot allowed before the hub (shown in Admin → Access)

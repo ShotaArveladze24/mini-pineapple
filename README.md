@@ -184,6 +184,9 @@ The hub also opens **🌍 World Monitor** (a live world map, run in Docker): ins
 `bash deploy/worldmonitor/install.sh`, see [docs/WORLDMONITOR.md](docs/WORLDMONITOR.md).
 It also opens **🎮 Game-Anything** (16 short learning games, served from the Pi): install them with
 `bash deploy/gameanything/install.sh`, see [docs/GAMEANYTHING.md](docs/GAMEANYTHING.md).
+**🕯 OHLC Patterns** finds candlestick patterns in price data (`bash deploy/ohlcpattern/install.sh`,
+see [docs/OHLCPATTERN.md](docs/OHLCPATTERN.md)), and **🇩🇪 DeutschPath** teaches German with Gemini
+(`bash deploy/deutschpath/install.sh`, see [docs/DEUTSCHPATH.md](docs/DEUTSCHPATH.md)).
 
 ## Running on a PC (for testing)
 

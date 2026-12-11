@@ -1,0 +1,12 @@
+# DeutschPath's FastAPI backend, 127.0.0.1:8107 (reached only through deutschpath.service).
+[Unit]
+Description=DeutschPath backend (FastAPI)
+
+[Service]
+WorkingDirectory=__DIR__/backend
+ExecStart=__DIR__/backend/.venv/bin/uvicorn main:app --host 127.0.0.1 --port 8107
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=default.target
