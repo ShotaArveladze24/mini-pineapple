@@ -1,27 +1,37 @@
 # OHLC Patterns behind Pineapple Hub
 
-[ohlcpattern](https://github.com/tempusoneps/ohlcpattern) (MIT licence) is a Python library that finds candlestick
-patterns (engulfing, harami, morning star, gaps, necks, three methods, fair value gaps…) in OHLC price data. It has
-no web page of its own, so `deploy/ohlcpattern/serve.py` gives it one. The hub opens it as **🕯 OHLC Patterns**, in
-the **📁 OTHER** folder.
+**🕯 OHLC Patterns** (in the **📁 OTHER** folder) comes from our fork
+[ShotaArveladze24/ohlcpattern](https://github.com/ShotaArveladze24/ohlcpattern) of
+[tempusoneps/ohlcpattern](https://github.com/tempusoneps/ohlcpattern) (MIT), a Python library that finds candlestick
+patterns (engulfing, harami, morning star, gaps, necks, three methods, fair value gaps…) in OHLC price data. The fork
+adds a web app in `webapp/`:
+
+- **📈 Analyze**: search a ticker on Yahoo Finance (stocks, ETFs, indices, crypto, forex, futures), choose the period
+  and the interval (1 day … 5 minutes; Yahoo keeps 5–30 minute candles for 60 days and hourly ones for 2 years), and
+  get a candlestick chart (drag, zoom) with ▲ bullish / ▼ bearish / ● neutral marks, chips to hide pattern types, the
+  list of candles with a pattern, and CSV downloads of the **whole price series** and of the patterns. The bundled
+  sample and CSV uploads (Open, High, Low, Close; up to 8 MB) still work.
+- **⭐ Watchlists**: folders of tickers, one per instrument type (📈 stocks, 🧺 ETFs, 🪙 crypto, 💱 forex, 📊 indices,
+  ⛽ futures, 🏦 funds, 📜 bonds) or per 💼 portfolio, with the last close and the day's change. Add tickers from the
+  search, move them between folders, remove them; rename and delete folders; ⬇ 5 years of daily prices per ticker.
+  Each hub person has their own watchlists.
+- **📚 Guide**: the library's cheat-sheet pictures.
 
 ```
-hub 127.0.0.1:8100 ──▶ serve.py 127.0.0.1:8006 ──▶ ~/ohlcpattern/src (the library) + ~/ohlcpattern/.venv (pandas)
+hub 127.0.0.1:8100 ──▶ ~/ohlcpattern/webapp/serve.py 127.0.0.1:8006 ──▶ Yahoo Finance (yfinance)
+                       ~/ohlcpattern/.venv (pandas, yfinance) · ~/ohlcpattern/data/webapp.db (watchlists)
 ```
 
-- `deploy/ohlcpattern/install.sh` clones the library into `~/ohlcpattern`, next to the hub, makes a venv with pandas
-  in `~/ohlcpattern/.venv` and installs the user service `ohlcpattern`.
-- `serve.py` (standard library + pandas) serves:
-  - `/` the page: choose the bundled sample (VN30 futures, 5-minute candles) or upload a CSV with Open, High, Low
-    and Close columns (any case; a Date/Time column is optional, Binance millisecond timestamps work), the kind of
-    patterns (all, reversal, continuation) and the window (last 200–3000 candles). It shows a candlestick chart
-    (drag, zoom) with ▲ bullish / ▼ bearish / ● neutral marks, chips to hide pattern types, the list of candles
-    with a pattern (tap one to jump to it) and a CSV download of that list;
-  - `/patterns` the library's cheat-sheet pictures; `/sample.csv` an example file; `/LICENSE`.
+- `deploy/ohlcpattern/install.sh` clones the fork into `~/ohlcpattern` (an install from the original repository is
+  switched to the fork in place), installs `webapp/requirements.txt` in `~/ohlcpattern/.venv` and the user service
+  `ohlcpattern`, which runs `webapp/serve.py`.
 - Every page has a top bar with **🍍 Hub** (back to the apps page), so the hub's floating button is off.
-- With `HUB_SECRET` in `~/ohlcpattern/.env` (the hub writes it), only requests coming through the hub are answered.
-- Uploads are limited to 8 MB and analysed in memory: nothing is kept on the Pi. One analysis runs at a time; 2000
-  candles take about 3 seconds on the Pi.
+- With `HUB_SECRET` in `~/ohlcpattern/.env` (the hub writes it), only requests coming through the hub are answered,
+  and the watchlists belong to the hub person (`X-Hub-User`).
+- Yahoo Finance answers plain scripts with "429 Too Many Requests"; yfinance imitates a browser, which works from the
+  Pi. Searches are cached 10 minutes, series 5 minutes and quotes 1 minute, and only one call to Yahoo runs at a time.
+  Prices are delayed and for personal use (Yahoo's terms).
+- 2000 candles are analysed in about 3 seconds on the Pi.
 
 ## Install or update
 
@@ -29,8 +39,8 @@ hub 127.0.0.1:8100 ──▶ serve.py 127.0.0.1:8006 ──▶ ~/ohlcpattern/src
 cd ~/mini-pineapple && git pull && bash deploy/ohlcpattern/install.sh
 ```
 
-It restarts the hub, which adds OHLC Patterns to the OTHER folder (for the Admin). Give other people access in
-Admin → Access.
+The web app's code is in the fork: change it there, push, and run the same command on the Pi. Give other people access
+in Admin → Access. Back up the watchlists with `~/ohlcpattern/data/webapp.db`.
 
 ## Remove
 

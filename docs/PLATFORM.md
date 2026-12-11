@@ -10,7 +10,7 @@ phone ──https──▶ Tailscale Funnel ──▶ Hub 127.0.0.1:8100 ──�
                                                           ──▶ GitHub Trending 127.0.0.1:8003
                                                           ──▶ World Monitor  127.0.0.1:8004 (Docker)
                                                           ──▶ Game-Anything  127.0.0.1:8005 (static games)
-                                                          ──▶ OHLC Patterns  127.0.0.1:8006
+                                                          ──▶ OHLC Patterns  127.0.0.1:8006 (Yahoo Finance, watchlists)
                                                           ──▶ DeutschPath    127.0.0.1:8007 (FastAPI + Next.js)
                                                           ──▶ next app       127.0.0.1:8008 …
 ```
