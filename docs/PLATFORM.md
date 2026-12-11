@@ -20,7 +20,7 @@ phone ──https──▶ Tailscale Funnel ──▶ Hub 127.0.0.1:8100 ──�
   is kept on the person, not on the browser, so all their tabs and devices follow it. Different
   people can use different apps at the same time.
 - **The apps page is a 3 × 3 grid**: up to 8 apps, then the **📁 OTHER** folder (`/hub/other`).
-  OTHER holds the apps ticked "inside OTHER" in Admin → Apps & bots (GitHub Trending and World Monitor are), any app
+  OTHER holds the apps ticked "inside OTHER" in Admin → Apps & bots (GitHub Trending, World Monitor and Game-Anything are), any app
   beyond the first 8, and, for the Admin, the **Admin menu**.
 - `/hub/open/<app>/<page>` opens a page of a given app (useful in bot messages; Mini
   Pineapple's `PUBLIC_URL` is `https://<pi>/hub/open/mini-pineapple`).

@@ -434,7 +434,7 @@ LATER_APPS = [
     # Third-party games (github.com/HKUDS/Game-Anything, MIT), static files: deploy/gameanything/install.sh.
     # serve.py puts its own 🍍 Hub bar above every game, so no floating button
     ("gameanything", "Game-Anything", "🎮", N_("Learn by playing: 16 short games on science, music, law and more"),
-     "http://127.0.0.1:8005", "game-anything", "user:game-anything", "TELEGRAM_BOT_TOKEN", 0, 0),
+     "http://127.0.0.1:8005", "game-anything", "user:game-anything", "TELEGRAM_BOT_TOKEN", 1, 0),
 ]
 
 # Settings in each app's .env that list who its bot allowed before the hub (shown in Admin → Access)
