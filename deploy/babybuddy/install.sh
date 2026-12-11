@@ -58,10 +58,14 @@ for _ in $(seq 1 120); do
 done
 [ "$code" = 403 ] || die "Baby Buddy does not answer on 127.0.0.1:$PORT. Check: docker logs --tail 50 babybuddy"
 secret=$(grep '^HUB_SECRET=' "$BB_DIR/.env" | head -1 | cut -d= -f2-)
-code=$(curl -s -o /dev/null -w '%{http_code}' -H "X-Hub-Secret: $secret" -H "X-Hub-User: 0" -H "X-Hub-Admin: 1" \
-  "http://127.0.0.1:$PORT/dashboard/" || true)
+# Signed in, it shows the dashboard (or the welcome page while no child is added); never the login page
+answer=$(curl -s -o /dev/null -w '%{http_code} %{redirect_url}' -H "X-Hub-Secret: $secret" -H "X-Hub-User: 0" \
+  -H "X-Hub-Admin: 1" "http://127.0.0.1:$PORT/dashboard/" || true)
 unset secret
-[ "$code" = 200 ] || die "Baby Buddy answered $code to the hub. Check: docker logs --tail 50 babybuddy"
+case "$answer" in
+  "200 "*|"302 "*/welcome/) ;;
+  *) die "Baby Buddy answered '$answer' to the hub. Check: docker logs --tail 50 babybuddy" ;;
+esac
 docker port babybuddy 8000 | grep -q "^127.0.0.1:$PORT$" || die "Baby Buddy is open on the network instead of only on this Pi."
 
 say "Disabling the password of Baby Buddy's default admin account (people sign in through the hub)"
