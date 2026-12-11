@@ -449,6 +449,10 @@ LATER_APPS = [
     # has its own 🍍 Hub button in the menu bar. On the main page (not in OTHER)
     ("wger", "Fitness Coach", "🏋️", N_("Workout plans for beginners and intermediates, exercise videos and playlists"),
      "http://127.0.0.1:8008", "wger", "user:wger", "TELEGRAM_BOT_TOKEN", 0, 0),
+    # Third-party app (github.com/babybuddy/babybuddy, BSD-2-Clause) in Docker, with our small "pineapple" module
+    # (Italian, sign-in from the hub headers): deploy/babybuddy/install.sh. No Hub button of its own: floating button
+    ("babybuddy", "Baby Buddy", "👶", N_("Newborn care diary: feedings, sleep, nappies, growth and more"),
+     "http://127.0.0.1:8009", "babybuddy", "user:babybuddy", "TELEGRAM_BOT_TOKEN", 0, 1),
 ]
 
 # Settings in each app's .env that list who its bot allowed before the hub (shown in Admin → Access)

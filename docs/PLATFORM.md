@@ -13,7 +13,8 @@ phone ──https──▶ Tailscale Funnel ──▶ Hub 127.0.0.1:8100 ──�
                                                           ──▶ OHLC Patterns  127.0.0.1:8006 (Yahoo Finance, watchlists)
                                                           ──▶ DeutschPath    127.0.0.1:8007 (FastAPI + Next.js)
                                                           ──▶ Fitness Coach  127.0.0.1:8008 (wger in Docker)
-                                                          ──▶ next app       127.0.0.1:8009 …
+                                                          ──▶ Baby Buddy     127.0.0.1:8009 (Docker)
+                                                          ──▶ next app       127.0.0.1:8010 …
 ```
 
 - The hub owns every path under `/hub`. Every other path goes to the app the user is in,
@@ -86,7 +87,7 @@ the people the bots already allow, for the apps they already use:
   `TELEGRAM_ALLOWED_CHAT_IDS`;
 - the diet bot: `OWNER_TELEGRAM_ID` and `EXTRA_TELEGRAM_IDS`.
 
-Apps added to the hub later (`LATER_APPS` in `hub/core.py`: PNC Organizer, GitHub Trending, World Monitor, Game-Anything, OHLC Patterns, DeutschPath, Fitness Coach) are
+Apps added to the hub later (`LATER_APPS` in `hub/core.py`: PNC Organizer, GitHub Trending, World Monitor, Game-Anything, OHLC Patterns, DeutschPath, Fitness Coach, Baby Buddy) are
 registered once, at the first start after their folder appears next to the hub, with a new link
 key in their `.env` and access for the people their bot's `.env` already allows. An app the Admin
 deletes is not added back.
@@ -125,7 +126,8 @@ A third-party app that cannot check `X-Hub-Secret` can still sit behind the hub 
 behind a small front server of ours that checks `X-Hub-Secret` and shows its own 🍍 Hub bar
 (see [OHLCPATTERN.md](OHLCPATTERN.md) and [DEUTSCHPATH.md](DEUTSCHPATH.md)). Tick the floating 🍍 Hub button for them:
 the hub adds it, in the bottom-left corner, to every page it forwards. Fitness Coach (our wger fork) checks
-`X-Hub-Secret` itself and signs each person in to wger from `X-Hub-User` (see [WGER.md](WGER.md)).
+`X-Hub-Secret` itself and signs each person in to wger from `X-Hub-User` (see [WGER.md](WGER.md)); Baby Buddy does
+the same through a small module of ours (see [BABYBUDDY.md](BABYBUDDY.md)).
 
 Then add it in Admin → Apps & bots. The hub never forwards its own cookie or a client's
 `X-Hub-*` headers to the apps.

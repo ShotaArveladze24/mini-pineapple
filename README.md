@@ -188,7 +188,9 @@ It also opens **🎮 Game-Anything** (16 short learning games, served from the P
 see [docs/OHLCPATTERN.md](docs/OHLCPATTERN.md)), and **🇩🇪 DeutschPath** teaches German with Gemini
 (`bash deploy/deutschpath/install.sh`, see [docs/DEUTSCHPATH.md](docs/DEUTSCHPATH.md)).
 On the main page, **🏋️ Fitness Coach** (our fork of wger) makes workout plans for beginners and intermediates, with
-YouTube videos for the exercises, playlists and Italian (`bash deploy/wger/install.sh`, see [docs/WGER.md](docs/WGER.md)).
+YouTube videos for the exercises, playlists and Italian (`bash deploy/wger/install.sh`, see [docs/WGER.md](docs/WGER.md)),
+and **👶 Baby Buddy** is a care diary for newborns, in Italian (`bash deploy/babybuddy/install.sh`, see
+[docs/BABYBUDDY.md](docs/BABYBUDDY.md)).
 
 ## Running on a PC (for testing)
 

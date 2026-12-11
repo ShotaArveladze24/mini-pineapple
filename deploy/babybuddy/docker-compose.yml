@@ -1,0 +1,19 @@
+# Baby Buddy for Pineapple Hub: only reachable on 127.0.0.1:8009, the hub proxies to it.
+name: babybuddy
+
+services:
+  babybuddy:
+    build: .
+    image: babybuddy-pineapple:local
+    container_name: babybuddy
+    restart: unless-stopped
+    env_file:
+      - ./.env            # HUB_SECRET (written by the hub), PUID and PGID (written by install.sh)
+    environment:
+      TZ: Europe/Rome
+      USE_24_HOUR_TIME_FORMAT: "True"
+      SESSION_COOKIE_SECURE: "False"
+    volumes:
+      - ./config:/config
+    ports:
+      - "127.0.0.1:8009:8000"
