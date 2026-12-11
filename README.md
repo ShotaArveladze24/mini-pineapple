@@ -187,6 +187,8 @@ It also opens **🎮 Game-Anything** (16 short learning games, served from the P
 **🕯 OHLC Patterns** searches Yahoo Finance tickers, finds candlestick patterns and keeps watchlists (`bash deploy/ohlcpattern/install.sh`,
 see [docs/OHLCPATTERN.md](docs/OHLCPATTERN.md)), and **🇩🇪 DeutschPath** teaches German with Gemini
 (`bash deploy/deutschpath/install.sh`, see [docs/DEUTSCHPATH.md](docs/DEUTSCHPATH.md)).
+On the main page, **🏋️ Fitness Coach** (our fork of wger) makes workout plans for beginners and intermediates, with
+YouTube videos for the exercises, playlists and Italian (`bash deploy/wger/install.sh`, see [docs/WGER.md](docs/WGER.md)).
 
 ## Running on a PC (for testing)
 

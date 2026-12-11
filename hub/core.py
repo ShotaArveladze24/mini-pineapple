@@ -444,6 +444,11 @@ LATER_APPS = [
     ("deutschpath", "DeutschPath", "🇩🇪", N_("Learn German: book reader, vocabulary, grammar and AI conversations"),
      "http://127.0.0.1:8007", "deutschpath", "user:deutschpath, user:deutschpath-api, user:deutschpath-web",
      "TELEGRAM_BOT_TOKEN", 1, 0),
+    # Our fork of github.com/wger-project/wger (AGPL-3.0), branch "pineapple", with a coach: plan wizard, YouTube
+    # videos and playlists, Italian. Docker stack: deploy/wger/install.sh. Signs people in from the hub headers and
+    # has its own 🍍 Hub button in the menu bar. On the main page (not in OTHER)
+    ("wger", "Fitness Coach", "🏋️", N_("Workout plans for beginners and intermediates, exercise videos and playlists"),
+     "http://127.0.0.1:8008", "wger", "user:wger", "TELEGRAM_BOT_TOKEN", 0, 0),
 ]
 
 # Settings in each app's .env that list who its bot allowed before the hub (shown in Admin → Access)
