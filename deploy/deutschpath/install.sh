@@ -97,7 +97,8 @@ for _ in $(seq 1 60); do
   web=$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:8207/" || true)
   api=$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:8107/settings" || true)
   front=$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:8007/" || true)
-  if [ "$web" = 200 ] && [ "$api" = 200 ] && { [ "$front" = 200 ] || [ "$front" = 403 ]; }; then ok=1; break; fi
+  # / redirects to /dashboard (307); 403 from the front door: already behind the hub (HUB_SECRET set)
+  case "$web:$api:$front" in 2??:200:2??|2??:200:3??|2??:200:403|3??:200:2??|3??:200:3??|3??:200:403) ok=1; break;; esac
   sleep 2
 done
 [ -n "$ok" ] || die "DeutschPath does not answer (frontend $web, backend $api, front door $front):

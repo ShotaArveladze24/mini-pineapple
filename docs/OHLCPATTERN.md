@@ -21,7 +21,7 @@ hub 127.0.0.1:8100 ──▶ serve.py 127.0.0.1:8006 ──▶ ~/ohlcpattern/src
 - Every page has a top bar with **🍍 Hub** (back to the apps page), so the hub's floating button is off.
 - With `HUB_SECRET` in `~/ohlcpattern/.env` (the hub writes it), only requests coming through the hub are answered.
 - Uploads are limited to 8 MB and analysed in memory: nothing is kept on the Pi. One analysis runs at a time; 2000
-  candles take about 10 seconds on the Pi.
+  candles take about 3 seconds on the Pi.
 
 ## Install or update
 

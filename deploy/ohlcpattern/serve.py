@@ -213,8 +213,8 @@ finds: reversals like engulfing or morning star, continuations like gaps, necks 
   <button class="go" id="go" type="submit">Find patterns</button>
 </form>
 <div class="hint">Columns are matched without regard to case; a Date/Time column is optional (Binance millisecond
-timestamps work). Example file: <a href="/sample.csv" download>sample.csv</a>. Larger windows take longer on the Pi
-(about 10 seconds for 2000 candles).</div>
+timestamps work). Example file: <a href="/sample.csv" download>sample.csv</a>. Larger windows take a little longer
+(about 3 seconds for 2000 candles on the Pi).</div>
 <div class="err" id="err"></div>
 </div>
 <div id="out" style="display:none">
