@@ -75,6 +75,7 @@
   <div class="chips" id="filters"></div>
   <div class="row actions">
     <span id="count" class="hint"></span>
+    <button type="button" id="merge" class="small" hidden data-t="merge">🔗 Unisci in un PDF</button>
     <button type="button" id="zipsel" class="small" hidden data-t="zip_selected">⬇ Scarica selezionati (ZIP)</button>
     <button type="button" id="zipall" class="small" data-t="zip_all">⬇ Scarica tutti (ZIP)</button>
   </div>
@@ -96,6 +97,66 @@
       <button value="save" class="small primary" data-t="save">Salva</button>
     </div>
   </form>
+</dialog>
+
+<dialog id="cropper" class="wide">
+  <h3 data-t="crop_title">Ritaglia la pagina</h3>
+  <p class="hint" id="cropmsg"></p>
+  <div class="cropwrap">
+    <div id="cropbox">
+      <img id="cropimg" alt="">
+      <span class="handle"></span><span class="handle"></span><span class="handle"></span><span class="handle"></span>
+    </div>
+  </div>
+  <div class="row">
+    <button type="button" id="cropdetect" class="small" data-t="crop_detect">🔍 Trova il foglio</button>
+    <button type="button" id="cropfull" class="small" data-t="crop_full">⬜ Tutta la foto</button>
+    <button type="button" id="cropauto" class="small" data-t="crop_auto">↺ Automatico</button>
+  </div>
+  <div class="row end">
+    <button type="button" id="cropcancel" class="small" data-t="cancel">Annulla</button>
+    <button type="button" id="cropapply" class="small primary" data-t="apply">Applica</button>
+  </div>
+</dialog>
+
+<dialog id="sharebox">
+  <h3 data-t="share_title">Condividi il PDF</h3>
+  <p><code id="sharename"></code></p>
+  <p id="sharemsg"></p>
+  <div class="row">
+    <button type="button" id="sharenow" class="small primary" data-t="share_now">📤 Condividi ora</button>
+    <a id="sharedl" class="btn small" href="#" data-t="download">Scarica</a>
+    <a id="sharewa" class="btn small" href="https://web.whatsapp.com/" target="_blank" rel="noopener" data-t="open_whatsapp">Apri WhatsApp Web</a>
+  </div>
+  <div class="row end"><button type="button" id="shareclose" class="small" data-t="close">Chiudi</button></div>
+</dialog>
+
+<dialog id="pageeditor" class="wide">
+  <h3><span data-t="pages_title">Modifica le pagine</span>: <span id="ptitle"></span></h3>
+  <div id="pgrid" class="pages"></div>
+  <div class="row">
+    <label class="btn small"><input type="file" id="padd" accept="image/*,.heic,.heif" multiple hidden><span data-t="add_pages">➕ Aggiungi pagine</span></label>
+    <button type="button" id="psave" class="small primary" disabled data-t="save_changes">Salva le modifiche</button>
+  </div>
+  <div class="card">
+    <h3 data-t="lighter">Rendi più leggero</h3>
+    <p class="hint" data-t="lighter_hint">Ricomprime tutte le pagine: utile prima di inviarlo su WhatsApp o per e-mail.</p>
+    <div class="row">
+      <select id="pquality">
+        <option value="small" data-t="q_small">Piccola</option>
+        <option value="medium" data-t="q_medium">Media</option>
+        <option value="high" data-t="q_high">Alta</option>
+      </select>
+      <select id="pmode">
+        <option value="keep" data-t="keep_look">Aspetto uguale</option>
+        <option value="gray" data-t="mode_gray">Grigi</option>
+        <option value="bw" data-t="mode_bw">Bianco e nero</option>
+      </select>
+      <button type="button" id="plighter" class="small" data-t="apply">Applica</button>
+    </div>
+  </div>
+  <p id="pstatus" class="status"></p>
+  <div class="row end"><button type="button" id="pclose" class="small" data-t="close">Chiudi</button></div>
 </dialog>
 </body>
 </html>

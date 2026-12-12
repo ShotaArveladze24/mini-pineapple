@@ -18,8 +18,12 @@ What happens to each photo, on the Pi:
    | Media (default) | 1754 px | 150 dpi | 80–250 KB |
    | Alta | 2339 px | 200 dpi | 150–500 KB |
 
-All the photos of one go become one PDF, in the order shown (◀ ▶ to move them, ✕ to drop one). Up to 30 photos, 30 MB
-each; JPEG, PNG, WebP and iPhone HEIC are accepted.
+All the photos of one go become one PDF, in the order shown (◀ ▶ to move them, ↻ to turn them, ✕ to drop one). Up to
+30 photos, 30 MB each; JPEG, PNG, WebP and iPhone HEIC are accepted.
+
+**✂️ Crop by hand**: if the automatic crop gets a page wrong, tap ✂️ on it. The photo opens with four dots on the corners
+the Pi found; drag them onto the corners of the sheet and tap "Applica". The card then shows the chosen outline.
+"⬜ Tutta la foto" keeps the whole photo; "↺ Automatico" goes back to the automatic crop.
 
 ## File names and details
 
@@ -36,6 +40,26 @@ Optional details, all searchable in the Library and editable later (✎):
 
 Title, tags, notes and position are also written inside the PDF (Title, Subject and Keywords), so they travel with
 the file.
+
+## Changing a saved PDF
+
+In the Library, **📄 Pagine** opens the page editor:
+
+- **↺ ↻** turn a page, **◀ ▶** move it, **✕** remove it, then **Salva le modifiche**. These changes never re-compress the
+  pictures, so nothing is lost;
+- **➕ Aggiungi pagine**: new photos (camera or gallery) go at the end, cropped and with the document's look and quality;
+- **Rendi più leggero**: re-compresses every page at a smaller quality and/or in grey or black & white, for e-mail or
+  WhatsApp. It says the size before and after, and never makes a file heavier.
+
+**✎ Dettagli** changes title, tags, notes and position. Tick two or more documents and **🔗 Unisci in un PDF** makes
+one new PDF with all their pages (oldest first) and all their tags; the originals stay.
+
+## Sharing (WhatsApp and other apps)
+
+**📤 Condividi** sends the PDF file itself to another app. On a phone it opens the phone's share menu: choose WhatsApp
+(or Telegram, e-mail, Drive…) and the contact. Some phones need one more tap: the page then shows "📤 Condividi ora".
+This needs the hub's https address (the Tailscale one), which is what people normally use. On a computer, where browsers
+can't hand files to other apps, it offers to download the PDF and to open WhatsApp Web, where you attach it.
 
 ## Downloading
 

@@ -21,6 +21,7 @@ from datetime import datetime
 from pathlib import Path
 from urllib.parse import quote
 
+import edit
 import scan
 from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import FileResponse, JSONResponse, Response, StreamingResponse
@@ -102,11 +103,8 @@ def create_app(app_dir: Path) -> FastAPI:
         return {"opencv": scan.has_opencv(), "qualities": list(scan.QUALITY), "modes": list(scan.MODES),
                 "max_files": MAX_FILES}
 
-    @app.post("/api/documents")
-    def create(request: Request, files: list[UploadFile] = File(...), rotations: str = Form("[]"),  # noqa: B008
-               mode: str = Form("gray"), quality: str = Form("medium"), crop: bool = Form(True),
-               title: str = Form(""), tags: str = Form(""), notes: str = Form(""), place: str = Form(""),
-               lat: str = Form(""), lon: str = Form("")):
+    def read_pages(files, rotations, corners, mode, quality, crop, want_info=False):
+        """The uploaded photos as finished pages (call inside WORK). Returns (pages, info of the first photo)."""
         if not files or len(files) > MAX_FILES:
             raise HTTPException(400, "too_many_files" if files else "no_files")
         if mode not in scan.MODES or quality not in scan.QUALITY:
@@ -115,38 +113,61 @@ def create_app(app_dir: Path) -> FastAPI:
             turns = [int(r) for r in json.loads(rotations or "[]")]
         except (ValueError, TypeError):
             turns = []
+        try:
+            hand = json.loads(corners or "[]")
+            hand = hand if isinstance(hand, list) else []
+        except ValueError:
+            hand = []
+        pages, info = [], {}
+        for i, upload in enumerate(files):
+            data = upload.file.read(MAX_FILE_BYTES + 1)
+            if len(data) > MAX_FILE_BYTES:
+                raise HTTPException(413, "file_too_large")
+            if i == 0 and want_info:
+                try:
+                    info = scan.photo_info(scan.open_photo(data))
+                except scan.ScanError:
+                    info = {}
+            try:
+                pages.append(scan.process(data, mode, quality, crop, turns[i] if i < len(turns) else 0,
+                                          hand[i] if i < len(hand) else None))
+            except scan.ScanError as e:
+                raise HTTPException(400, f"bad_image:{i + 1}") from e
+        return pages, info
+
+    @app.post("/api/detect")
+    def detect(request: Request, file: UploadFile = File(...)):  # noqa: B008
+        data = file.file.read(MAX_FILE_BYTES + 1)
+        if len(data) > MAX_FILE_BYTES:
+            raise HTTPException(413, "file_too_large")
+        try:
+            with WORK:
+                return scan.detect(data)
+        except scan.ScanError as e:
+            raise HTTPException(400, "bad_image:1") from e
+
+    @app.post("/api/documents")
+    def create(request: Request, files: list[UploadFile] = File(...), rotations: str = Form("[]"),  # noqa: B008
+               corners: str = Form("[]"), mode: str = Form("gray"), quality: str = Form("medium"),
+               crop: bool = Form(True), title: str = Form(""), tags: str = Form(""), notes: str = Form(""),
+               place: str = Form(""), lat: str = Form(""), lon: str = Form("")):
         title, notes, place = title.strip()[:120], notes.strip()[:2000], place.strip()[:120]
         tag_list = clean_tags(tags)
         lat_v, lon_v = _number(lat, -90, 90), _number(lon, -180, 180)
         if lat_v is None or lon_v is None:
             lat_v = lon_v = None
-        pages, taken_at, cropped = [], None, 0
         with WORK:
-            for i, upload in enumerate(files):
-                data = upload.file.read(MAX_FILE_BYTES + 1)
-                if len(data) > MAX_FILE_BYTES:
-                    raise HTTPException(413, "file_too_large")
-                if i == 0:
-                    try:
-                        meta = scan.photo_info(scan.open_photo(data))
-                    except scan.ScanError:
-                        meta = {}
-                    taken_at = meta.get("taken_at")
-                    if lat_v is None and "lat" in meta:
-                        lat_v, lon_v = meta["lat"], meta["lon"]
-                try:
-                    page = scan.process(data, mode, quality, crop, turns[i] if i < len(turns) else 0)
-                except scan.ScanError as e:
-                    raise HTTPException(400, f"bad_image:{i + 1}") from e
-                cropped += page.cropped
-                pages.append(page)
+            pages, info = read_pages(files, rotations, corners, mode, quality, crop, want_info=True)
+            taken_at = info.get("taken_at")
+            if lat_v is None and "lat" in info:
+                lat_v, lon_v = info["lat"], info["lon"]
             when = datetime.now()
             position = place or (f"{lat_v}, {lon_v}" if lat_v is not None else "")
             pdf = scan.make_pdf(pages, quality, title, tag_list, notes, position, when)
             doc = store.add(owner(request), pdf, scan.thumbnail(pages[0]), when=when, title=title, tags=tag_list,
                             notes=notes, place=place, lat=lat_v, lon=lon_v, pages=len(pages), mode=mode,
                             quality=quality, taken_at=taken_at)
-        doc["cropped"] = cropped
+        doc["cropped"] = sum(p.cropped for p in pages)
         return doc
 
     @app.get("/api/documents")
@@ -229,6 +250,107 @@ def create_app(app_dir: Path) -> FastAPI:
         return StreamingResponse(buffer, media_type="application/zip",
                                  headers={"Content-Disposition": f'attachment; filename="{name}"'})
 
+    def doc_meta(doc: dict) -> dict:
+        position = doc["place"] or (f"{doc['lat']}, {doc['lon']}" if doc["lat"] is not None else "")
+        return edit.metadata(doc["title"], doc["tags"], doc["notes"], position, doc["created"][:16].replace("T", " "))
+
+    def replace_file(who: str, doc: dict, pdf: bytes) -> dict:
+        path = store.path(who, doc)
+        tmp = path.with_suffix(".tmp")
+        tmp.write_bytes(pdf)
+        os.replace(tmp, path)
+        store.thumb_path(doc["id"]).write_bytes(edit.thumbnail(pdf))
+        return store.set_file(who, doc["id"], pages=edit.page_count(pdf), size=len(pdf))
+
+    async def json_body(request: Request) -> dict:
+        if not request.headers.get("content-type", "").startswith("application/json"):
+            raise HTTPException(415, "json_required")
+        body = await request.json()
+        if not isinstance(body, dict):
+            raise HTTPException(400, "bad_request")
+        return body
+
+    @app.get("/api/documents/{doc_id}/pages/{n}/thumb")
+    def page_thumb(request: Request, doc_id: int, n: int, size: int = 360):
+        doc = doc_or_404(request, doc_id)
+        try:
+            data = edit.thumbnail(store.path(owner(request), doc), n, min(max(size, 100), 1200))
+        except (edit.EditError, OSError) as e:
+            raise HTTPException(404, "no such page") from e
+        return Response(data, media_type="image/jpeg", headers={"Cache-Control": "private, max-age=60"})
+
+    @app.post("/api/documents/{doc_id}/pages")
+    async def rearrange(request: Request, doc_id: int):
+        """Rotate, reorder and delete pages: {"pages": [{"n": 0, "rotate": 90}, ...]} (n counts from 0)."""
+        body = await json_body(request)
+        doc = doc_or_404(request, doc_id)
+        who = owner(request)
+        order = body.get("pages")
+        if not isinstance(order, list) or not all(isinstance(p, dict) for p in order):
+            raise HTTPException(400, "bad_request")
+        with WORK:
+            try:
+                pdf = edit.rearrange(store.path(who, doc), order, doc_meta(doc))
+            except edit.EditError as e:
+                raise HTTPException(400, "bad_pages") from e
+            return replace_file(who, doc, pdf)
+
+    @app.post("/api/documents/{doc_id}/append")
+    def append(request: Request, doc_id: int, files: list[UploadFile] = File(...), rotations: str = Form("[]"),  # noqa: B008
+               corners: str = Form("[]"), mode: str = Form(""), quality: str = Form(""), crop: bool = Form(True)):
+        """Adds new photos as pages at the end."""
+        doc = doc_or_404(request, doc_id)
+        who = owner(request)
+        mode, quality = mode or doc["mode"], quality or doc["quality"]
+        with WORK:
+            pages, _ = read_pages(files, rotations, corners, mode, quality, crop)
+            extra = scan.make_pdf(pages, quality)
+            pdf = edit.combine([store.path(who, doc), extra], doc_meta(doc))
+            return replace_file(who, doc, pdf)
+
+    @app.post("/api/documents/{doc_id}/compress")
+    async def compress(request: Request, doc_id: int):
+        """Makes the document lighter: {"quality": "small"|"medium"|"high", "mode": "keep"|"gray"|"bw"}."""
+        body = await json_body(request)
+        doc = doc_or_404(request, doc_id)
+        who = owner(request)
+        quality, mode = str(body.get("quality", "small")), str(body.get("mode", "keep"))
+        if mode == "keep" and quality == doc["quality"]:  # nothing to gain, and every pass costs a little sharpness
+            return doc | {"before": doc["size"], "unchanged": True}
+        with WORK:
+            try:
+                pdf = edit.recompress(store.path(who, doc), quality, mode, doc_meta(doc))
+            except edit.EditError as e:
+                raise HTTPException(400, "bad_options") from e
+            if mode == "keep" and len(pdf) >= doc["size"]:  # already as light as that: keep the original
+                return doc | {"before": doc["size"], "unchanged": True}
+            replace_file(who, doc, pdf)
+            return store.set_look(who, doc_id, quality=quality, mode=doc["mode"] if mode == "keep" else mode) | {
+                "before": doc["size"], "unchanged": False}
+
+    @app.post("/api/merge")
+    async def merge(request: Request):
+        """One new document with all the pages of the chosen ones, in the given order: {"ids": [...], "title": ""}.
+        The originals stay (delete them yourself if you no longer want them)."""
+        body = await json_body(request)
+        who = owner(request)
+        ids = body.get("ids") if isinstance(body.get("ids"), list) else []
+        docs = [store.get(who, int(i)) for i in ids[:100] if str(i).isdigit()]
+        docs = [d for d in docs if d]
+        if len(docs) < 2:
+            raise HTTPException(400, "merge_needs_two")
+        title = str(body.get("title") or docs[0]["title"]).strip()[:120]
+        tags = clean_tags([t for d in docs for t in d["tags"]])
+        notes = "\n".join(d["notes"] for d in docs if d["notes"])[:2000]
+        first = docs[0]
+        with WORK:
+            when = datetime.now()
+            meta = edit.metadata(title, tags, notes, first["place"], when.strftime("%Y-%m-%d %H:%M"))
+            pdf = edit.combine([store.path(who, d) for d in docs], meta)
+            return store.add(who, pdf, edit.thumbnail(pdf), when=when, title=title, tags=tags, notes=notes,
+                             place=first["place"], lat=first["lat"], lon=first["lon"], pages=edit.page_count(pdf),
+                             mode=first["mode"], quality=first["quality"], taken_at=None)
+
     @app.exception_handler(HTTPException)
     async def http_error(request: Request, exc: HTTPException):
         return JSONResponse({"error": exc.detail}, exc.status_code)
@@ -244,11 +366,7 @@ def _rewrite_metadata(old_path: Path, new_path: Path, title, tags, notes, positi
     if not old_path.exists():
         return None
     writer = PdfWriter(clone_from=PdfReader(old_path))
-    writer.add_metadata({
-        "/Title": title or old_path.stem[:19].replace("_", " "),
-        "/Subject": notes,
-        "/Keywords": ", ".join(tags + ([position] if position else [])),
-    })
+    writer.add_metadata(edit.metadata(title, tags, notes, position, old_path.stem[:19].replace("_", " ")))
     tmp = new_path.with_suffix(".tmp")
     with open(tmp, "wb") as f:
         writer.write(f)

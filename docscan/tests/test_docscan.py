@@ -138,3 +138,57 @@ def test_hub_gate_and_owners(client):
     assert c.get("/api/documents", headers=bob).json() == []
     assert c.get(f"/api/documents/{doc['id']}/pdf", headers=bob).status_code == 404
     assert c.delete(f"/api/documents/{doc['id']}", headers=bob).status_code == 404
+
+
+def test_detect_and_manual_corners(client):
+    c, _ = client
+    if not scan.has_opencv():
+        pytest.skip("opencv not installed")
+    found = c.post("/api/detect", files={"file": ("a.jpg", photo(), "image/jpeg")}).json()
+    assert found["width"] == 2000 and len(found["corners"]) == 4
+    # a hand-picked square in the middle (given in a wrong order on purpose) gives a square page
+    page = scan.process(photo(), "gray", "small", corners=[[0.6, 0.6], [0.4, 0.4], [0.6, 0.4], [0.4, 0.6]])
+    assert page.cropped and abs(page.image.width / page.image.height - 4 / 3) < 0.02  # 400x300 px of the photo
+    with pytest.raises(scan.ScanError):
+        scan.process(photo(), corners=[[0, 0], [1, 1]])
+
+
+def test_edit_pages(client):
+    c, folder = client
+    from pypdf import PdfReader
+    doc = upload(c, title="Contratto", tags="lavoro", quality="high").json()  # 2 pages
+    files = [("files", ("c.jpg", photo(), "image/jpeg"))]
+    doc = c.post(f"/api/documents/{doc['id']}/append", files=files, data={"crop": "false"}).json()
+    assert doc["pages"] == 3
+    path = folder / "data" / "files" / "local" / doc["filename"]
+    sizes = [p.mediabox for p in PdfReader(path).pages]
+    # last page first, rotated; first page dropped
+    r = c.post(f"/api/documents/{doc['id']}/pages", json={"pages": [{"n": 2, "rotate": 90}, {"n": 1, "rotate": 0}]})
+    assert r.status_code == 200 and r.json()["pages"] == 2
+    reader = PdfReader(path)
+    assert reader.pages[0].get("/Rotate") == 90 and reader.pages[0].mediabox == sizes[2]
+    assert reader.metadata.title == "Contratto" and "lavoro" in reader.metadata["/Keywords"]
+    assert c.get(f"/api/documents/{doc['id']}/pages/0/thumb").status_code == 200
+    assert c.get(f"/api/documents/{doc['id']}/pages/5/thumb").status_code == 404
+    assert c.post(f"/api/documents/{doc['id']}/pages", json={"pages": []}).status_code == 400
+    assert c.post(f"/api/documents/{doc['id']}/pages", json={"pages": [{"n": 9}]}).status_code == 400
+    # lighter: smaller file, still 2 pages, rotation baked into the picture
+    r = c.post(f"/api/documents/{doc['id']}/compress", json={"quality": "small", "mode": "keep"}).json()
+    assert r["size"] < r["before"] and r["pages"] == 2 and r["quality"] == "small" and not r["unchanged"]
+    again = c.post(f"/api/documents/{doc['id']}/compress", json={"quality": "small", "mode": "keep"}).json()
+    assert again["unchanged"] and again["size"] == r["size"]  # never made heavier
+    assert c.post(f"/api/documents/{doc['id']}/compress", json={"quality": "small", "mode": "bw"}).json()["mode"] == "bw"
+    first = PdfReader(path).pages[0]
+    assert not first.get("/Rotate") and float(first.mediabox.height) > float(first.mediabox.width)  # landscape photo turned
+    assert PdfReader(path).metadata.title == "Contratto"
+
+
+def test_merge(client):
+    c, _ = client
+    a = upload(c, title="Parte uno", tags="casa").json()
+    b = c.post("/api/documents", files=[("files", ("a.jpg", photo(), "image/jpeg"))],
+               data={"quality": "small", "tags": "mutuo"}).json()
+    assert c.post("/api/merge", json={"ids": [a["id"]]}).status_code == 400
+    m = c.post("/api/merge", json={"ids": [b["id"], a["id"]], "title": "Tutto"}).json()
+    assert m["pages"] == 3 and m["title"] == "Tutto" and set(m["tags"]) == {"casa", "mutuo"}
+    assert len(c.get("/api/documents").json()) == 3  # originals kept

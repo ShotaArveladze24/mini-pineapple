@@ -173,14 +173,40 @@ def fit(image: Image.Image, long_side: int) -> Image.Image:
     return image
 
 
-def process(data: bytes, mode: str = "gray", quality: str = "medium", crop: bool = True, rotate: int = 0) -> Page:
+def detect(data: bytes) -> dict:
+    """Where the sheet is in the photo (as the phone shows it): corners as fractions of width and height, or None."""
+    image = ImageOps.exif_transpose(open_photo(data))
+    probe = fit(image, 1200)
+    corners = find_page(probe)
+    return {"width": image.width, "height": image.height,
+            "corners": None if corners is None else
+            [[round(float(x) / probe.width, 4), round(float(y) / probe.height, 4)] for x, y in corners]}
+
+
+def _manual_corners(corners, image: Image.Image):
+    try:
+        pts = [(float(x), float(y)) for x, y in corners]
+    except (TypeError, ValueError) as e:
+        raise ScanError("bad corners") from e
+    if len(pts) != 4 or not all(-0.01 <= v <= 1.01 for p in pts for v in p):
+        raise ScanError("bad corners")
+    return _order_corners(np.array([[min(max(x, 0), 1) * (image.width - 1), min(max(y, 0), 1) * (image.height - 1)]
+                                    for x, y in pts], dtype="float32"))
+
+
+def process(data: bytes, mode: str = "gray", quality: str = "medium", crop: bool = True, rotate: int = 0,
+            corners=None) -> Page:
+    """corners: four [x, y] fractions chosen by hand (top-left, top-right, bottom-right, bottom-left), else automatic."""
     if mode not in MODES or quality not in QUALITY:
         raise ScanError("bad options")
     image = ImageOps.exif_transpose(open_photo(data))
     if image.mode not in ("RGB", "L"):
         image = image.convert("RGB")
     cropped = False
-    if crop:
+    if corners is not None and cv2 is not None:
+        image = straighten(image, _manual_corners(corners, image))
+        cropped = True
+    elif crop:
         probe = fit(image, 2400)
         corners = find_page(probe)
         if corners is not None:

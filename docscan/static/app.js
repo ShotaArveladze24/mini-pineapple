@@ -21,6 +21,20 @@ const EN = {
   error: 'Something went wrong', err_bad_image: 'Photo %n is not an image this server can read.',
   err_file_too_large: 'A photo is too large (max 30 MB).', err_too_many_files: 'Too many photos (max 30).',
   rotate: 'Rotate', left: 'Move left', right: 'Move right', remove: 'Remove', scanned: 'Created', photo: 'photo',
+  crop_btn: 'Crop by hand', crop_title: 'Crop the page', crop_hint: 'Drag the four dots onto the corners of the sheet.',
+  crop_detect: '🔍 Find the sheet', crop_full: '⬜ Whole photo', crop_auto: '↺ Automatic', apply: 'Apply',
+  detecting: 'Looking for the sheet…', not_found: 'Sheet not found: place the dots by hand.',
+  share: 'Share', share_title: 'Share the PDF', share_ready: 'The PDF is ready to send.', share_now: '📤 Share now',
+  share_desktop: 'This browser cannot pass files to other apps: download the PDF and attach it in WhatsApp (or any other app).',
+  open_whatsapp: 'Open WhatsApp Web', preparing: 'Preparing…', pages_btn: 'Pages', pages_title: 'Edit pages',
+  add_pages: '➕ Add pages', save_changes: 'Save changes', saved: 'Saved.', lighter: 'Make it lighter',
+  lighter_hint: 'Re-compresses every page: useful before sending it by WhatsApp or e-mail.', keep_look: 'Same look',
+  lighter_done: 'From %a to %b.', lighter_same: 'It is already that light: nothing changed.',
+  unsaved: 'Your page changes are not saved. Close anyway?', rotate_left: 'Rotate left', rotate_right: 'Rotate right',
+  merge: '🔗 Merge into one PDF', merge_prompt: 'Title of the merged PDF (the originals stay):', merged: 'Merged PDF created.',
+  err_bad_pages: 'Those pages could not be saved.', err_merge_needs_two: 'Choose at least two documents.', close: 'Close',
+  details_btn: 'Details', adding: 'Adding the pages…', busy: 'Working…', err_bad_options: 'Invalid options.',
+  need_page: 'A document needs at least one page.',
 };
 const IT = {
   locating: 'Cerco la posizione…', no_position: 'Posizione non disponibile', map: 'mappa', open: 'Apri',
@@ -30,6 +44,20 @@ const IT = {
   error: 'Qualcosa è andato storto', err_bad_image: 'La foto %n non è un\'immagine leggibile.',
   err_file_too_large: 'Una foto è troppo grande (max 30 MB).', err_too_many_files: 'Troppe foto (max 30).',
   edit: 'Modifica', rotate: 'Ruota', left: 'Sposta a sinistra', right: 'Sposta a destra', remove: 'Rimuovi', scanned: 'Creato', photo: 'foto',
+  crop_btn: 'Ritaglia a mano', crop_title: 'Ritaglia la pagina', crop_hint: 'Trascina i quattro punti sugli angoli del foglio.',
+  crop_detect: '🔍 Trova il foglio', crop_full: '⬜ Tutta la foto', crop_auto: '↺ Automatico', apply: 'Applica',
+  detecting: 'Cerco il foglio…', not_found: 'Foglio non trovato: sposta i punti a mano.',
+  share: 'Condividi', share_title: 'Condividi il PDF', share_ready: 'Il PDF è pronto da inviare.', share_now: '📤 Condividi ora',
+  share_desktop: 'Questo browser non può passare file ad altre app: scarica il PDF e allegalo in WhatsApp (o in un\'altra app).',
+  open_whatsapp: 'Apri WhatsApp Web', preparing: 'Preparo…', pages_btn: 'Pagine', pages_title: 'Modifica le pagine',
+  add_pages: '➕ Aggiungi pagine', save_changes: 'Salva le modifiche', saved: 'Salvato.', lighter: 'Rendi più leggero',
+  lighter_hint: 'Ricomprime tutte le pagine: utile prima di inviarlo su WhatsApp o per e-mail.', keep_look: 'Aspetto uguale',
+  lighter_done: 'Da %a a %b.', lighter_same: 'È già così leggero: nessuna modifica.',
+  unsaved: 'Le modifiche alle pagine non sono salvate. Chiudere lo stesso?', rotate_left: 'Ruota a sinistra', rotate_right: 'Ruota a destra',
+  merge: '🔗 Unisci in un PDF', merge_prompt: 'Titolo del PDF unito (gli originali restano):', merged: 'PDF unito creato.',
+  err_bad_pages: 'Non è stato possibile salvare le pagine.', err_merge_needs_two: 'Scegli almeno due documenti.', close: 'Chiudi',
+  details_btn: 'Dettagli', adding: 'Aggiungo le pagine…', busy: 'Un momento…', err_bad_options: 'Opzioni non valide.',
+  need_page: 'Un documento deve avere almeno una pagina.',
 };
 const italian = (navigator.language || 'it').toLowerCase().startsWith('it');
 const t = (key) => (italian && IT[key]) || EN[key] || key;
@@ -57,7 +85,7 @@ const pages = []; // {file, url, rotate}
 function addFiles(list) {
   for (const file of list) {
     if (pages.length >= 30) break;
-    pages.push({ file, url: URL.createObjectURL(file), rotate: 0 });
+    pages.push({ file, url: URL.createObjectURL(file), rotate: 0, corners: null }); // corners: null = automatic
   }
   renderPages();
 }
@@ -69,9 +97,10 @@ function renderPages() {
   box.innerHTML = pages.map((p, i) => `
     <div class="page">
       <span class="n">${i + 1}</span>
-      <div class="img"><img src="${p.url}" alt="" style="transform:rotate(${p.rotate}deg)"></div>
+      <div class="img"><div class="pic" style="transform:rotate(${p.rotate}deg)"><img src="${p.url}" alt="">${p.corners ? outline(p.corners) : ''}</div></div>
       <div class="tools">
         <button type="button" data-act="left" data-i="${i}" title="${esc(t('left'))}" ${i === 0 ? 'disabled' : ''}>◀</button>
+        <button type="button" data-act="crop" data-i="${i}" title="${esc(t('crop_btn'))}" class="${p.corners ? 'on' : ''}" ${hasCv ? '' : 'hidden'}>✂️</button>
         <button type="button" data-act="rotate" data-i="${i}" title="${esc(t('rotate'))}">↻</button>
         <button type="button" data-act="remove" data-i="${i}" title="${esc(t('remove'))}">✕</button>
         <button type="button" data-act="right" data-i="${i}" title="${esc(t('right'))}" ${i === pages.length - 1 ? 'disabled' : ''}>▶</button>
@@ -84,10 +113,82 @@ $('#pages').addEventListener('click', (e) => {
   const b = e.target.closest('button[data-act]');
   if (!b) return;
   const i = Number(b.dataset.i);
+  if (b.dataset.act === 'crop') { openCropper(i); return; }
   if (b.dataset.act === 'rotate') pages[i].rotate = (pages[i].rotate + 90) % 360;
   if (b.dataset.act === 'remove') { URL.revokeObjectURL(pages[i].url); pages.splice(i, 1); }
   if (b.dataset.act === 'left' && i > 0) [pages[i - 1], pages[i]] = [pages[i], pages[i - 1]];
   if (b.dataset.act === 'right' && i < pages.length - 1) [pages[i + 1], pages[i]] = [pages[i], pages[i + 1]];
+  renderPages();
+});
+
+let hasCv = true;
+function outline(c) {
+  const pts = c.map(([x, y]) => `${x * 100},${y * 100}`).join(' ');
+  return `<svg class="quad" viewBox="0 0 100 100" preserveAspectRatio="none"><polygon points="${pts}"/></svg>`;
+}
+
+// ------------------------------------------------------------------ cropping by hand
+const cropper = $('#cropper');
+let cropIndex = -1;
+let cropCorners = null;
+async function detectCorners(file) {
+  const data = new FormData();
+  data.append('file', file, file.name || 'photo.jpg');
+  const r = await fetch('/api/detect', { method: 'POST', body: data });
+  if (!r.ok) return null;
+  return (await r.json()).corners;
+}
+const FULL = [[0.02, 0.02], [0.98, 0.02], [0.98, 0.98], [0.02, 0.98]];
+function drawCrop() {
+  const box = $('#cropbox');
+  box.querySelector('.quad')?.remove();
+  box.insertAdjacentHTML('beforeend', outline(cropCorners));
+  box.querySelectorAll('.handle').forEach((h, k) => {
+    h.style.left = `${cropCorners[k][0] * 100}%`;
+    h.style.top = `${cropCorners[k][1] * 100}%`;
+  });
+}
+async function findSheet() {
+  $('#cropmsg').textContent = t('detecting');
+  const found = await detectCorners(pages[cropIndex].file).catch(() => null);
+  cropCorners = found || cropCorners || FULL.map((p) => [...p]);
+  $('#cropmsg').textContent = found ? t('crop_hint') : t('not_found');
+  drawCrop();
+}
+function openCropper(i) {
+  cropIndex = i;
+  const img = $('#cropimg');
+  img.src = pages[i].url;
+  cropCorners = pages[i].corners ? pages[i].corners.map((p) => [...p]) : null;
+  cropper.showModal();
+  if (cropCorners) { $('#cropmsg').textContent = t('crop_hint'); drawCrop(); } else findSheet();
+}
+(function setUpHandles() {
+  const box = $('#cropbox');
+  box.querySelectorAll('.handle').forEach((h, k) => {
+    h.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      h.setPointerCapture(e.pointerId);
+      const move = (ev) => {
+        const r = box.getBoundingClientRect();
+        cropCorners[k] = [Math.min(1, Math.max(0, (ev.clientX - r.left) / r.width)), Math.min(1, Math.max(0, (ev.clientY - r.top) / r.height))]
+          .map((v) => Math.round(v * 10000) / 10000);
+        drawCrop();
+      };
+      const up = () => { h.removeEventListener('pointermove', move); h.removeEventListener('pointerup', up); h.removeEventListener('pointercancel', up); };
+      h.addEventListener('pointermove', move);
+      h.addEventListener('pointerup', up);
+      h.addEventListener('pointercancel', up);
+    });
+  });
+})();
+$('#cropdetect').addEventListener('click', findSheet);
+$('#cropfull').addEventListener('click', () => { cropCorners = FULL.map((p) => [...p]); drawCrop(); });
+$('#cropauto').addEventListener('click', () => { pages[cropIndex].corners = null; cropper.close(); renderPages(); });
+$('#cropcancel').addEventListener('click', () => cropper.close());
+$('#cropapply').addEventListener('click', () => {
+  if (cropCorners) pages[cropIndex].corners = cropCorners;
+  cropper.close();
   renderPages();
 });
 
@@ -154,6 +255,7 @@ form.addEventListener('submit', (e) => {
   const data = new FormData();
   pages.forEach((p) => data.append('files', p.file, p.file.name || 'photo.jpg'));
   data.append('rotations', JSON.stringify(pages.map((p) => p.rotate)));
+  data.append('corners', JSON.stringify(pages.map((p) => p.corners)));
   for (const k of ['mode', 'quality']) data.append(k, form[k].value);
   data.append('crop', $('#crop').checked && !$('#crop').disabled ? 'true' : 'false');
   for (const k of ['title', 'tags', 'notes', 'place']) data.append(k, form[k].value);
@@ -185,7 +287,9 @@ form.addEventListener('submit', (e) => {
     status.className = 'status ok';
     const crop = $('#crop').checked && !$('#crop').disabled ? ` · ${t('cropped').replace('%n', body.cropped).replace('%t', body.pages)}` : '';
     status.innerHTML = `${esc(t('done'))}<a href="/api/documents/${body.id}/pdf" target="_blank" rel="noopener"><code>${esc(body.filename)}</code></a> (${size(body.size)})${esc(crop)}
-      · <a href="/api/documents/${body.id}/pdf?download=1">${esc(t('download'))}</a>`;
+      · <a href="/api/documents/${body.id}/pdf?download=1">${esc(t('download'))}</a>
+      · <button type="button" class="link share" id="sharenew">📤 ${esc(t('share'))}</button>`;
+    $('#sharenew').addEventListener('click', (ev) => sharePdf(body, ev.currentTarget));
     pages.splice(0).forEach((p) => URL.revokeObjectURL(p.url));
     form.title.value = ''; form.notes.value = ''; form.tags.value = ''; form.place.value = '';
     position = null; showPosition();
@@ -235,6 +339,7 @@ function renderDocs() {
   $('#count').textContent = `${docs.length} ${t('docs')}`;
   $('#zipall').hidden = docs.length === 0;
   $('#zipsel').hidden = selected.size === 0;
+  $('#merge').hidden = selected.size < 2;
   if (!docs.length) {
     box.innerHTML = `<p class="empty">${esc($('#q').value || filterTag ? t('none_found') : t('empty'))}</p>`;
     return;
@@ -243,7 +348,7 @@ function renderDocs() {
     const pos = d.lat != null ? `📍 ${esc(d.place || `${d.lat}, ${d.lon}`)} (${mapLink(d.lat, d.lon)})` : (d.place ? `📍 ${esc(d.place)}` : '');
     return `<div class="doc">
       <input type="checkbox" class="sel" data-id="${d.id}" ${selected.has(d.id) ? 'checked' : ''}>
-      <a href="/api/documents/${d.id}/pdf" target="_blank" rel="noopener"><img src="/api/documents/${d.id}/thumb" alt="" loading="lazy"></a>
+      <a href="/api/documents/${d.id}/pdf" target="_blank" rel="noopener"><img src="/api/documents/${d.id}/thumb?v=${d.size}" alt="" loading="lazy"></a>
       <div class="body">
         <div class="t">${esc(d.title || d.filename)}</div>
         <div class="f">${esc(d.filename)}</div>
@@ -254,7 +359,9 @@ function renderDocs() {
         <div class="btns">
           <a href="/api/documents/${d.id}/pdf" target="_blank" rel="noopener">👁 ${esc(t('open'))}</a>
           <a href="/api/documents/${d.id}/pdf?download=1">⬇ ${esc(t('download'))}</a>
-          <button type="button" data-edit="${d.id}">✎ ${esc(t('edit'))}</button>
+          <button type="button" data-share="${d.id}" class="share">📤 ${esc(t('share'))}</button>
+          <button type="button" data-pages="${d.id}">📄 ${esc(t('pages_btn'))}</button>
+          <button type="button" data-edit="${d.id}">✎ ${esc(t('details_btn'))}</button>
           <button type="button" data-del="${d.id}">🗑 ${esc(t('delete'))}</button>
         </div>
       </div></div>`;
@@ -272,12 +379,17 @@ $('#docs').addEventListener('click', async (e) => {
   }
   const edit = e.target.closest('[data-edit]');
   if (edit) openEdit(docs.find((d) => d.id === Number(edit.dataset.edit)));
+  const share = e.target.closest('[data-share]');
+  if (share) sharePdf(docs.find((d) => d.id === Number(share.dataset.share)), share);
+  const pg = e.target.closest('[data-pages]');
+  if (pg) openPages(docs.find((d) => d.id === Number(pg.dataset.pages)));
 });
 $('#docs').addEventListener('change', (e) => {
   if (!e.target.classList.contains('sel')) return;
   const id = Number(e.target.dataset.id);
   if (e.target.checked) selected.add(id); else selected.delete(id);
   $('#zipsel').hidden = selected.size === 0;
+  $('#merge').hidden = selected.size < 2;
 });
 $('#zipsel').addEventListener('click', () => { location.href = '/api/zip?ids=' + [...selected].join(','); });
 $('#zipall').addEventListener('click', () => { location.href = '/api/zip?ids=' + docs.map((d) => d.id).join(','); });
@@ -301,10 +413,174 @@ dialog.addEventListener('close', async () => {
   loadLibrary();
 });
 
+// ------------------------------------------------------------------ merge
+$('#merge').addEventListener('click', async () => {
+  // in the order shown in the list (newest first) reversed: oldest first reads naturally
+  const ids = docs.filter((d) => selected.has(d.id)).map((d) => d.id).reverse();
+  const first = docs.find((d) => d.id === ids[0]);
+  const title = prompt(t('merge_prompt'), first?.title || '');
+  if (title === null) return;
+  const r = await fetch('/api/merge', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ids, title }) });
+  const body = await r.json().catch(() => ({}));
+  if (!r.ok) { alert(errorText(body.error)); return; }
+  selected.clear();
+  loadLibrary();
+});
+
+// ------------------------------------------------------------------ share (WhatsApp and the other apps of the phone)
+const shareBox = $('#sharebox');
+let shareFile = null;
+let shareDoc = null;
+async function pdfFile(doc) {
+  const blob = await (await fetch(`/api/documents/${doc.id}/pdf`)).blob();
+  return new File([blob], doc.filename, { type: 'application/pdf' });
+}
+function canShareFiles() {
+  try {
+    return !!(navigator.canShare && navigator.canShare({ files: [new File([''], 'x.pdf', { type: 'application/pdf' })] }));
+  } catch { return false; }
+}
+async function shareNow() {
+  try {
+    await navigator.share({ files: [shareFile], title: shareDoc.title || shareDoc.filename });
+    shareBox.close();
+    return true;
+  } catch (err) {
+    if (err.name === 'AbortError') { shareBox.close(); return true; } // the person closed the share menu
+    return false;
+  }
+}
+async function sharePdf(doc, button) {
+  shareDoc = doc;
+  $('#sharename').textContent = doc.filename;
+  $('#sharedl').href = `/api/documents/${doc.id}/pdf?download=1`;
+  if (!canShareFiles()) { // computers: download it, then attach it in WhatsApp
+    $('#sharemsg').textContent = t('share_desktop');
+    $('#sharenow').hidden = true;
+    $('#sharewa').hidden = false;
+    shareBox.showModal();
+    return;
+  }
+  const label = button?.innerHTML;
+  if (button) { button.disabled = true; button.textContent = t('preparing'); }
+  try {
+    shareFile = await pdfFile(doc);
+  } catch {
+    alert(t('error'));
+    return;
+  } finally {
+    if (button) { button.disabled = false; button.innerHTML = label; }
+  }
+  // Some phones only open the share menu straight after a tap: if this one was too long ago, ask for one more tap
+  if (await shareNow()) return;
+  $('#sharemsg').textContent = t('share_ready');
+  $('#sharenow').hidden = false;
+  $('#sharewa').hidden = true;
+  shareBox.showModal();
+}
+$('#sharenow').addEventListener('click', shareNow);
+$('#shareclose').addEventListener('click', () => shareBox.close());
+
+// ------------------------------------------------------------------ page editor (saved documents)
+const pagesBox = $('#pageeditor');
+let pdoc = null;
+let porder = []; // [{n, rotate}]
+let pdirty = false;
+let pversion = 0;
+function setPStatus(text, cls = '') { const el = $('#pstatus'); el.className = `status ${cls}`; el.textContent = text; }
+async function openPages(doc) {
+  pdoc = doc;
+  porder = Array.from({ length: doc.pages }, (_, n) => ({ n, rotate: 0 }));
+  pdirty = false;
+  pversion = Date.now();
+  $('#ptitle').textContent = doc.title || doc.filename;
+  $('#pquality').value = doc.quality === 'high' ? 'medium' : 'small';
+  $('#pmode').value = 'keep';
+  setPStatus('');
+  renderPEditor();
+  pagesBox.showModal();
+}
+function renderPEditor() {
+  $('#pgrid').innerHTML = porder.map((p, i) => `
+    <div class="page">
+      <span class="n">${i + 1}</span>
+      <div class="img"><img src="/api/documents/${pdoc.id}/pages/${p.n}/thumb?v=${pversion}" alt="" style="transform:rotate(${p.rotate}deg)"></div>
+      <div class="tools">
+        <button type="button" data-pa="left" data-i="${i}" title="${esc(t('left'))}" ${i === 0 ? 'disabled' : ''}>◀</button>
+        <button type="button" data-pa="ccw" data-i="${i}" title="${esc(t('rotate_left'))}">↺</button>
+        <button type="button" data-pa="cw" data-i="${i}" title="${esc(t('rotate_right'))}">↻</button>
+        <button type="button" data-pa="remove" data-i="${i}" title="${esc(t('remove'))}">✕</button>
+        <button type="button" data-pa="right" data-i="${i}" title="${esc(t('right'))}" ${i === porder.length - 1 ? 'disabled' : ''}>▶</button>
+      </div>
+    </div>`).join('');
+  $('#psave').disabled = !pdirty;
+}
+$('#pgrid').addEventListener('click', (e) => {
+  const b = e.target.closest('button[data-pa]');
+  if (!b) return;
+  const i = Number(b.dataset.i);
+  const a = b.dataset.pa;
+  if (a === 'cw') porder[i].rotate = (porder[i].rotate + 90) % 360;
+  if (a === 'ccw') porder[i].rotate = (porder[i].rotate + 270) % 360;
+  if (a === 'remove') {
+    if (porder.length === 1) { alert(t('need_page')); return; }
+    porder.splice(i, 1);
+  }
+  if (a === 'left' && i > 0) [porder[i - 1], porder[i]] = [porder[i], porder[i - 1]];
+  if (a === 'right' && i < porder.length - 1) [porder[i + 1], porder[i]] = [porder[i], porder[i + 1]];
+  pdirty = true;
+  renderPEditor();
+});
+async function afterChange(r) {
+  const body = await r.json().catch(() => ({}));
+  if (!r.ok) { setPStatus(errorText(body.error), 'err'); return null; }
+  pdoc = { ...pdoc, ...body };
+  porder = Array.from({ length: body.pages }, (_, n) => ({ n, rotate: 0 }));
+  pdirty = false;
+  pversion = Date.now();
+  renderPEditor();
+  loadLibrary();
+  return body;
+}
+async function savePages() {
+  if (!pdirty) return true;
+  setPStatus(t('busy'));
+  const r = await fetch(`/api/documents/${pdoc.id}/pages`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ pages: porder }) });
+  if (!(await afterChange(r))) return false;
+  setPStatus(t('saved'), 'ok');
+  return true;
+}
+$('#psave').addEventListener('click', savePages);
+$('#padd').addEventListener('change', async (e) => {
+  const files = [...e.target.files];
+  e.target.value = '';
+  if (!files.length || !(await savePages())) return;
+  setPStatus(t('adding'));
+  const data = new FormData();
+  files.forEach((f) => data.append('files', f, f.name || 'photo.jpg'));
+  data.append('crop', hasCv ? 'true' : 'false');
+  const r = await fetch(`/api/documents/${pdoc.id}/append`, { method: 'POST', body: data });
+  if (await afterChange(r)) setPStatus(t('saved'), 'ok');
+});
+$('#plighter').addEventListener('click', async () => {
+  if (!(await savePages())) return;
+  setPStatus(t('busy'));
+  const before = pdoc.size;
+  const r = await fetch(`/api/documents/${pdoc.id}/compress`, { method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ quality: $('#pquality').value, mode: $('#pmode').value }) });
+  const body = await afterChange(r);
+  if (body) setPStatus(body.unchanged ? t('lighter_same') : t('lighter_done').replace('%a', size(before)).replace('%b', size(body.size)), 'ok');
+});
+$('#pclose').addEventListener('click', () => {
+  if (pdirty && !confirm(t('unsaved'))) return;
+  pagesBox.close();
+});
+pagesBox.addEventListener('cancel', (e) => { if (pdirty && !confirm(t('unsaved'))) e.preventDefault(); });
+
 // ------------------------------------------------------------------ start
 translatePage();
 fetch('/api/info').then((r) => r.json()).then((info) => {
-  if (!info.opencv) { $('#crop').checked = false; $('#crop').disabled = true; $('#nocv').hidden = false; }
+  if (!info.opencv) { hasCv = false; $('#crop').checked = false; $('#crop').disabled = true; $('#nocv').hidden = false; renderPages(); }
 }).catch(() => {});
 loadTags();
 renderPages();

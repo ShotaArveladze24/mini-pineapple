@@ -150,6 +150,20 @@ class Store:
             self.db.execute("UPDATE documents SET size = ? WHERE id = ?", (size, doc_id))
             self.db.commit()
 
+    def set_file(self, owner: str, doc_id: int, *, pages: int, size: int) -> dict:
+        with self.lock:
+            self.db.execute("UPDATE documents SET pages = ?, size = ? WHERE owner = ? AND id = ?",
+                            (pages, size, owner, doc_id))
+            self.db.commit()
+        return self.get(owner, doc_id)
+
+    def set_look(self, owner: str, doc_id: int, *, quality: str, mode: str) -> dict:
+        with self.lock:
+            self.db.execute("UPDATE documents SET quality = ?, mode = ? WHERE owner = ? AND id = ?",
+                            (quality, mode, owner, doc_id))
+            self.db.commit()
+        return self.get(owner, doc_id)
+
     def delete(self, owner: str, doc_id: int) -> bool:
         doc = self.get(owner, doc_id)
         if not doc:
