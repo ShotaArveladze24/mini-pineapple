@@ -26,7 +26,7 @@ phone ──https──▶ Tailscale Funnel ──▶ Hub 127.0.0.1:8100 ──�
   people can use different apps at the same time.
 - **The apps page is a 3 × 3 grid**: up to 6 apps, then a row of three folders (`/hub/folder/<name>`):
   **🧰 Tools** (PNC Organizer, DocScan and, for the Admin, the **Admin menu**), **📚 Knowledge** (GitHub Trending,
-  World Monitor, OHLC Patterns, DeutschPath) and **📁 Other** (Game-Anything, and any app beyond the first 6).
+  World Monitor, OHLC Patterns, DeutschPath) and **📁 Other** (Game-Anything, Fitness Coach, and any app beyond the first 6).
   Each app's place is "Where on the apps page" in Admin → Apps & bots. `/hub/other` still leads to Other.
 - `/hub/open/<app>/<page>` opens a page of a given app (useful in bot messages; Mini
   Pineapple's `PUBLIC_URL` is `https://<pi>/hub/open/mini-pineapple`).

@@ -136,10 +136,12 @@ def init_db() -> None:
         if "section" not in columns:  # folders replaced the single "in OTHER" tick: those apps go to Other
             conn.execute("ALTER TABLE apps ADD COLUMN section TEXT NOT NULL DEFAULT ''")
             conn.execute("UPDATE apps SET section = 'other' WHERE in_other = 1")
-        if not get_setting(conn, "layout:folders-v1"):  # the Tools / Knowledge layout, once
-            set_setting(conn, "layout:folders-v1", "1")
-            for slug, section in FIRST_LAYOUT.items():
-                conn.execute("UPDATE apps SET section = ?, in_other = 1 WHERE slug = ?", (section, slug))
+        for key, moves in LAYOUT_CHANGES:  # each applied once: afterwards the Admin decides
+            if get_setting(conn, key):
+                continue
+            set_setting(conn, key, "1")
+            for slug, section in moves.items():
+                conn.execute("UPDATE apps SET section = ?, in_other = ? WHERE slug = ?", (section, int(bool(section)), slug))
 
 
 # The folders at the bottom of the apps page: (key, name, icon, description)
@@ -149,9 +151,12 @@ FOLDERS = [
     ("other", N_("Other"), "📁", N_("More apps")),
 ]
 SECTIONS = {key for key, *_ in FOLDERS}
-# Where the existing apps go when the folders first appear (later the Admin decides, in Admin → Apps & bots)
-FIRST_LAYOUT = {"pnc": "tools", "docscan": "tools", "trending": "knowledge", "worldmonitor": "knowledge",
-                "ohlcpattern": "knowledge", "deutschpath": "knowledge"}
+# Moves of existing apps asked for by the user, each applied once (later the Admin decides, in Admin → Apps & bots)
+LAYOUT_CHANGES = [
+    ("layout:folders-v1", {"pnc": "tools", "docscan": "tools", "trending": "knowledge", "worldmonitor": "knowledge",
+                           "ohlcpattern": "knowledge", "deutschpath": "knowledge"}),
+    ("layout:wger-other", {"wger": "other"}),
+]
 MAIN_TILES = 9 - len(FOLDERS)  # a 3 x 3 grid: the apps, then a row of folders
 
 
@@ -471,9 +476,9 @@ LATER_APPS = [
      "TELEGRAM_BOT_TOKEN", "knowledge", 0),
     # Our fork of github.com/wger-project/wger (AGPL-3.0), branch "pineapple", with a coach: plan wizard, YouTube
     # videos and playlists, Italian. Docker stack: deploy/wger/install.sh. Signs people in from the hub headers and
-    # has its own 🍍 Hub button in the menu bar. On the main page (not in a folder)
+    # has its own 🍍 Hub button in the menu bar. In the Other folder
     ("wger", "Fitness Coach", "🏋️", N_("Workout plans for beginners and intermediates, exercise videos and playlists"),
-     "http://127.0.0.1:8008", "wger", "user:wger", "TELEGRAM_BOT_TOKEN", "", 0),
+     "http://127.0.0.1:8008", "wger", "user:wger", "TELEGRAM_BOT_TOKEN", "other", 0),
     # Third-party app (github.com/babybuddy/babybuddy, BSD-2-Clause) in Docker, with our small "pineapple" module
     # (Italian, sign-in from the hub headers): deploy/babybuddy/install.sh. No Hub button of its own: floating button
     ("babybuddy", "Baby Buddy", "👶", N_("Newborn care diary: feedings, sleep, nappies, growth and more"),

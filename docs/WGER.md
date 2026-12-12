@@ -2,7 +2,7 @@
 
 Our fork of [wger](https://github.com/wger-project/wger) (AGPL-3.0), the open-source workout manager:
 [ShotaArveladze24/wger](https://github.com/ShotaArveladze24/wger), branch **`pineapple`** (wger 2.7 + a coach).
-It is on the hub's **main page**.
+It is in the **📁 Other** folder of the hub's apps page.
 
 What the coach adds to wger (menu **Coach**):
 
