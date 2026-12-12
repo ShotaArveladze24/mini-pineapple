@@ -14,7 +14,8 @@ phone ──https──▶ Tailscale Funnel ──▶ Hub 127.0.0.1:8100 ──�
                                                           ──▶ DeutschPath    127.0.0.1:8007 (FastAPI + Next.js)
                                                           ──▶ Fitness Coach  127.0.0.1:8008 (wger in Docker)
                                                           ──▶ Baby Buddy     127.0.0.1:8009 (Docker)
-                                                          ──▶ next app       127.0.0.1:8010 …
+                                                          ──▶ DocScan        127.0.0.1:8010
+                                                          ──▶ next app       127.0.0.1:8011 …
 ```
 
 - The hub owns every path under `/hub`. Every other path goes to the app the user is in,
@@ -87,7 +88,7 @@ the people the bots already allow, for the apps they already use:
   `TELEGRAM_ALLOWED_CHAT_IDS`;
 - the diet bot: `OWNER_TELEGRAM_ID` and `EXTRA_TELEGRAM_IDS`.
 
-Apps added to the hub later (`LATER_APPS` in `hub/core.py`: PNC Organizer, GitHub Trending, World Monitor, Game-Anything, OHLC Patterns, DeutschPath, Fitness Coach, Baby Buddy) are
+Apps added to the hub later (`LATER_APPS` in `hub/core.py`: PNC Organizer, GitHub Trending, World Monitor, Game-Anything, OHLC Patterns, DeutschPath, Fitness Coach, Baby Buddy, DocScan) are
 registered once, at the first start after their folder appears next to the hub, with a new link
 key in their `.env` and access for the people their bot's `.env` already allows. An app the Admin
 deletes is not added back.
@@ -127,7 +128,8 @@ behind a small front server of ours that checks `X-Hub-Secret` and shows its own
 (see [OHLCPATTERN.md](OHLCPATTERN.md) and [DEUTSCHPATH.md](DEUTSCHPATH.md)). Tick the floating 🍍 Hub button for them:
 the hub adds it, in the bottom-left corner, to every page it forwards. Fitness Coach (our wger fork) checks
 `X-Hub-Secret` itself and signs each person in to wger from `X-Hub-User` (see [WGER.md](WGER.md)); Baby Buddy does
-the same through a small module of ours (see [BABYBUDDY.md](BABYBUDDY.md)).
+the same through a small module of ours (see [BABYBUDDY.md](BABYBUDDY.md)). DocScan (ours) checks `X-Hub-Secret` and
+keeps each person's documents apart by `X-Hub-User` (see [DOCSCAN.md](DOCSCAN.md)).
 
 Then add it in Admin → Apps & bots. The hub never forwards its own cookie or a client's
 `X-Hub-*` headers to the apps.

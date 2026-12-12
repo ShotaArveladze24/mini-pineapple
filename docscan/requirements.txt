@@ -1,0 +1,8 @@
+fastapi>=0.115
+uvicorn>=0.30
+python-multipart>=0.0.9
+pillow>=10.0
+pypdf>=4.0
+# Optional but recommended: page edge detection and straightening; HEIC photos from iPhones
+opencv-python-headless>=4.8
+pillow-heif>=0.16

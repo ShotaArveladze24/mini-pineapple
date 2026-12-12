@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>DocScan</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📄</text></svg>">
+<link rel="stylesheet" href="/static/style.css">
+<script src="/static/app.js" defer></script>
+</head>
+<body>
+<nav class="bar">
+  <a class="hub" href="/hub" target="_top">🍍 Hub</a>
+  <span class="name">📄 DocScan</span>
+  <span class="tabs">
+    <button type="button" data-tab="scan" class="active" data-t="tab_scan">Scansiona</button>
+    <button type="button" data-tab="library" data-t="tab_library">Archivio</button>
+  </span>
+</nav>
+
+<main>
+<section id="scan" class="tab">
+  <div class="pick">
+    <label class="big primary"><input type="file" id="camera" accept="image/*" capture="environment" hidden>
+      <span>📷 <b data-t="take_photo">Scatta una foto</b></span></label>
+    <label class="big"><input type="file" id="gallery" accept="image/*,.heic,.heif" multiple hidden>
+      <span>🖼 <b data-t="choose_images">Scegli immagini</b></span></label>
+  </div>
+  <p class="hint" data-t="pages_hint">Ogni foto diventa una pagina. Aggiungi altre foto per un documento di più pagine.</p>
+  <div id="pages" class="pages"></div>
+
+  <form id="form" class="card" autocomplete="off">
+    <h3 data-t="look">Aspetto</h3>
+    <div class="seg" id="mode">
+      <label><input type="radio" name="mode" value="color"><span data-t="mode_color">Colori</span></label>
+      <label><input type="radio" name="mode" value="gray" checked><span data-t="mode_gray">Grigi</span></label>
+      <label><input type="radio" name="mode" value="bw"><span data-t="mode_bw">Bianco e nero</span></label>
+    </div>
+    <h3 data-t="quality">Qualità e dimensione</h3>
+    <div class="seg" id="quality">
+      <label><input type="radio" name="quality" value="small"><span data-t="q_small">Piccola</span></label>
+      <label><input type="radio" name="quality" value="medium" checked><span data-t="q_medium">Media</span></label>
+      <label><input type="radio" name="quality" value="high"><span data-t="q_high">Alta</span></label>
+    </div>
+    <label class="check"><input type="checkbox" name="crop" id="crop" checked>
+      <span data-t="crop">Ritaglia e raddrizza il foglio automaticamente</span></label>
+    <p class="hint" id="nocv" hidden data-t="no_opencv">Il ritaglio automatico non è disponibile su questo server.</p>
+
+    <h3 data-t="details">Dettagli (facoltativi)</h3>
+    <label class="field"><span data-t="title">Titolo</span><input name="title" maxlength="120" data-tp="title_ph" placeholder="es. Bolletta luce dicembre"></label>
+    <label class="field"><span data-t="tags">Etichette</span><input name="tags" id="tags" maxlength="400" data-tp="tags_ph" placeholder="es. casa, bollette" list="taglist"></label>
+    <datalist id="taglist"></datalist>
+    <div class="chips" id="tagchips"></div>
+    <label class="field"><span data-t="notes">Note</span><textarea name="notes" rows="2" maxlength="2000"></textarea></label>
+    <div class="field"><span data-t="position">Posizione</span>
+      <div class="row">
+        <button type="button" id="locate" class="small" data-t="use_position">📍 Usa la mia posizione</button>
+        <span id="coords" class="hint"></span>
+        <button type="button" id="clearpos" class="link" hidden>✕</button>
+      </div>
+      <input name="place" maxlength="120" data-tp="place_ph" placeholder="Luogo (es. Ufficio, Milano)">
+      <p class="hint" data-t="exif_hint">Se non la indichi, si usa quella salvata nella foto (se c'è).</p>
+    </div>
+    <p class="hint"><span data-t="file_name">Nome del file</span>: <code id="fname"></code></p>
+    <button type="submit" id="make" class="big primary" disabled data-t="make_pdf">Crea il PDF</button>
+    <div id="progress" class="progress" hidden><div></div></div>
+    <p id="status" class="status"></p>
+  </form>
+</section>
+
+<section id="library" class="tab" hidden>
+  <div class="row search">
+    <input type="search" id="q" data-tp="search_ph" placeholder="Cerca per titolo, etichetta, note, luogo…">
+  </div>
+  <div class="chips" id="filters"></div>
+  <div class="row actions">
+    <span id="count" class="hint"></span>
+    <button type="button" id="zipsel" class="small" hidden data-t="zip_selected">⬇ Scarica selezionati (ZIP)</button>
+    <button type="button" id="zipall" class="small" data-t="zip_all">⬇ Scarica tutti (ZIP)</button>
+  </div>
+  <div id="docs" class="docs"></div>
+</section>
+</main>
+
+<dialog id="edit">
+  <form method="dialog" id="editform">
+    <h3 data-t="edit">Modifica</h3>
+    <label class="field"><span data-t="title">Titolo</span><input name="title" maxlength="120"></label>
+    <label class="field"><span data-t="tags">Etichette</span><input name="tags" maxlength="400" list="taglist"></label>
+    <label class="field"><span data-t="notes">Note</span><textarea name="notes" rows="3" maxlength="2000"></textarea></label>
+    <label class="field"><span data-t="place">Luogo</span><input name="place" maxlength="120"></label>
+    <div class="row"><label class="field half"><span>Lat</span><input name="lat" inputmode="decimal"></label>
+      <label class="field half"><span>Lon</span><input name="lon" inputmode="decimal"></label></div>
+    <div class="row end">
+      <button value="cancel" class="small" data-t="cancel">Annulla</button>
+      <button value="save" class="small primary" data-t="save">Salva</button>
+    </div>
+  </form>
+</dialog>
+</body>
+</html>

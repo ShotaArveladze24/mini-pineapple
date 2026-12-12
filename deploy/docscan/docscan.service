@@ -1,0 +1,14 @@
+# DocScan (mini-pineapple docscan/), behind Pineapple Hub on 127.0.0.1:8010.
+# Installed by deploy/docscan/install.sh (__CODE__ and __DIR__ are filled in there).
+[Unit]
+Description=DocScan: photos of documents to PDF, behind Pineapple Hub
+
+[Service]
+ExecStart=__DIR__/.venv/bin/python __CODE__/app.py __DIR__ 8010
+WorkingDirectory=__CODE__
+Restart=on-failure
+RestartSec=5
+Nice=5
+
+[Install]
+WantedBy=default.target

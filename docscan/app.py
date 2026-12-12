@@ -1,0 +1,266 @@
+"""Pineapple DocScan: photos of documents → compact, searchable PDFs, kept on this Pi.
+
+    python app.py <app folder> [port]      (the folder holds .env and data/; default port 8010)
+
+Behind Pineapple Hub: when <app folder>/.env has HUB_SECRET (the hub writes it), only requests carrying it in
+X-Hub-Secret are answered, and documents belong to the hub person (X-Hub-User). Without it, everything belongs to
+one local user (for testing on a PC).
+"""
+
+from __future__ import annotations
+
+import hmac
+import io
+import json
+import os
+import re
+import sys
+import threading
+import zipfile
+from datetime import datetime
+from pathlib import Path
+from urllib.parse import quote
+
+import scan
+from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
+from fastapi.responses import FileResponse, JSONResponse, Response, StreamingResponse
+from fastapi.staticfiles import StaticFiles
+from store import Store, clean_tags, filename_for
+
+HERE = Path(__file__).resolve().parent
+MAX_FILES = 30
+MAX_FILE_BYTES = 30 * 1024 * 1024
+WORK = threading.Semaphore(1)  # one document at a time: the Pi has other apps to run
+
+
+def read_secret(app_dir: Path) -> str:
+    try:
+        for line in (app_dir / ".env").read_text(encoding="utf-8").splitlines():
+            key, sep, value = line.partition("=")
+            if sep and key.strip() == "HUB_SECRET":
+                return value.strip().strip('"').strip("'")
+    except OSError:
+        pass
+    return ""
+
+
+def _number(value, low, high):
+    try:
+        value = float(value)
+    except (TypeError, ValueError):
+        return None
+    return round(value, 6) if low <= value <= high else None
+
+
+def create_app(app_dir: Path) -> FastAPI:
+    app_dir = Path(app_dir)
+    store = Store(app_dir / "data")
+    secret_cache = {"mtime": None, "value": ""}
+    app = FastAPI(title="Pineapple DocScan", docs_url=None, redoc_url=None, openapi_url=None)
+
+    def secret() -> str:
+        try:
+            mtime = (app_dir / ".env").stat().st_mtime
+        except OSError:
+            mtime = None
+        if mtime != secret_cache["mtime"]:
+            secret_cache.update(mtime=mtime, value=read_secret(app_dir))
+        return secret_cache["value"]
+
+    @app.middleware("http")
+    async def hub_gate(request: Request, call_next):
+        expected = secret()
+        if expected:
+            if not hmac.compare_digest(request.headers.get("x-hub-secret", "").encode(), expected.encode()):
+                return Response("Open this app from Pineapple Hub.", 403, {"X-Hub-Required": "1"})
+            user = request.headers.get("x-hub-user", "")
+            if not re.fullmatch(r"\d{1,20}", user):
+                return Response("Missing hub user.", 403)
+            request.state.owner = f"tg-{user}"
+        else:
+            request.state.owner = "local"
+        response = await call_next(request)
+        response.headers.setdefault("Cache-Control", "no-store")
+        response.headers["X-Content-Type-Options"] = "nosniff"
+        return response
+
+    def owner(request: Request) -> str:
+        return request.state.owner
+
+    def doc_or_404(request: Request, doc_id: int) -> dict:
+        doc = store.get(owner(request), doc_id)
+        if not doc:
+            raise HTTPException(404, "not found")
+        return doc
+
+    @app.get("/")
+    def index():
+        return FileResponse(HERE / "static" / "index.html", headers={"Cache-Control": "no-store"})
+
+    @app.get("/api/info")
+    def info(request: Request):
+        return {"opencv": scan.has_opencv(), "qualities": list(scan.QUALITY), "modes": list(scan.MODES),
+                "max_files": MAX_FILES}
+
+    @app.post("/api/documents")
+    def create(request: Request, files: list[UploadFile] = File(...), rotations: str = Form("[]"),  # noqa: B008
+               mode: str = Form("gray"), quality: str = Form("medium"), crop: bool = Form(True),
+               title: str = Form(""), tags: str = Form(""), notes: str = Form(""), place: str = Form(""),
+               lat: str = Form(""), lon: str = Form("")):
+        if not files or len(files) > MAX_FILES:
+            raise HTTPException(400, "too_many_files" if files else "no_files")
+        if mode not in scan.MODES or quality not in scan.QUALITY:
+            raise HTTPException(400, "bad_options")
+        try:
+            turns = [int(r) for r in json.loads(rotations or "[]")]
+        except (ValueError, TypeError):
+            turns = []
+        title, notes, place = title.strip()[:120], notes.strip()[:2000], place.strip()[:120]
+        tag_list = clean_tags(tags)
+        lat_v, lon_v = _number(lat, -90, 90), _number(lon, -180, 180)
+        if lat_v is None or lon_v is None:
+            lat_v = lon_v = None
+        pages, taken_at, cropped = [], None, 0
+        with WORK:
+            for i, upload in enumerate(files):
+                data = upload.file.read(MAX_FILE_BYTES + 1)
+                if len(data) > MAX_FILE_BYTES:
+                    raise HTTPException(413, "file_too_large")
+                if i == 0:
+                    try:
+                        meta = scan.photo_info(scan.open_photo(data))
+                    except scan.ScanError:
+                        meta = {}
+                    taken_at = meta.get("taken_at")
+                    if lat_v is None and "lat" in meta:
+                        lat_v, lon_v = meta["lat"], meta["lon"]
+                try:
+                    page = scan.process(data, mode, quality, crop, turns[i] if i < len(turns) else 0)
+                except scan.ScanError as e:
+                    raise HTTPException(400, f"bad_image:{i + 1}") from e
+                cropped += page.cropped
+                pages.append(page)
+            when = datetime.now()
+            position = place or (f"{lat_v}, {lon_v}" if lat_v is not None else "")
+            pdf = scan.make_pdf(pages, quality, title, tag_list, notes, position, when)
+            doc = store.add(owner(request), pdf, scan.thumbnail(pages[0]), when=when, title=title, tags=tag_list,
+                            notes=notes, place=place, lat=lat_v, lon=lon_v, pages=len(pages), mode=mode,
+                            quality=quality, taken_at=taken_at)
+        doc["cropped"] = cropped
+        return doc
+
+    @app.get("/api/documents")
+    def documents(request: Request, q: str = "", tag: str = ""):
+        return store.list(owner(request), q.strip()[:100], tag.strip()[:40])
+
+    @app.get("/api/tags")
+    def tags(request: Request):
+        return store.tags(owner(request))
+
+    def _download_name(doc):
+        return f"attachment; filename=\"{doc['filename']}\"; filename*=UTF-8''{quote(doc['filename'])}"
+
+    @app.get("/api/documents/{doc_id}/pdf")
+    def pdf(request: Request, doc_id: int, download: int = 0):
+        doc = doc_or_404(request, doc_id)
+        path = store.path(owner(request), doc)
+        if not path.exists():
+            raise HTTPException(404, "file missing")
+        disposition = _download_name(doc) if download else f"inline; filename=\"{doc['filename']}\""
+        return FileResponse(path, media_type="application/pdf", headers={"Content-Disposition": disposition})
+
+    @app.get("/api/documents/{doc_id}/thumb")
+    def thumb(request: Request, doc_id: int):
+        doc_or_404(request, doc_id)
+        path = store.thumb_path(doc_id)
+        if not path.exists():
+            raise HTTPException(404, "no thumbnail")
+        return FileResponse(path, media_type="image/jpeg", headers={"Cache-Control": "private, max-age=86400"})
+
+    @app.patch("/api/documents/{doc_id}")
+    async def update(request: Request, doc_id: int):
+        if not request.headers.get("content-type", "").startswith("application/json"):
+            raise HTTPException(415, "json_required")
+        body = await request.json()
+        doc = doc_or_404(request, doc_id)
+        title = str(body.get("title", doc["title"])).strip()[:120]
+        notes = str(body.get("notes", doc["notes"])).strip()[:2000]
+        place = str(body.get("place", doc["place"])).strip()[:120]
+        tag_list = clean_tags(body.get("tags", doc["tags"]))
+        lat, lon = _number(body.get("lat", doc["lat"]), -90, 90), _number(body.get("lon", doc["lon"]), -180, 180)
+        if lat is None or lon is None:
+            lat = lon = None
+        who = owner(request)
+        old_path = store.path(who, doc)
+        filename = doc["filename"]
+        if title != doc["title"]:  # the title is part of the file name: keep the original timestamp
+            when = datetime.fromisoformat(doc["created"])
+            filename = store.free_name(who, filename_for(when, title))
+        position = place or (f"{lat}, {lon}" if lat is not None else "")
+        size = _rewrite_metadata(old_path, store.owner_dir(who) / filename, title, tag_list, notes, position)
+        updated = store.update(who, doc_id, title=title, tags=tag_list, notes=notes, place=place, lat=lat, lon=lon,
+                               filename=filename)
+        if size:
+            store.set_size(doc_id, size)
+            updated["size"] = size
+        return updated
+
+    @app.delete("/api/documents/{doc_id}")
+    def delete(request: Request, doc_id: int):
+        if not store.delete(owner(request), doc_id):
+            raise HTTPException(404, "not found")
+        return {"ok": True}
+
+    @app.get("/api/zip")
+    def zip_download(request: Request, ids: str = ""):
+        who = owner(request)
+        wanted = [int(i) for i in re.findall(r"\d+", ids)][:500]
+        docs = [d for d in (store.get(who, i) for i in wanted) if d]
+        if not docs:
+            raise HTTPException(404, "nothing to download")
+        buffer = io.BytesIO()
+        with zipfile.ZipFile(buffer, "w", zipfile.ZIP_STORED) as z:  # PDFs are compressed already
+            for doc in docs:
+                path = store.path(who, doc)
+                if path.exists():
+                    z.write(path, doc["filename"])
+        buffer.seek(0)
+        name = datetime.now().strftime("documents_%Y-%m-%d_%H-%M-%S.zip")
+        return StreamingResponse(buffer, media_type="application/zip",
+                                 headers={"Content-Disposition": f'attachment; filename="{name}"'})
+
+    @app.exception_handler(HTTPException)
+    async def http_error(request: Request, exc: HTTPException):
+        return JSONResponse({"error": exc.detail}, exc.status_code)
+
+    app.mount("/static", StaticFiles(directory=HERE / "static"), name="static")
+    return app
+
+
+def _rewrite_metadata(old_path: Path, new_path: Path, title, tags, notes, position) -> int | None:
+    """Writes the new title/tags/notes/position into the PDF (and renames it). Returns the new size."""
+    from pypdf import PdfReader, PdfWriter
+
+    if not old_path.exists():
+        return None
+    writer = PdfWriter(clone_from=PdfReader(old_path))
+    writer.add_metadata({
+        "/Title": title or old_path.stem[:19].replace("_", " "),
+        "/Subject": notes,
+        "/Keywords": ", ".join(tags + ([position] if position else [])),
+    })
+    tmp = new_path.with_suffix(".tmp")
+    with open(tmp, "wb") as f:
+        writer.write(f)
+    os.replace(tmp, new_path)
+    if new_path != old_path:
+        old_path.unlink(missing_ok=True)
+    return new_path.stat().st_size
+
+
+if __name__ == "__main__":
+    import uvicorn
+
+    folder = Path(sys.argv[1] if len(sys.argv) > 1 else HERE).resolve()
+    port = int(sys.argv[2]) if len(sys.argv) > 2 else 8010
+    uvicorn.run(create_app(folder), host="127.0.0.1", port=port, log_level="warning", proxy_headers=False)

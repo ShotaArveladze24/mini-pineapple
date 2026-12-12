@@ -453,6 +453,10 @@ LATER_APPS = [
     # (Italian, sign-in from the hub headers): deploy/babybuddy/install.sh. No Hub button of its own: floating button
     ("babybuddy", "Baby Buddy", "👶", N_("Newborn care diary: feedings, sleep, nappies, growth and more"),
      "http://127.0.0.1:8009", "babybuddy", "user:babybuddy", "TELEGRAM_BOT_TOKEN", 0, 1),
+    # Ours (docscan/ in this repository): photos of documents → compact PDFs kept on the Pi, with tags and position:
+    # deploy/docscan/install.sh. Its page has its own 🍍 Hub bar, so no floating button
+    ("docscan", "DocScan", "📄", N_("Photograph documents and save them as small PDFs, with tags and position"),
+     "http://127.0.0.1:8010", "docscan", "user:docscan", "TELEGRAM_BOT_TOKEN", 0, 0),
 ]
 
 # Settings in each app's .env that list who its bot allowed before the hub (shown in Admin → Access)

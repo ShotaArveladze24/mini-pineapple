@@ -190,7 +190,9 @@ see [docs/OHLCPATTERN.md](docs/OHLCPATTERN.md)), and **🇩🇪 DeutschPath** te
 On the main page, **🏋️ Fitness Coach** (our fork of wger) makes workout plans for beginners and intermediates, with
 YouTube videos for the exercises, playlists and Italian (`bash deploy/wger/install.sh`, see [docs/WGER.md](docs/WGER.md)),
 and **👶 Baby Buddy** is a care diary for newborns, in Italian (`bash deploy/babybuddy/install.sh`, see
-[docs/BABYBUDDY.md](docs/BABYBUDDY.md)).
+[docs/BABYBUDDY.md](docs/BABYBUDDY.md)), and **📄 DocScan** (ours, in `docscan/`) turns photos of documents into
+small PDFs kept on the Pi, named by date and time, with tags, notes and position (`bash deploy/docscan/install.sh`, see
+[docs/DOCSCAN.md](docs/DOCSCAN.md)).
 
 ## Running on a PC (for testing)
 
