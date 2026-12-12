@@ -11,6 +11,15 @@ language under their settings).
 
 It is on the hub's **main page**, with the floating 🍍 Hub button.
 
+**📖 Guida per neogenitori** (ours, in the menu and as 📖 in the phone's top bar, at `/guida/`): practical advice for the
+first months, in Italian, from the public recommendations of the WHO, the Italian Ministry of Health and the Italian
+Society of Paediatrics. It covers breastfeeding, bottles, safe sleep, nappies, bath, umbilical cord, crying and colic,
+fever, jaundice, growth, development, car and home safety, paediatrician/vaccines/documents, and the parents
+themselves. A red box at the top says when to call 112 or the paediatrician; every topic says when to call, and has a
+button to record the matching thing in Baby Buddy (feed, sleep, change, temperature…). A search box filters the topics.
+The page is `deploy/babybuddy/pineapple/templates/pineapple/guide.html`; `pineapple/patch_nav.py` adds the menu link
+while the image is built.
+
 All the people the hub lets in share the same children and the same diary (that is how Baby Buddy works: a family
 app). Give access in **Admin → Access** to the other parent, grandparents or the babysitter.
 

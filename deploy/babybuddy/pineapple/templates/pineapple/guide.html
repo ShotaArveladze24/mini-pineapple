@@ -1,0 +1,346 @@
+{% extends "babybuddy/page.html" %}
+{% comment %}
+📖 Guida per neogenitori (Pineapple). General advice for the first months, from the public recommendations of the
+WHO (OMS), the Italian Ministry of Health and the Italian Society of Paediatrics (SIP). It never replaces the
+paediatrician: every section says when to call.
+{% endcomment %}
+{% block title %}Guida per neogenitori{% endblock %}
+{% block breadcrumbs %}
+    <li class="breadcrumb-item active" aria-current="page">📖 Guida per neogenitori</li>
+{% endblock %}
+{% block content %}
+<style>
+  #guida { max-width: 900px; margin: 0 auto; }
+  #guida h2 { font-size: 1.35rem; margin: 0 0 .6rem; }
+  #guida h3 { font-size: 1.05rem; margin: 1rem 0 .4rem; color: var(--bs-info); }
+  #guida section.card { margin-bottom: 1rem; scroll-margin-top: 70px; }
+  #guida ul { padding-left: 1.2rem; margin-bottom: .6rem; }
+  #guida li { margin-bottom: .25rem; }
+  #guida .toc a { display: inline-block; margin: .2rem .15rem; }
+  #guida .call { border-left: 4px solid var(--bs-warning); padding: .5rem .8rem; background: rgba(255, 193, 7, .08); border-radius: .3rem; margin: .6rem 0; }
+  #guida .call b { color: var(--bs-warning); }
+  #guida .actions a { margin: .2rem .3rem .2rem 0; }
+  #guida-empty { display: none; }
+</style>
+
+<div id="guida">
+  <h1 class="h3 mb-2">📖 Guida per neogenitori</h1>
+  <p class="text-body-secondary">Consigli pratici per i primi mesi con il tuo bambino. Sono informazioni generali, basate sulle
+    raccomandazioni dell'OMS, del Ministero della Salute e della Società Italiana di Pediatria: <b>non sostituiscono
+    il pediatra</b>. Ogni bambino è diverso: se hai un dubbio, chiedi al pediatra o all'ostetrica.</p>
+
+  <div class="alert alert-danger">
+    <h2 class="h5">🚨 Chiama subito il <b>112</b> (o il 118) se il bambino:</h2>
+    <ul class="mb-2">
+      <li>respira con fatica: rientra la pancia o tra le costole a ogni respiro, geme, fa pause lunghe nel respiro;</li>
+      <li>ha le labbra o il viso blu, grigi o molto pallidi;</li>
+      <li>è molle, non reagisce, è difficilissimo da svegliare;</li>
+      <li>ha una convulsione (scatti, irrigidimento, sguardo fisso che non risponde);</li>
+      <li>ha macchie rosso-viola che <b>non scompaiono</b> premendoci sopra un bicchiere trasparente;</li>
+      <li>vomita verde, o ha la fontanella (il punto morbido sulla testa) gonfia e tesa;</li>
+      <li>è caduto o ha battuto la testa e poi vomita, piange in modo strano o è insolitamente assonnato.</li>
+    </ul>
+    <p class="mb-0"><b>Chiama il pediatra subito</b> (di notte e nei festivi: guardia medica o pronto soccorso pediatrico)
+      se ha <b>meno di 3 mesi e la febbre a 38 °C o più</b>, se rifiuta più poppate di fila, se bagna pochissimi pannolini,
+      se l'ittero compare nelle prime 24 ore o peggiora, o se ti sembra "diverso dal solito". Il tuo istinto conta.</p>
+  </div>
+
+  <input type="search" id="guida-search" class="form-control mb-2" placeholder="🔎 Cerca nella guida (es. febbre, ruttino, bagnetto)…">
+  <nav class="toc mb-3">
+    <a class="btn btn-sm btn-outline-secondary" href="#allattamento">🤱 Allattamento</a>
+    <a class="btn btn-sm btn-outline-secondary" href="#biberon">🍼 Biberon</a>
+    <a class="btn btn-sm btn-outline-secondary" href="#sonno">😴 Sonno sicuro</a>
+    <a class="btn btn-sm btn-outline-secondary" href="#pannolini">🧷 Pannolini e cacca</a>
+    <a class="btn btn-sm btn-outline-secondary" href="#bagnetto">🛁 Bagnetto e pelle</a>
+    <a class="btn btn-sm btn-outline-secondary" href="#cordone">🩹 Cordone ombelicale</a>
+    <a class="btn btn-sm btn-outline-secondary" href="#pianto">😢 Pianto e coliche</a>
+    <a class="btn btn-sm btn-outline-secondary" href="#febbre">🌡️ Febbre</a>
+    <a class="btn btn-sm btn-outline-secondary" href="#ittero">💛 Ittero</a>
+    <a class="btn btn-sm btn-outline-secondary" href="#crescita">⚖️ Crescita</a>
+    <a class="btn btn-sm btn-outline-secondary" href="#sviluppo">🤸 Sviluppo e gioco</a>
+    <a class="btn btn-sm btn-outline-secondary" href="#sicurezza">🚗 Sicurezza</a>
+    <a class="btn btn-sm btn-outline-secondary" href="#pratiche">🗂️ Pediatra, vaccini e documenti</a>
+    <a class="btn btn-sm btn-outline-secondary" href="#genitori">💜 Per voi genitori</a>
+  </nav>
+  <p id="guida-empty" class="text-body-secondary">Nessun argomento trovato. Prova con un'altra parola.</p>
+
+  <section class="card" id="allattamento"><div class="card-body">
+    <h2>🤱 Allattamento al seno</h2>
+    <p>L'OMS consiglia il latte materno <b>da solo per i primi 6 mesi</b> e poi, insieme agli altri cibi, finché mamma e
+      bambino lo desiderano. Ogni goccia conta: anche un allattamento parziale fa bene.</p>
+    <h3>Quanto e quando</h3>
+    <ul>
+      <li><b>A richiesta</b>, senza orari fissi: nelle prime settimane di solito <b>8–12 poppate in 24 ore</b>, anche di notte.</li>
+      <li>Segnali di fame: si gira cercando il seno, apre la bocca, si succhia le mani. Il pianto è un segnale <i>tardivo</i>.</li>
+      <li>Lascia che finisca un seno prima di offrire l'altro; alla poppata dopo, comincia dall'altro.</li>
+      <li>I primi giorni esce il colostro, poco ma preziosissimo; la "montata" arriva di solito tra il 2° e il 5° giorno.</li>
+    </ul>
+    <h3>Un buon attacco</h3>
+    <ul>
+      <li>Pancia del bambino contro la tua pancia, orecchio, spalla e anca in linea.</li>
+      <li>Bocca spalancata, labbro inferiore girato in fuori, mento che tocca il seno; si vede più areola sopra che sotto.</li>
+      <li>Sentire una suzione ritmica e la deglutizione è un buon segno. Il dolore che continua per tutta la poppata, o i
+        capezzoli feriti, <b>non sono normali</b>: chiedi aiuto all'ostetrica o al consultorio familiare (gratuito).</li>
+    </ul>
+    <h3>Come capire che mangia abbastanza</h3>
+    <ul>
+      <li>Dal 5°–6° giorno: <b>almeno 6 pannolini bagnati</b> al giorno, con pipì chiara.</li>
+      <li>Nelle prime settimane, di solito diverse cacche gialle al giorno.</li>
+      <li>Recupera il peso della nascita entro circa 2 settimane (vedi <a href="#crescita">Crescita</a>).</li>
+    </ul>
+    <div class="call"><b>Chiedi al pediatra</b> se è molto sonnolento e non si sveglia per mangiare, se bagna pochi
+      pannolini, se non recupera il peso o se hai il seno arrossato, caldo e dolente con febbre (possibile mastite).</div>
+    <p class="mb-2">💊 Di norma il pediatra prescrive la <b>vitamina D</b> (400 UI al giorno) per tutto il primo anno,
+      sia ai bambini allattati al seno sia a quelli con il latte artificiale.</p>
+    <div class="actions"><a class="btn btn-sm btn-primary" href="{% url 'core:feeding-add' %}">➕ Registra una poppata</a></div>
+  </div></section>
+
+  <section class="card" id="biberon"><div class="card-body">
+    <h2>🍼 Latte artificiale e biberon</h2>
+    <p>Usa il latte "1" (per lattanti) consigliato dal pediatra. La quantità cambia da bambino a bambino: segui la
+      tabella sulla confezione come indicazione e soprattutto i <b>segnali di fame e di sazietà</b>.</p>
+    <h3>Preparazione sicura</h3>
+    <ul>
+      <li>Lavati le mani; nei primi mesi lava e sterilizza biberon e tettarelle.</li>
+      <li>Usa acqua bollita e lasciata raffreddare per non più di 30 minuti (deve essere ancora ad almeno 70 °C): così
+        elimina eventuali germi presenti nella polvere. Oppure segui le istruzioni della confezione.</li>
+      <li>Rispetta esattamente le dosi: <b>mai polvere in più o in meno</b>.</li>
+      <li>Raffredda il biberon sotto l'acqua corrente e prova qualche goccia sul polso: deve essere tiepido.</li>
+      <li><b>Mai nel microonde</b>: scalda in modo non uniforme e può ustionare la bocca.</li>
+      <li>Butta il latte avanzato a fine poppata; il latte preparato va usato entro 2 ore.</li>
+    </ul>
+    <h3>Durante la poppata</h3>
+    <ul>
+      <li>Tienilo in braccio, quasi seduto, guardandolo; il biberon un po' inclinato. Non lasciarlo mai solo con il biberon appoggiato.</li>
+      <li>Fai delle pause: se si stacca, gira la testa o rallenta, probabilmente è sazio. Non insistere per finire.</li>
+      <li><b>Ruttino</b>: a metà e alla fine, tenendolo dritto sulla spalla o seduto sulle tue gambe, con piccoli
+        colpetti sulla schiena. Se non lo fa dopo qualche minuto, va bene lo stesso.</li>
+      <li>Qualche rigurgito dopo il pasto è normale se cresce bene e sta bene.</li>
+    </ul>
+    <div class="call"><b>Chiama il pediatra</b> se vomita con forza (a getto) dopo molte poppate, se il vomito è verde o con
+      sangue, o se rifiuta il biberon più volte di fila.</div>
+    <div class="actions"><a class="btn btn-sm btn-primary" href="{% url 'core:bottle-feeding-add' %}">➕ Registra un biberon</a></div>
+  </div></section>
+
+  <section class="card" id="sonno"><div class="card-body">
+    <h2>😴 Sonno sicuro</h2>
+    <p>Un neonato dorme in tutto 14–17 ore al giorno, a pezzi di 1–4 ore, di giorno e di notte. Il ritmo giorno/notte
+      arriva piano piano, di solito dopo i 3 mesi. Queste regole riducono il rischio di SIDS (morte improvvisa in culla):</p>
+    <ul>
+      <li><b>Sempre a pancia in su</b>, per ogni sonno, anche i pisolini. Da sveglio e sorvegliato, invece, la pancia in giù fa bene.</li>
+      <li><b>Nella sua culla o lettino, nella vostra stanza</b>, almeno per i primi 6 mesi.</li>
+      <li>Materasso rigido e piatto, solo un lenzuolo con gli angoli. <b>Niente</b> cuscini, paracolpi, peluche, coperte
+        sciolte: usa un sacco nanna della taglia giusta.</li>
+      <li>Piedi del bambino in fondo alla culla; testa e viso sempre scoperti.</li>
+      <li>Stanza non troppo calda (circa 18–20 °C); non coprirlo troppo e niente cappellino per dormire in casa.</li>
+      <li><b>Niente fumo</b>, né in gravidanza né in casa né in auto.</li>
+      <li>Il ciuccio quando si addormenta può proteggere; se allatti, aspetta che l'allattamento sia ben avviato (3–4 settimane).</li>
+      <li><b>Mai dormire con il bambino sul divano o in poltrona</b>. Il lettone è più rischioso se uno dei genitori fuma, ha
+        bevuto alcol, prende farmaci che danno sonno o è sfinito, e se il bambino è nato prematuro o piccolo.</li>
+      <li>Ovetto e seggiolino servono per l'auto: se si addormenta lì, appena possibile mettilo nella culla.</li>
+    </ul>
+    <div class="actions"><a class="btn btn-sm btn-primary" href="{% url 'core:sleep-add' %}">➕ Registra un sonno</a></div>
+  </div></section>
+
+  <section class="card" id="pannolini"><div class="card-body">
+    <h2>🧷 Pannolini e cacca</h2>
+    <h3>Cosa è normale</h3>
+    <ul>
+      <li><b>Primi 1–2 giorni</b>: meconio, nero-verdastro e appiccicoso.</li>
+      <li>Poi diventa verde-marrone e quindi, con il latte materno, <b>giallo senape, morbido, "a granelli"</b>; con il latte
+        artificiale più compatto, giallo-marrone.</li>
+      <li>Dopo il primo mese alcuni bambini allattati al seno fanno la cacca anche una volta ogni qualche giorno: se è morbida
+        e il bambino sta bene, è normale.</li>
+      <li>Pipì: dal 5°–6° giorno almeno 6 pannolini bagnati al giorno.</li>
+    </ul>
+    <h3>Cambio e arrossamenti</h3>
+    <ul>
+      <li>Cambialo spesso e prepara tutto prima. Pulisci con acqua tiepida; alle bambine sempre <b>dal davanti verso dietro</b>.</li>
+      <li>Asciuga bene le pieghe; se la pelle è arrossata, lasciala all'aria qualche minuto e usa una pasta all'ossido di zinco.</li>
+      <li>Sul fasciatoio <b>tieni sempre una mano sul bambino</b>.</li>
+    </ul>
+    <div class="call"><b>Chiama il pediatra</b> se le feci sono <b>bianche, grigie o molto chiare</b> (anche una volta: è
+      importante), se sono nere dopo i primi giorni, se c'è sangue, se ha diarrea, se la pipì è poca e scura o se un
+      arrossamento non migliora in 2–3 giorni o ha bollicine e crosticine.</div>
+    <div class="actions"><a class="btn btn-sm btn-primary" href="{% url 'core:diaperchange-add' %}">➕ Registra un cambio</a></div>
+  </div></section>
+
+  <section class="card" id="bagnetto"><div class="card-body">
+    <h2>🛁 Bagnetto e cura della pelle</h2>
+    <ul>
+      <li>Molti pediatri consigliano le spugnature finché il cordone non è caduto; poi il bagnetto <b>2–3 volte a settimana</b>
+        basta (ogni giorno lavate viso, collo, mani e zona del pannolino).</li>
+      <li>Prepara tutto prima: asciugamano, pannolino, vestiti. Stanza calda, senza correnti.</li>
+      <li>Acqua a circa <b>37 °C</b>: misurala con un termometro o con il gomito. Pochi centimetri d'acqua, 5–10 minuti.</li>
+      <li><b>Mai lasciarlo solo, nemmeno per un attimo</b>: basta poca acqua per annegare. Se suona il campanello, prendilo con te.</li>
+      <li>Detergenti delicati, senza profumo, pochissimi. Asciuga bene le pieghe.</li>
+      <li><b>Unghie</b>: con una limetta o forbicine a punta arrotondata, magari mentre dorme.</li>
+      <li>Normali e passeggeri: puntini bianchi sul naso (milia), brufoletti, pelle che si spella, crosta lattea sulla testa
+        (si ammorbidisce con un po' d'olio e si spazzola delicatamente).</li>
+    </ul>
+  </div></section>
+
+  <section class="card" id="cordone"><div class="card-body">
+    <h2>🩹 Cordone ombelicale</h2>
+    <ul>
+      <li>Si secca e cade da solo, di solito tra 5 e 15 giorni (a volte fino a 3 settimane). Non tirarlo.</li>
+      <li>Tienilo <b>pulito e asciutto</b>, all'aria: piega il bordo del pannolino sotto il moncone. Se si sporca, lava con
+        acqua e asciuga bene. Segui le indicazioni ricevute in ospedale.</li>
+      <li>Qualche goccia di sangue quando cade è normale.</li>
+    </ul>
+    <div class="call"><b>Chiama il pediatra</b> se la pelle intorno è rossa e il rossore si allarga, se c'è pus o cattivo odore,
+      se sanguina e non smette, o se il bambino ha febbre.</div>
+  </div></section>
+
+  <section class="card" id="pianto"><div class="card-body">
+    <h2>😢 Pianto e coliche</h2>
+    <p>Piangere è il suo modo di parlare. Il pianto di solito aumenta fino alle 6–8 settimane e poi diminuisce verso i 3–4 mesi.</p>
+    <h3>Prova a capire</h3>
+    <ul>
+      <li>Ha fame? Pannolino sporco? Troppo caldo o freddo (tocca nuca e pancia, non le mani)? È stanco o troppo stimolato?</li>
+      <li>Vuole solo stare in braccio: non si "vizia" un neonato tenendolo in braccio.</li>
+    </ul>
+    <h3>Cosa aiuta</h3>
+    <ul>
+      <li>Contatto pelle a pelle, cullarlo, camminare, la fascia porta-bebè, una voce calma, un rumore continuo (phon lontano, "shhh").</li>
+      <li>Luci basse e meno stimoli la sera.</li>
+      <li><b>Coliche</b>: pianto inconsolabile per più di 3 ore al giorno, più di 3 giorni a settimana, in un bambino che cresce
+        bene. Passano da sole, di solito entro i 3–4 mesi. Parlane con il pediatra prima di usare gocce o rimedi.</li>
+    </ul>
+    <div class="alert alert-warning mb-2">⚠️ Se senti di non farcela più: <b>metti il bambino al sicuro nella culla, a pancia in su,
+      esci dalla stanza</b> qualche minuto, respira, chiama qualcuno. <b>Mai scuoterlo</b>: anche pochi secondi possono causare
+      gravi danni al cervello (sindrome del bambino scosso). Chiedere aiuto è un gesto di cura.</div>
+    <div class="call"><b>Chiama il pediatra</b> se il pianto è diverso dal solito (molto acuto, debole o lamentoso), se c'è
+      febbre, vomito, se rifiuta di mangiare o se piange in modo inconsolabile per ore e qualcosa non ti convince.</div>
+  </div></section>
+
+  <section class="card" id="febbre"><div class="card-body">
+    <h2>🌡️ Febbre e malattie</h2>
+    <ul>
+      <li>Usa un <b>termometro digitale</b>. Il pediatra ti dirà dove misurarla (sotto l'ascella è il modo più comune; nei
+        neonati a volte si consiglia la misurazione rettale, più precisa). Mai termometri a mercurio.</li>
+      <li>Si parla di febbre da <b>38 °C</b> in su.</li>
+      <li><b>Sotto i 3 mesi qualsiasi febbre (38 °C o più) va vista subito dal pediatra</b>, anche se il bambino sembra stare bene.</li>
+      <li>Niente farmaci senza indicazione del pediatra: la dose di paracetamolo dipende dal peso. <b>Mai aspirina</b> ai bambini.</li>
+      <li>Con la febbre offri il seno o il latte più spesso, non coprirlo troppo.</li>
+      <li>Raffreddore: lavaggi nasali con soluzione fisiologica prima delle poppate aiutano a respirare e mangiare.</li>
+      <li>Segni di disidratazione: pochi pannolini bagnati, bocca asciutta, pianto senza lacrime, fontanella infossata, sonnolenza → pediatra subito.</li>
+    </ul>
+    <div class="actions">
+      <a class="btn btn-sm btn-primary" href="{% url 'core:temperature-add' %}">➕ Registra la temperatura</a>
+      <a class="btn btn-sm btn-outline-primary" href="{% url 'core:medication-add' %}">➕ Registra un farmaco</a>
+    </div>
+  </div></section>
+
+  <section class="card" id="ittero"><div class="card-body">
+    <h2>💛 Ittero (pelle gialla)</h2>
+    <p>Molti neonati diventano un po' gialli (pelle e bianco degli occhi) tra il 2° e il 4° giorno. Di solito sparisce da solo
+      in 1–2 settimane; nei bambini allattati al seno può durare un po' di più. Poppate frequenti aiutano.</p>
+    <div class="call"><b>Chiama il pediatra</b> se il giallo compare <b>nelle prime 24 ore</b>, se diventa più intenso o scende
+      verso pancia e gambe, se il bambino è molto assonnato e mangia poco, se le feci sono chiare o la pipì scura, o se dura
+      più di 2 settimane (3 se è nato prematuro).</div>
+  </div></section>
+
+  <section class="card" id="crescita"><div class="card-body">
+    <h2>⚖️ Crescita e peso</h2>
+    <ul>
+      <li>Nei primi giorni è normale un <b>calo di peso</b> (fino a circa il 7–10%). Di solito il peso della nascita si recupera
+        entro <b>10–14 giorni</b>.</li>
+      <li>Poi, nei primi mesi, cresce in media di circa <b>150–200 grammi a settimana</b>, con settimane più veloci e altre più lente.</li>
+      <li>Conta la curva nel tempo, non la singola pesata: pesalo sempre nello stesso modo (stessa bilancia, senza vestiti).</li>
+      <li>Baby Buddy disegna il grafico del peso con i percentili dell'OMS: mostralo al pediatra ai controlli.</li>
+      <li>Ci sono "scatti di crescita" (spesso intorno a 2–3 settimane, 6 settimane, 3 mesi): per qualche giorno vuole mangiare più spesso. È normale.</li>
+    </ul>
+    <div class="actions"><a class="btn btn-sm btn-primary" href="{% url 'core:weight-add' %}">➕ Registra il peso</a></div>
+  </div></section>
+
+  <section class="card" id="sviluppo"><div class="card-body">
+    <h2>🤸 Sviluppo e gioco</h2>
+    <ul>
+      <li><b>Tummy time</b>: da sveglio e sempre sorvegliato, mettilo a pancia in giù qualche minuto più volte al giorno, fin
+        dai primi giorni, aumentando piano piano. Rinforza collo e spalle ed evita la testa piatta.</li>
+      <li>Parlagli, cantagli, leggigli ad alta voce, guardalo negli occhi: è così che impara. Rispondi ai suoi versi.</li>
+      <li>Tappe indicative (ogni bambino ha i suoi tempi): segue i volti nelle prime settimane; <b>primo sorriso "sociale"
+        verso le 6–8 settimane</b>; verso i 3–4 mesi tiene meglio la testa, gorgheggia e ride.</li>
+      <li>Niente schermi (TV, tablet, telefono) prima dei 2 anni: meglio voci, facce e giochi semplici.</li>
+    </ul>
+    <div class="call"><b>Parlane con il pediatra</b> se verso i 2 mesi non sorride, non ti guarda, non reagisce ai rumori
+      forti, o se ti sembra molto rigido o molto "molle".</div>
+    <div class="actions"><a class="btn btn-sm btn-primary" href="{% url 'core:tummytime-add' %}">➕ Registra il tummy time</a></div>
+  </div></section>
+
+  <section class="card" id="sicurezza"><div class="card-body">
+    <h2>🚗 Sicurezza in auto e in casa</h2>
+    <ul>
+      <li><b>Seggiolino (ovetto) in senso contrario di marcia</b> già dal primo viaggio dall'ospedale, cinture ben tese. Se lo
+        metti davanti, <b>disattiva l'airbag</b>.</li>
+      <li>In Italia, per i bambini sotto i 4 anni è obbligatorio il <b>dispositivo antiabbandono</b> sul seggiolino.</li>
+      <li><b>Mai lasciarlo solo in auto</b>, nemmeno per un minuto.</li>
+      <li>Fasciatoio, divano e letto: un neonato può girarsi o scivolare all'improvviso. Una mano sempre su di lui, o mettilo per terra.</li>
+      <li>Niente bevande calde in braccio mentre lo tieni; acqua del bagnetto sempre controllata.</li>
+      <li>Casa e auto senza fumo. Animali mai soli con il bambino.</li>
+      <li>Niente sole diretto sotto i 6 mesi: ombra, vestiti leggeri e cappellino.</li>
+      <li>Tieni il numero del pediatra, della guardia medica e del Centro Antiveleni a portata di mano.</li>
+    </ul>
+  </div></section>
+
+  <section class="card" id="pratiche"><div class="card-body">
+    <h2>🗂️ Pediatra, vaccini e documenti</h2>
+    <h3>Le prime cose da fare</h3>
+    <ul>
+      <li><b>Dichiarazione di nascita</b>: in ospedale entro 3 giorni, oppure in Comune entro 10 giorni.</li>
+      <li>Il <b>codice fiscale</b> arriva di solito con la registrazione all'anagrafe.</li>
+      <li><b>Iscrizione al Servizio Sanitario</b> presso la tua ASL e scelta del <b>pediatra di libera scelta</b>: fallo presto, così
+        puoi fare la prima visita nelle prime settimane.</li>
+    </ul>
+    <h3>Controlli e vaccini</h3>
+    <ul>
+      <li>In ospedale si fanno gli <b>screening neonatali</b> (malattie metaboliche, udito, riflesso rosso degli occhi). Conserva la documentazione.</li>
+      <li>Il pediatra fa i <b>bilanci di salute</b> a età stabilite: controlla crescita e sviluppo. Porta le tue domande scritte (e i grafici di Baby Buddy).</li>
+      <li>Le prime <b>vaccinazioni</b> iniziano al compimento dei 2 mesi (dal 61° giorno di vita). L'ASL ti manda il calendario o ti
+        dà gli appuntamenti; il pediatra risponde ai tuoi dubbi.</li>
+    </ul>
+    <div class="actions"><a class="btn btn-sm btn-outline-primary" href="{% url 'core:note-add' %}">📝 Annota una domanda per il pediatra</a></div>
+  </div></section>
+
+  <section class="card" id="genitori"><div class="card-body">
+    <h2>💜 Per voi genitori</h2>
+    <ul>
+      <li>Dormi quando dorme lui, almeno una volta al giorno. Mangia e bevi regolarmente, soprattutto se allatti.</li>
+      <li><b>Accetta l'aiuto</b>: pasti, spesa, lavatrici. Limita le visite se sei stanca o stanco.</li>
+      <li>Dividetevi i compiti: anche il partner può cambiare, cullare, fare il bagnetto, dare il biberon o portare il bambino al seno di notte.</li>
+      <li>Il <b>"baby blues"</b> (sbalzi d'umore, pianto, ansia) è frequente nei primi giorni e passa entro circa 2 settimane.</li>
+      <li>Se la tristezza, l'ansia o la mancanza di interesse durano più di 2 settimane, o sono molto forti, può essere
+        <b>depressione post-partum</b>: è comune, si cura, e colpisce anche i papà. Parlane con il medico, l'ostetrica o il
+        consultorio familiare.</li>
+      <li>Dopo il parto è prevista la visita di controllo per la mamma (di solito verso i 40 giorni).</li>
+    </ul>
+    <div class="alert alert-danger mb-0">Se hai pensieri di fare del male a te o al bambino, <b>chiedi aiuto subito</b>: chiama il
+      112 o vai al pronto soccorso. Non sei solo e non è colpa tua.</div>
+  </div></section>
+
+  <p class="text-body-secondary small">Fonti: raccomandazioni pubbliche di OMS, Ministero della Salute, Società Italiana di
+    Pediatria. Questa guida è informativa e non sostituisce il parere del pediatra o dell'ostetrica.</p>
+</div>
+{% endblock %}
+{% block javascript %}
+<script>
+(function () {
+  var input = document.getElementById('guida-search');
+  var sections = document.querySelectorAll('#guida section.card');
+  var empty = document.getElementById('guida-empty');
+  function norm(s) { return s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, ''); }
+  input.addEventListener('input', function () {
+    var words = norm(input.value).split(/\s+/).filter(Boolean);
+    var shown = 0;
+    sections.forEach(function (s) {
+      var text = norm(s.textContent);
+      var ok = words.every(function (w) { return text.indexOf(w) !== -1; });
+      s.style.display = ok ? '' : 'none';
+      if (ok) shown++;
+    });
+    empty.style.display = shown ? 'none' : 'block';
+  });
+})();
+</script>
+{% endblock %}
