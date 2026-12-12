@@ -68,6 +68,6 @@ if systemctl --user is-active --quiet pineapple-hub 2>/dev/null; then
 fi
 cat <<MSG
 
-Done. OHLC Patterns is in the 📁 OTHER folder of the hub's apps page, for the Admin. To let other people use it,
+Done. OHLC Patterns is in the 📚 Knowledge folder of the hub's apps page, for the Admin. To let other people use it,
 tick them in Admin → Access. Update later with the same command: bash deploy/ohlcpattern/install.sh
 MSG

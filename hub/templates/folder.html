@@ -1,11 +1,11 @@
 {% extends "base.html" %}
-{% block title %}OTHER{% endblock %}
+{% block title %}{{ _(folder[1]) }}{% endblock %}
 {% block content %}
 <p><a href="/hub">← All apps</a></p>
-<h1>📁 OTHER</h1>
+<h1>{{ folder[2] }} {{ _(folder[1]) }}</h1>
 <nav class="apps" aria-label="Apps">
   {% for a in apps %}{% include "_tile.html" %}{% endfor %}
-  {% if me.admin %}
+  {% if me.admin and folder[0] == 'tools' %}
   <a class="tile" href="/hub/admin">
     <span class="ico" aria-hidden="true">⚙️</span>
     <span class="name">Admin</span>
@@ -13,5 +13,5 @@
   </a>
   {% endif %}
 </nav>
-{% if not apps and not me.admin %}<p class="muted">Nothing here yet: new apps will appear here when they are available.</p>{% endif %}
+{% if not apps and not (me.admin and folder[0] == 'tools') %}<p class="muted">Nothing here yet: new apps will appear here when they are available.</p>{% endif %}
 {% endblock %}

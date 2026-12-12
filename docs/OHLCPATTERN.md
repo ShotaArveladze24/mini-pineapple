@@ -1,6 +1,6 @@
 # OHLC Patterns behind Pineapple Hub
 
-**🕯 OHLC Patterns** (in the **📁 OTHER** folder) comes from our fork
+**🕯 OHLC Patterns** (in the **📚 Knowledge** folder) comes from our fork
 [ShotaArveladze24/ohlcpattern](https://github.com/ShotaArveladze24/ohlcpattern) of
 [tempusoneps/ohlcpattern](https://github.com/tempusoneps/ohlcpattern) (MIT), a Python library that finds candlestick
 patterns (engulfing, harami, morning star, gaps, necks, three methods, fair value gaps…) in OHLC price data. The fork

@@ -24,9 +24,10 @@ phone ──https──▶ Tailscale Funnel ──▶ Hub 127.0.0.1:8100 ──�
   app list; the 🔀 Apps button inside each app brings them back to choose another. The choice
   is kept on the person, not on the browser, so all their tabs and devices follow it. Different
   people can use different apps at the same time.
-- **The apps page is a 3 × 3 grid**: up to 8 apps, then the **📁 OTHER** folder (`/hub/other`).
-  OTHER holds the apps ticked "inside OTHER" in Admin → Apps & bots (GitHub Trending, World Monitor, Game-Anything, OHLC Patterns and DeutschPath are), any app
-  beyond the first 8, and, for the Admin, the **Admin menu**.
+- **The apps page is a 3 × 3 grid**: up to 6 apps, then a row of three folders (`/hub/folder/<name>`):
+  **🧰 Tools** (PNC Organizer, DocScan and, for the Admin, the **Admin menu**), **📚 Knowledge** (GitHub Trending,
+  World Monitor, OHLC Patterns, DeutschPath) and **📁 Other** (Game-Anything, and any app beyond the first 6).
+  Each app's place is "Where on the apps page" in Admin → Apps & bots. `/hub/other` still leads to Other.
 - `/hub/open/<app>/<page>` opens a page of a given app (useful in bot messages; Mini
   Pineapple's `PUBLIC_URL` is `https://<pi>/hub/open/mini-pineapple`).
 
@@ -48,7 +49,7 @@ phone ──https──▶ Tailscale Funnel ──▶ Hub 127.0.0.1:8100 ──�
   bottom of the page; the choice is remembered in that browser. Texts live in
   `hub/locales/it.json` and `es.json`; check them with `.venv/bin/python -m hub.i18n_check`.
 
-## Admin menu (`/hub/admin`, in the OTHER folder)
+## Admin menu (`/hub/admin`, in the Tools folder)
 
 - **Access**: one table with every person and every app. Tick or untick the apps each person
   may use, block or unblock them, remove them; give access to one or more new Telegram IDs at

@@ -33,7 +33,7 @@ hub 127.0.0.1:8100 ──▶ serve.py 127.0.0.1:8005 ──▶ ~/game-anything/g
 cd ~/mini-pineapple && git pull && bash deploy/gameanything/install.sh
 ```
 
-It restarts the hub, which adds Game-Anything inside the **📁 OTHER** folder of the apps page (for the Admin). Give other people access in
+It restarts the hub, which adds Game-Anything inside the **📁 Other** folder of the apps page (for the Admin). Give other people access in
 Admin → Access.
 
 ## Remove

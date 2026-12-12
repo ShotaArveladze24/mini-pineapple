@@ -38,7 +38,7 @@ def admin_form(request: Request, csrf: str) -> dict:
 
 
 def page(request: Request, name: str, **ctx):
-    return _main().render(request, name, me=require_admin(request), **ctx)
+    return _main().render(request, name, me=require_admin(request), folders=core.FOLDERS, **ctx)
 
 
 def flash(request: Request, message: str, kind: str = "ok") -> None:
@@ -387,7 +387,7 @@ def _clean_app_form(form: dict) -> dict:
         "description": form["description"].strip()[:200], "upstream": upstream, "folder": folder,
         "token_key": token_key, "services": ", ".join(core.parse_services(form["services"])),
         "enabled": 1 if form.get("enabled") else 0, "floating_button": 1 if form.get("floating_button") else 0,
-        "in_other": 1 if form.get("in_other") else 0,
+        "section": form.get("section", "") if form.get("section", "") in core.SECTIONS else "",
         "position": int(form["position"]) if str(form.get("position", "")).lstrip("-").isdigit() else 0,
     }
 
@@ -405,7 +405,7 @@ async def create_app(request: Request):
     form = await request.form()
     admin_form(request, str(form.get("csrf", "")))
     slug = str(form.get("slug", "")).strip().lower()
-    data = {k: str(form.get(k, "")) for k in APP_FIELDS + ("enabled", "floating_button", "in_other")}
+    data = {k: str(form.get(k, "")) for k in APP_FIELDS + ("enabled", "floating_button", "section")}
     try:
         if not core.SLUG_RE.match(slug) or slug == "hub":
             raise ValueError(t("The short name may contain only small letters, digits and -, like 'garden'."))
@@ -421,10 +421,10 @@ async def create_app(request: Request):
     with db() as conn:
         conn.execute(
             "INSERT INTO apps (slug, name, icon, description, upstream, folder, token_key, services, enabled, "
-            "floating_button, position, secret, in_other) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            "floating_button, position, secret, in_other, section) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (slug, clean["name"], clean["icon"], clean["description"], clean["upstream"], clean["folder"],
              clean["token_key"], clean["services"], clean["enabled"], clean["floating_button"], clean["position"],
-             secret, clean["in_other"]))
+             secret, int(bool(clean["section"])), clean["section"]))
         core.log_activity(conn, "admin", f"Added app {clean['name']}")
     text = f"{clean['name']} added."
     if clean["folder"]:
@@ -460,7 +460,7 @@ async def app_page(request: Request, slug: str):
 async def save_app(request: Request, slug: str):
     form = await request.form()
     admin_form(request, str(form.get("csrf", "")))
-    data = {k: str(form.get(k, "")) for k in APP_FIELDS + ("enabled", "floating_button", "in_other")}
+    data = {k: str(form.get(k, "")) for k in APP_FIELDS + ("enabled", "floating_button", "section")}
     with db() as conn:
         _app_or_404(conn, slug)
     try:
@@ -471,10 +471,10 @@ async def save_app(request: Request, slug: str):
     with db() as conn:
         conn.execute(
             "UPDATE apps SET name=?, icon=?, description=?, upstream=?, folder=?, token_key=?, services=?, "
-            "enabled=?, floating_button=?, position=?, in_other=? WHERE slug=?",
+            "enabled=?, floating_button=?, position=?, in_other=?, section=? WHERE slug=?",
             (clean["name"], clean["icon"], clean["description"], clean["upstream"], clean["folder"],
              clean["token_key"], clean["services"], clean["enabled"], clean["floating_button"], clean["position"],
-             clean["in_other"], slug))
+             int(bool(clean["section"])), clean["section"], slug))
         core.log_activity(conn, "admin", f"Changed app {clean['name']}")
     flash(request, t("Saved."))
     return go(f"/hub/admin/apps/{slug}")

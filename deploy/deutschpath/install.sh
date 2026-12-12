@@ -111,7 +111,7 @@ if systemctl --user is-active --quiet pineapple-hub 2>/dev/null; then
 fi
 cat <<MSG
 
-Done. DeutschPath is in the 📁 OTHER folder of the hub's apps page, for the Admin.
+Done. DeutschPath is in the 📚 Knowledge folder of the hub's apps page, for the Admin.
 - Paste a Gemini API key (free at https://aistudio.google.com/apikey) in DeutschPath → Settings: only the Admin can.
 - To let other people use it, tick them in Admin → Access. Each person has their own words, books and progress.
 Update later with the same command: bash deploy/deutschpath/install.sh

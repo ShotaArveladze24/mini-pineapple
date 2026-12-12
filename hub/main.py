@@ -261,20 +261,29 @@ def picker(request: Request):
         return go("/hub/login")
     with db() as conn:
         apps = [a for a in core.list_apps(conn, enabled_only=True) if a["slug"] in me["apps"]]
-    main, other = core.split_for_picker(apps)
-    return render(request, "picker.html", me=me, apps=main, other=other, current=me["current"],
-                  empty_slots=core.MAIN_TILES - len(main))
+    main, folders = core.split_for_picker(apps)
+    return render(request, "picker.html", me=me, apps=main, folders=core.FOLDERS, inside=folders,
+                  current=me["current"], empty_slots=core.MAIN_TILES - len(main))
 
 
 @app.get("/hub/other")
-def other_folder(request: Request):
-    """The OTHER folder: apps beyond the main grid (or marked "in OTHER") and, for the Admin, the Admin menu."""
+def other_folder():
+    return go("/hub/folder/other")
+
+
+@app.get("/hub/folder/{key}")
+def folder_page(request: Request, key: str):
+    """A folder of the apps page: Tools (with the Admin menu, for the Admin), Knowledge or Other."""
     me = identity(request)
     if not me:
         return go("/hub/login")
+    folder = next((f for f in core.FOLDERS if f[0] == key), None)
+    if not folder:
+        return go("/hub")
     with db() as conn:
         apps = [a for a in core.list_apps(conn, enabled_only=True) if a["slug"] in me["apps"]]
-    return render(request, "other.html", me=me, apps=core.split_for_picker(apps)[1], current=me["current"])
+    return render(request, "folder.html", me=me, folder=folder, apps=core.split_for_picker(apps)[1][key],
+                  current=me["current"])
 
 
 @app.get("/hub/open/{slug}")

@@ -3,7 +3,7 @@
 [DeutschPath](https://github.com/sjelodari/DeutschPath) (Saber Jelodari, AGPL-3.0 for non-commercial use) is a German
 learning app: a PDF book reader with word and grammar analysis, spaced-repetition vocabulary, a grammar roadmap,
 cases, AI conversation scenarios and writing feedback. Its AI is Google Gemini. The hub opens it as
-**🇩🇪 DeutschPath**, in the **📁 OTHER** folder.
+**🇩🇪 DeutschPath**, in the **📚 Knowledge** folder.
 
 ```
 hub 127.0.0.1:8100 ──▶ serve.py 127.0.0.1:8007 ──┬─ /dpapi/… ──▶ backend  (FastAPI) 127.0.0.1:8107  user service deutschpath-api
@@ -42,7 +42,7 @@ cd ~/mini-pineapple && git pull && bash deploy/deutschpath/install.sh
 ```
 
 Needs Node.js 20 or newer and about 1.5 GB of disk. The frontend is built on the Pi, only when DeutschPath has a new
-version (a few minutes). The script restarts the hub, which adds DeutschPath to the OTHER folder (for the Admin).
+version (a few minutes). The script restarts the hub, which adds DeutschPath to the Knowledge folder (for the Admin).
 Give other people access in Admin → Access.
 
 ## Remove

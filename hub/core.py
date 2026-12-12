@@ -83,6 +83,7 @@ CREATE TABLE IF NOT EXISTS apps (
     enabled INTEGER NOT NULL DEFAULT 1,
     floating_button INTEGER NOT NULL DEFAULT 0,
     in_other INTEGER NOT NULL DEFAULT 0,
+    section TEXT NOT NULL DEFAULT '',
     position INTEGER NOT NULL DEFAULT 0,
     created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
@@ -132,17 +133,40 @@ def init_db() -> None:
         columns = {r["name"] for r in conn.execute("PRAGMA table_info(apps)")}
         if "in_other" not in columns:  # added later: hubs created before keep their data
             conn.execute("ALTER TABLE apps ADD COLUMN in_other INTEGER NOT NULL DEFAULT 0")
+        if "section" not in columns:  # folders replaced the single "in OTHER" tick: those apps go to Other
+            conn.execute("ALTER TABLE apps ADD COLUMN section TEXT NOT NULL DEFAULT ''")
+            conn.execute("UPDATE apps SET section = 'other' WHERE in_other = 1")
+        if not get_setting(conn, "layout:folders-v1"):  # the Tools / Knowledge layout, once
+            set_setting(conn, "layout:folders-v1", "1")
+            for slug, section in FIRST_LAYOUT.items():
+                conn.execute("UPDATE apps SET section = ?, in_other = 1 WHERE slug = ?", (section, slug))
 
 
-MAIN_TILES = 8  # the apps page is a 3 x 3 grid: up to 8 apps, then the OTHER folder
+# The folders at the bottom of the apps page: (key, name, icon, description)
+FOLDERS = [
+    ("tools", N_("Tools"), "🧰", N_("Documents, tasks and the Admin menu")),
+    ("knowledge", N_("Knowledge"), "📚", N_("News, markets, languages and new projects")),
+    ("other", N_("Other"), "📁", N_("More apps")),
+]
+SECTIONS = {key for key, *_ in FOLDERS}
+# Where the existing apps go when the folders first appear (later the Admin decides, in Admin → Apps & bots)
+FIRST_LAYOUT = {"pnc": "tools", "docscan": "tools", "trending": "knowledge", "worldmonitor": "knowledge",
+                "ohlcpattern": "knowledge", "deutschpath": "knowledge"}
+MAIN_TILES = 9 - len(FOLDERS)  # a 3 x 3 grid: the apps, then a row of folders
 
 
-def split_for_picker(apps: list) -> tuple[list, list]:
-    """(apps on the main grid, apps in the OTHER folder). Apps marked "in OTHER" go there, and so do the
-    ones beyond the first MAIN_TILES."""
-    main = [a for a in apps if not a["in_other"]]
-    other = [a for a in apps if a["in_other"]]
-    return main[:MAIN_TILES], main[MAIN_TILES:] + other
+def section_of(app) -> str:
+    keys = app.keys() if hasattr(app, "keys") else app
+    section = app["section"] if "section" in keys else ("other" if app["in_other"] else "")
+    return section if section in SECTIONS else ""
+
+
+def split_for_picker(apps: list) -> tuple[list, dict[str, list]]:
+    """(apps on the main grid, {folder: its apps}). Apps beyond the first MAIN_TILES go to Other."""
+    main = [a for a in apps if not section_of(a)]
+    folders = {key: [a for a in apps if section_of(a) == key] for key in SECTIONS}
+    folders["other"] = main[MAIN_TILES:] + folders["other"]
+    return main[:MAIN_TILES], folders
 
 
 def get_setting(conn, key: str, default: str = "") -> str:
@@ -419,44 +443,45 @@ def seed_apps() -> None:
 
 
 # Apps added after the first start: registered once at the next start if their folder is there.
-# (slug, name, icon, description, upstream, folder name next to the hub, services, token setting, in OTHER,
+# (slug, name, icon, description, upstream, folder name next to the hub, services, token setting, folder
+#  ('' = main page, or tools / knowledge / other),
 #  floating 🍍 Hub button: for apps without their own Hub button)
 LATER_APPS = [
     ("pnc", "PNC Organizer", "🗂", N_("Team tasks: projects, deadlines, reminders, Eisenhower matrix"),
      "http://127.0.0.1:8002", "pnc-organizer-bot", "user:pnc-organizer-web, user:pnc-organizer-bot", "TASKBOT_TOKEN",
-     0, 0),
+     "tools", 0),
     ("trending", "GitHub Trending", "📈", N_("New GitHub projects ranked by stars, by category, with bookmarks"),
      "http://127.0.0.1:8003", "scan_new_programs_rasp", "user:scan-new-programs-web, user:scan-new-programs-rasp",
-     "TELEGRAM_BOT_TOKEN", 1, 0),
+     "TELEGRAM_BOT_TOKEN", "knowledge", 0),
     # Third-party app (github.com/koala73/worldmonitor) in Docker, without a bot: deploy/worldmonitor/install.sh
     ("worldmonitor", "World Monitor", "🌍", N_("Live world map: conflicts, disasters, shipping, markets and news"),
-     "http://127.0.0.1:8004", "worldmonitor", "user:worldmonitor", "TELEGRAM_BOT_TOKEN", 1, 1),
+     "http://127.0.0.1:8004", "worldmonitor", "user:worldmonitor", "TELEGRAM_BOT_TOKEN", "knowledge", 1),
     # Third-party games (github.com/HKUDS/Game-Anything, MIT), static files: deploy/gameanything/install.sh.
     # serve.py puts its own 🍍 Hub bar above every game, so no floating button
     ("gameanything", "Game-Anything", "🎮", N_("Learn by playing: 16 short games on science, music, law and more"),
-     "http://127.0.0.1:8005", "game-anything", "user:game-anything", "TELEGRAM_BOT_TOKEN", 1, 0),
+     "http://127.0.0.1:8005", "game-anything", "user:game-anything", "TELEGRAM_BOT_TOKEN", "other", 0),
     # Our fork of github.com/tempusoneps/ohlcpattern (MIT) with a web app (Yahoo Finance, watchlists):
     # deploy/ohlcpattern/install.sh. webapp/serve.py has its own 🍍 Hub bar, so no floating button
     ("ohlcpattern", "OHLC Patterns", "🕯", N_("Find candlestick patterns in price charts (OHLC data)"),
-     "http://127.0.0.1:8006", "ohlcpattern", "user:ohlcpattern", "TELEGRAM_BOT_TOKEN", 1, 0),
+     "http://127.0.0.1:8006", "ohlcpattern", "user:ohlcpattern", "TELEGRAM_BOT_TOKEN", "knowledge", 0),
     # Third-party app (github.com/sjelodari/DeutschPath, AGPL-3.0), FastAPI + Next.js behind deploy/deutschpath/serve.py,
     # which adds a 🍍 Hub bar: deploy/deutschpath/install.sh
     ("deutschpath", "DeutschPath", "🇩🇪", N_("Learn German: book reader, vocabulary, grammar and AI conversations"),
      "http://127.0.0.1:8007", "deutschpath", "user:deutschpath, user:deutschpath-api, user:deutschpath-web",
-     "TELEGRAM_BOT_TOKEN", 1, 0),
+     "TELEGRAM_BOT_TOKEN", "knowledge", 0),
     # Our fork of github.com/wger-project/wger (AGPL-3.0), branch "pineapple", with a coach: plan wizard, YouTube
     # videos and playlists, Italian. Docker stack: deploy/wger/install.sh. Signs people in from the hub headers and
-    # has its own 🍍 Hub button in the menu bar. On the main page (not in OTHER)
+    # has its own 🍍 Hub button in the menu bar. On the main page (not in a folder)
     ("wger", "Fitness Coach", "🏋️", N_("Workout plans for beginners and intermediates, exercise videos and playlists"),
-     "http://127.0.0.1:8008", "wger", "user:wger", "TELEGRAM_BOT_TOKEN", 0, 0),
+     "http://127.0.0.1:8008", "wger", "user:wger", "TELEGRAM_BOT_TOKEN", "", 0),
     # Third-party app (github.com/babybuddy/babybuddy, BSD-2-Clause) in Docker, with our small "pineapple" module
     # (Italian, sign-in from the hub headers): deploy/babybuddy/install.sh. No Hub button of its own: floating button
     ("babybuddy", "Baby Buddy", "👶", N_("Newborn care diary: feedings, sleep, nappies, growth and more"),
-     "http://127.0.0.1:8009", "babybuddy", "user:babybuddy", "TELEGRAM_BOT_TOKEN", 0, 1),
+     "http://127.0.0.1:8009", "babybuddy", "user:babybuddy", "TELEGRAM_BOT_TOKEN", "", 1),
     # Ours (docscan/ in this repository): photos of documents → compact PDFs kept on the Pi, with tags and position:
     # deploy/docscan/install.sh. Its page has its own 🍍 Hub bar, so no floating button
     ("docscan", "DocScan", "📄", N_("Photograph documents and save them as small PDFs, with tags and position"),
-     "http://127.0.0.1:8010", "docscan", "user:docscan", "TELEGRAM_BOT_TOKEN", 0, 0),
+     "http://127.0.0.1:8010", "docscan", "user:docscan", "TELEGRAM_BOT_TOKEN", "tools", 0),
 ]
 
 # Settings in each app's .env that list who its bot allowed before the hub (shown in Admin → Access)
@@ -476,7 +501,7 @@ def register_later_apps() -> None:
     if not settings.seed_apps:
         return
     with db() as conn:
-        for slug, name, icon, desc, upstream, folder_name, services, token_key, in_other, button in LATER_APPS:
+        for slug, name, icon, desc, upstream, folder_name, services, token_key, section, button in LATER_APPS:
             if get_setting(conn, f"registered:{slug}"):
                 continue
             folder = BASE_DIR.parent / folder_name
@@ -489,8 +514,9 @@ def register_later_apps() -> None:
             pos = conn.execute("SELECT COALESCE(MAX(position), -1) + 1 FROM apps").fetchone()[0]
             conn.execute(
                 "INSERT INTO apps (slug, name, icon, description, upstream, folder, token_key, services, secret, "
-                "position, in_other, floating_button) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-                (slug, name, icon, desc, upstream, str(folder), token_key, services, secret, pos, in_other, button))
+                "position, in_other, section, floating_button) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                (slug, name, icon, desc, upstream, str(folder), token_key, services, secret, pos, int(bool(section)),
+                 section, button))
             try:
                 write_env(str(folder), "HUB_SECRET", secret)
             except (EnvError, OSError):
