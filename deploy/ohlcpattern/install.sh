@@ -5,9 +5,9 @@
 #
 #   bash deploy/ohlcpattern/install.sh    install, or update to the latest library (safe to re-run)
 #
-# The fork goes in ~/ohlcpattern (next to the hub, where the hub looks for it), with a Python venv (pandas, yfinance)
-# in ~/ohlcpattern/.venv. webapp/serve.py listens on 127.0.0.1:8006 only, so people reach it through the hub (Telegram
-# login and Admin → Access). Watchlists: ~/ohlcpattern/data/webapp.db. No sudo: it runs as the user service
+# The fork goes in ~/Webapp_PNC/ohlcpattern (next to the hub, where the hub looks for it), with a Python venv (pandas, yfinance)
+# in ~/Webapp_PNC/ohlcpattern/.venv. webapp/serve.py listens on 127.0.0.1:8006 only, so people reach it through the hub (Telegram
+# login and Admin → Access). Watchlists: ~/Webapp_PNC/ohlcpattern/data/webapp.db. No sudo: it runs as the user service
 # "ohlcpattern". An older install from the original repository is switched to the fork. Docs: docs/OHLCPATTERN.md
 set -euo pipefail
 

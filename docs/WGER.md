@@ -18,14 +18,14 @@ Everything else is wger: training calendar, workout logs, gym mode, body weight,
 ## Install / update on the Pi
 
 ```bash
-cd ~/mini-pineapple && git pull
+cd ~/Webapp_PNC/mini-pineapple && git pull
 bash deploy/wger/install.sh
 ```
 
 The script:
-1. clones (or updates) the fork into `~/wger`;
-2. creates `~/wger/extras/pineapple/prod.env` (settings, with a new secret key);
-3. restarts the hub so it registers the app and writes `HUB_SECRET` into `~/wger/.env`;
+1. clones (or updates) the fork into `~/Webapp_PNC/wger`;
+2. creates `~/Webapp_PNC/wger/extras/pineapple/prod.env` (settings, with a new secret key);
+3. restarts the hub so it registers the app and writes `HUB_SECRET` into `~/Webapp_PNC/wger/.env`;
 4. builds the image (`wger/server:2.7.0` plus our files) and starts the Docker stack — wger (gunicorn),
    PostgreSQL 16, Redis and nginx — through the user service **`wger`**, on `127.0.0.1:8008` only;
 5. checks it answers 403 without the hub and 200 through it.
@@ -45,7 +45,7 @@ registration and guest accounts are off; the default `admin` account has no usab
 ## Useful commands
 
 ```bash
-cd ~/wger/extras/pineapple
+cd ~/Webapp_PNC/wger/extras/pineapple
 docker compose ps                                    # the four containers
 docker compose logs --tail 50 web                    # wger's log
 docker compose exec web python3 manage.py coach-seed # attach the curated videos again
@@ -54,4 +54,4 @@ systemctl --user restart wger                        # restart the stack
 
 Data lives in the Docker volumes `wger-pineapple_postgres-data` (database) and `wger-pineapple_media`
 (exercise pictures). To remove everything: `systemctl --user disable --now wger`, then
-`cd ~/wger/extras/pineapple && docker compose down -v`, then delete `~/wger` and the app in Admin → Apps & bots.
+`cd ~/Webapp_PNC/wger/extras/pineapple && docker compose down -v`, then delete `~/Webapp_PNC/wger` and the app in Admin → Apps & bots.

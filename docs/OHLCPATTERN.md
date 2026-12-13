@@ -18,15 +18,15 @@ adds a web app in `webapp/`:
 - **📚 Guide**: the library's cheat-sheet pictures.
 
 ```
-hub 127.0.0.1:8100 ──▶ ~/ohlcpattern/webapp/serve.py 127.0.0.1:8006 ──▶ Yahoo Finance (yfinance)
-                       ~/ohlcpattern/.venv (pandas, yfinance) · ~/ohlcpattern/data/webapp.db (watchlists)
+hub 127.0.0.1:8100 ──▶ ~/Webapp_PNC/ohlcpattern/webapp/serve.py 127.0.0.1:8006 ──▶ Yahoo Finance (yfinance)
+                       ~/Webapp_PNC/ohlcpattern/.venv (pandas, yfinance) · ~/Webapp_PNC/ohlcpattern/data/webapp.db (watchlists)
 ```
 
-- `deploy/ohlcpattern/install.sh` clones the fork into `~/ohlcpattern` (an install from the original repository is
-  switched to the fork in place), installs `webapp/requirements.txt` in `~/ohlcpattern/.venv` and the user service
+- `deploy/ohlcpattern/install.sh` clones the fork into `~/Webapp_PNC/ohlcpattern` (an install from the original repository is
+  switched to the fork in place), installs `webapp/requirements.txt` in `~/Webapp_PNC/ohlcpattern/.venv` and the user service
   `ohlcpattern`, which runs `webapp/serve.py`.
 - Every page has a top bar with **🍍 Hub** (back to the apps page), so the hub's floating button is off.
-- With `HUB_SECRET` in `~/ohlcpattern/.env` (the hub writes it), only requests coming through the hub are answered,
+- With `HUB_SECRET` in `~/Webapp_PNC/ohlcpattern/.env` (the hub writes it), only requests coming through the hub are answered,
   and the watchlists belong to the hub person (`X-Hub-User`).
 - Yahoo Finance answers plain scripts with "429 Too Many Requests"; yfinance imitates a browser, which works from the
   Pi. Searches are cached 10 minutes, series 5 minutes and quotes 1 minute, and only one call to Yahoo runs at a time.
@@ -36,18 +36,18 @@ hub 127.0.0.1:8100 ──▶ ~/ohlcpattern/webapp/serve.py 127.0.0.1:8006 ──
 ## Install or update
 
 ```bash
-cd ~/mini-pineapple && git pull && bash deploy/ohlcpattern/install.sh
+cd ~/Webapp_PNC/mini-pineapple && git pull && bash deploy/ohlcpattern/install.sh
 ```
 
 The web app's code is in the fork: change it there, push, and run the same command on the Pi. Give other people access
-in Admin → Access. Back up the watchlists with `~/ohlcpattern/data/webapp.db`.
+in Admin → Access. Back up the watchlists with `~/Webapp_PNC/ohlcpattern/data/webapp.db`.
 
 ## Remove
 
 ```bash
 systemctl --user disable --now ohlcpattern
 rm ~/.config/systemd/user/ohlcpattern.service && systemctl --user daemon-reload
-rm -rf ~/ohlcpattern
+rm -rf ~/Webapp_PNC/ohlcpattern
 ```
 
 and delete the app in Admin → Apps & bots.

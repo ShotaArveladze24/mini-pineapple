@@ -26,14 +26,14 @@ app). Give access in **Admin → Access** to the other parent, grandparents or t
 ## Install / update on the Pi
 
 ```bash
-cd ~/mini-pineapple && git pull
+cd ~/Webapp_PNC/mini-pineapple && git pull
 bash deploy/babybuddy/install.sh
 ```
 
-The script copies `deploy/babybuddy` into `~/babybuddy`, lets the hub register the app (it writes `HUB_SECRET` into
-`~/babybuddy/.env`), builds the image — LinuxServer.io's `lscr.io/linuxserver/babybuddy` plus our `pineapple`
+The script copies `deploy/babybuddy` into `~/Webapp_PNC/babybuddy`, lets the hub register the app (it writes `HUB_SECRET` into
+`~/Webapp_PNC/babybuddy/.env`), builds the image — LinuxServer.io's `lscr.io/linuxserver/babybuddy` plus our `pineapple`
 module — and starts it through the user service **`babybuddy`**, on `127.0.0.1:8009` only. The database (SQLite)
-is in `~/babybuddy/config`.
+is in `~/Webapp_PNC/babybuddy/config`.
 
 ## How sign-in works
 
@@ -47,8 +47,8 @@ the default language.
 ```bash
 docker logs --tail 50 babybuddy           # its log
 systemctl --user restart babybuddy        # restart
-cp ~/babybuddy/config/data/db.sqlite3 ~/babybuddy-backup.sqlite3   # backup of the diary
+cp ~/Webapp_PNC/babybuddy/config/data/db.sqlite3 ~/babybuddy-backup.sqlite3   # backup of the diary
 ```
 
-To remove it: `systemctl --user disable --now babybuddy`, `cd ~/babybuddy && docker compose down`, delete
-`~/babybuddy` (this deletes the diary) and the app in Admin → Apps & bots.
+To remove it: `systemctl --user disable --now babybuddy`, `cd ~/Webapp_PNC/babybuddy && docker compose down`, delete
+`~/Webapp_PNC/babybuddy` (this deletes the diary) and the app in Admin → Apps & bots.

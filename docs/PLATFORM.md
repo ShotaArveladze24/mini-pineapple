@@ -90,9 +90,13 @@ phone ──https──▶ Tailscale Funnel ──▶ Hub 127.0.0.1:8100 ──�
 
 ## First start on the Pi
 
+All the apps live in one folder on the Pi, `~/Webapp_PNC` (moved there from the home folder on 13 December
+2026): the hub's own folder `mini-pineapple` and, next to it, one folder per app. The hub and every install
+script find an app's folder next to the hub's, so a new app goes in `~/Webapp_PNC` too.
+
 On its first start the hub registers the apps it finds next to it:
-- `~/mini-pineapple` on port 8000;
-- `~/pieapple-diet-bot` on port 8001.
+- `~/Webapp_PNC/mini-pineapple` on port 8000;
+- `~/Webapp_PNC/pieapple-diet-bot` on port 8001.
 
 It writes their link keys and chooses Mini Pineapple's bot for the login codes. It also adds
 the people the bots already allow, for the apps they already use:
@@ -106,8 +110,8 @@ key in their `.env` and access for the people their bot's `.env` already allows.
 deletes is not added back.
 
 ```
-bash deploy/hub-install.sh          # in ~/mini-pineapple: hub service + Funnel → hub
-bash deploy/install-web.sh          # in ~/pieapple-diet-bot: diet web app on 8001
+bash deploy/hub-install.sh          # in ~/Webapp_PNC/mini-pineapple: hub service + Funnel → hub
+bash deploy/install-web.sh          # in ~/Webapp_PNC/pieapple-diet-bot: diet web app on 8001
 ```
 
 Both are services of the Pi user (`systemctl --user …`, no sudo, kept running by linger).

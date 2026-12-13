@@ -5,11 +5,11 @@ coding assistants make learning games. It also ships 16 ready-made browser games
 theory, courtroom evidence, ecology, orbits…). The hub opens those games as the app **🎮 Game-Anything**.
 
 ```
-hub 127.0.0.1:8100 ──▶ serve.py 127.0.0.1:8005 ──▶ ~/game-anything/games/<game>/game/
+hub 127.0.0.1:8100 ──▶ serve.py 127.0.0.1:8005 ──▶ ~/Webapp_PNC/game-anything/games/<game>/game/
 ```
 
 - `deploy/gameanything/install.sh` downloads only what the games need (a sparse, shallow clone of about 90 MB: each
-  game's `game/` folder, its `ga.json`, one cover picture and the licence texts) into `~/game-anything`, next to
+  game's `game/` folder, its `ga.json`, one cover picture and the licence texts) into `~/Webapp_PNC/game-anything`, next to
   the hub. No Node.js and no build.
 - `deploy/gameanything/serve.py` (Python standard library) runs as the user service `game-anything` on
   `127.0.0.1:8005`. It serves:
@@ -30,7 +30,7 @@ hub 127.0.0.1:8100 ──▶ serve.py 127.0.0.1:8005 ──▶ ~/game-anything/g
 ## Install or update
 
 ```bash
-cd ~/mini-pineapple && git pull && bash deploy/gameanything/install.sh
+cd ~/Webapp_PNC/mini-pineapple && git pull && bash deploy/gameanything/install.sh
 ```
 
 It restarts the hub, which adds Game-Anything inside the **📁 Other** folder of the apps page (for the Admin). Give other people access in
@@ -41,7 +41,7 @@ Admin → Access.
 ```bash
 systemctl --user disable --now game-anything
 rm ~/.config/systemd/user/game-anything.service && systemctl --user daemon-reload
-rm -rf ~/game-anything
+rm -rf ~/Webapp_PNC/game-anything
 ```
 
 and delete the app in Admin → Apps & bots.

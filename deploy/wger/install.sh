@@ -5,7 +5,7 @@
 #
 #   bash deploy/wger/install.sh    install, or update to the latest fork (safe to re-run)
 #
-# The fork goes in ~/wger (next to the hub, where the hub looks for it). It runs in Docker (wger, PostgreSQL, Redis,
+# The fork goes in ~/Webapp_PNC/wger (next to the hub, where the hub looks for it). It runs in Docker (wger, PostgreSQL, Redis,
 # nginx) on 127.0.0.1:8008 only, so people reach it through the hub, which signs them in (Admin → Access). The first
 # start downloads ~1,000 exercises and their pictures from wger.de (10-20 minutes). Needs Docker with the compose
 # plugin and about 3 GB of free disk. No sudo: the stack is started by the user service "wger".

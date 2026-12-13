@@ -81,7 +81,7 @@ can't hand files to other apps, it offers to download the PDF and to open WhatsA
 
 The message says what happened, and a grey "Details" line underneath says exactly what the Pi received (HTTP status,
 error code, how many files and bytes arrived): send that line when reporting a problem. The same is written to
-`~/docscan/data/errors.log`. The page also notices when the Pi has a newer version and reloads itself once.
+`~/Webapp_PNC/docscan/data/errors.log`. The page also notices when the Pi has a newer version and reloads itself once.
 
 ## Downloading
 
@@ -96,24 +96,24 @@ anyone else's. The Admin without a linked Telegram account has their own set too
 ## Install and update (on the Pi)
 
 ```
-cd ~/mini-pineapple && git pull && bash deploy/docscan/install.sh
+cd ~/Webapp_PNC/mini-pineapple && git pull && bash deploy/docscan/install.sh
 ```
 
-No sudo needed. The script makes `~/docscan` (with a Python venv: Pillow, OpenCV, pypdf), lets the hub register the
+No sudo needed. The script makes `~/Webapp_PNC/docscan` (with a Python venv: Pillow, OpenCV, pypdf), lets the hub register the
 app, installs the user service `docscan` (127.0.0.1:8010, reachable only through the hub) and restarts the hub.
 
 Where things are:
 
 | What | Where |
 |---|---|
-| Code | `~/mini-pineapple/docscan/` |
-| PDFs | `~/docscan/data/files/<person>/` (`tg-<Telegram id>`, `tg-0` for the Admin) |
-| List, tags, notes, positions | `~/docscan/data/docscan.db` (SQLite) |
-| Thumbnails | `~/docscan/data/thumbs/` |
-| Problems (uploads that failed on the phone, photos that never arrived, server errors) | `~/docscan/data/errors.log` (and `errors.log.1`) |
+| Code | `~/Webapp_PNC/mini-pineapple/docscan/` |
+| PDFs | `~/Webapp_PNC/docscan/data/files/<person>/` (`tg-<Telegram id>`, `tg-0` for the Admin) |
+| List, tags, notes, positions | `~/Webapp_PNC/docscan/data/docscan.db` (SQLite) |
+| Thumbnails | `~/Webapp_PNC/docscan/data/thumbs/` |
+| Problems (uploads that failed on the phone, photos that never arrived, server errors) | `~/Webapp_PNC/docscan/data/errors.log` (and `errors.log.1`) |
 | Logs | `journalctl _SYSTEMD_USER_UNIT=docscan.service -n 50` |
 
-To back up the documents, copy `~/docscan/data`. One document at a time is processed, so the Pi's other apps stay
+To back up the documents, copy `~/Webapp_PNC/docscan/data`. One document at a time is processed, so the Pi's other apps stay
 responsive; a 5-page document takes a few seconds.
 
 ## Running on a PC (for testing)

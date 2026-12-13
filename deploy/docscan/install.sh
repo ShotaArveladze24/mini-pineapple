@@ -4,8 +4,8 @@
 #
 #   bash deploy/docscan/install.sh    install, or update after a git pull (safe to re-run)
 #
-# The code is docscan/ in this repository. Its data goes in ~/docscan (next to the hub, where the hub looks for it):
-# ~/docscan/data/files/<person>/*.pdf, the list in ~/docscan/data/docscan.db, and a Python venv in ~/docscan/.venv
+# The code is docscan/ in this repository. Its data goes in ~/Webapp_PNC/docscan (next to the hub, where the hub looks for it):
+# ~/Webapp_PNC/docscan/data/files/<person>/*.pdf, the list in ~/Webapp_PNC/docscan/data/docscan.db, and a Python venv in ~/Webapp_PNC/docscan/.venv
 # (Pillow, OpenCV for finding the sheet, pypdf). It listens on 127.0.0.1:8010 only, so people reach it through the hub
 # (Telegram login and Admin → Access); each person sees only their own documents. No sudo: it runs as the user
 # service "docscan". Docs: docs/DOCSCAN.md

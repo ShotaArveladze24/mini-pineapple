@@ -11,7 +11,7 @@ hub 127.0.0.1:8100 ──▶ serve.py 127.0.0.1:8007 ──┬─ /dpapi/… ─
 ```
 
 DeutschPath is made for one person on their own computer. `deploy/deutschpath/install.sh` installs it in
-`~/deutschpath` and adapts it to a shared Pi:
+`~/Webapp_PNC/deutschpath` and adapts it to a shared Pi:
 
 - **One address.** The frontend is built with `NEXT_PUBLIC_API_URL=/dpapi`; `serve.py` sends `/dpapi/…` to the
   backend and everything else to the frontend.
@@ -24,10 +24,10 @@ DeutschPath is made for one person on their own computer. `deploy/deutschpath/in
   The install script takes both out of the frontend, and `serve.py` answers `/shutdown` itself without forwarding it.
 - **Settings are the Admin's.** Only the Admin may change the Gemini key or import/export the database
   (`/dpapi/settings/…`); other people get 403.
-- With `HUB_SECRET` in `~/deutschpath/.env` (the hub writes it), only requests coming through the hub are answered.
+- With `HUB_SECRET` in `~/Webapp_PNC/deutschpath/.env` (the hub writes it), only requests coming through the hub are answered.
 
-Data: `~/deutschpath/backend/deutschpath.db` (SQLite) and `~/deutschpath/backend/uploads/` (books). The Gemini key is
-in `~/deutschpath/backend/.env`.
+Data: `~/Webapp_PNC/deutschpath/backend/deutschpath.db` (SQLite) and `~/Webapp_PNC/deutschpath/backend/uploads/` (books). The Gemini key is
+in `~/Webapp_PNC/deutschpath/backend/.env`.
 
 ## Gemini key
 
@@ -38,7 +38,7 @@ keep voice auto-play off to stay free. Everyone using DeutschPath shares this ke
 ## Install or update
 
 ```bash
-cd ~/mini-pineapple && git pull && bash deploy/deutschpath/install.sh
+cd ~/Webapp_PNC/mini-pineapple && git pull && bash deploy/deutschpath/install.sh
 ```
 
 Needs Node.js 20 or newer and about 1.5 GB of disk. The frontend is built on the Pi, only when DeutschPath has a new
@@ -50,7 +50,7 @@ Give other people access in Admin → Access.
 ```bash
 systemctl --user disable --now deutschpath deutschpath-api deutschpath-web
 rm ~/.config/systemd/user/deutschpath*.service && systemctl --user daemon-reload
-rm -rf ~/deutschpath
+rm -rf ~/Webapp_PNC/deutschpath
 ```
 
 and delete the app in Admin → Apps & bots.

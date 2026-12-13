@@ -12,7 +12,7 @@ EdgeEver keeps its own accounts, separate from the hub. The first time, log in w
 password the installer generated. See it on the Pi with:
 
 ```
-grep ^EDGE_EVER_AUTH_PASSWORD= ~/edgeever/.env
+grep ^EDGE_EVER_AUTH_PASSWORD= ~/Webapp_PNC/edgeever/.env
 ```
 
 The login lasts 400 days on each device. To let other people write their own notes, tick 📝 Note_Taker for them
@@ -32,12 +32,12 @@ Good to know:
 ## Install and update (on the Pi)
 
 ```
-cd ~/mini-pineapple && git pull && bash deploy/edgeever/install.sh
+cd ~/Webapp_PNC/mini-pineapple && git pull && bash deploy/edgeever/install.sh
 ```
 
 No sudo needed (the Pi user must be in the docker group, as for World Monitor). The script:
 
-- keeps its settings in `~/edgeever/.env` (private): the admin user and its generated password, and the EdgeEver
+- keeps its settings in `~/Webapp_PNC/edgeever/.env` (private): the admin user and its generated password, and the EdgeEver
   version, set to the newest release each time the script runs (so re-running it updates EdgeEver);
 - pulls the image `ghcr.io/tianma-if/edgeever` and starts it with `deploy/edgeever/compose.yaml`: open on
   127.0.0.1:8012 only, memory capped at 1 GB, no extra privileges;
@@ -45,6 +45,6 @@ No sudo needed (the Pi user must be in the docker group, as for World Monitor). 
 
 | What | Where |
 |---|---|
-| Notes database, pictures, attachments | `~/edgeever/data` (back it up by copying it; EdgeEver also exports ZIPs) |
-| Settings and password | `~/edgeever/.env` |
+| Notes database, pictures, attachments | `~/Webapp_PNC/edgeever/data` (back it up by copying it; EdgeEver also exports ZIPs) |
+| Settings and password | `~/Webapp_PNC/edgeever/.env` |
 | Logs | `docker logs --tail 50 edgeever` |

@@ -21,10 +21,10 @@ Good to know:
 ## Install and update (on the Pi)
 
 ```
-cd ~/mini-pineapple && git pull && bash deploy/pomodoro/install.sh
+cd ~/Webapp_PNC/mini-pineapple && git pull && bash deploy/pomodoro/install.sh
 ```
 
-No sudo needed. The script downloads the page into `~/pomodoro-clock`, installs the user service `pomodoro`
+No sudo needed. The script downloads the page into `~/Webapp_PNC/pomodoro-clock`, installs the user service `pomodoro`
 (`deploy/pomodoro/serve.py`: Python standard library, 127.0.0.1:8011, only `index.html`, `styles.css` and
 `script.js` are served) and restarts the hub, which adds 🍅 PomodoroClock to 🧰 Tools for the Admin. Give other
 people access in Admin → Access. Re-run the same command to update to the latest version.

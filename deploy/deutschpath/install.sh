@@ -5,7 +5,7 @@
 #
 #   bash deploy/deutschpath/install.sh    install, or update to the latest DeutschPath (safe to re-run)
 #
-# It goes in ~/deutschpath, next to the hub. Three user services, no sudo:
+# It goes in ~/Webapp_PNC/deutschpath, next to the hub. Three user services, no sudo:
 #   deutschpath-api  the FastAPI backend         127.0.0.1:8107  (backend/.venv, data in backend/deutschpath.db)
 #   deutschpath-web  the Next.js frontend         127.0.0.1:8207  (built here, once per new version: a few minutes)
 #   deutschpath      serve.py, the hub's address  127.0.0.1:8007  (🍍 Hub bar, one profile per person, no /shutdown)

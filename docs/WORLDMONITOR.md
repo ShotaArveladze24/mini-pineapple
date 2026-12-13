@@ -34,12 +34,12 @@ sudo usermod -aG docker $USER      # then log out and in again
 **2. Install** (from a PC: `ssh ciccunitt@192.168.1.111`, then):
 
 ```bash
-cd ~/mini-pineapple && git pull --ff-only && bash deploy/worldmonitor/install.sh
+cd ~/Webapp_PNC/mini-pineapple && git pull --ff-only && bash deploy/worldmonitor/install.sh
 ```
 
 The script:
-1. downloads World Monitor into `~/worldmonitor`, next to the hub;
-2. writes `~/worldmonitor/.env`, private (600). It holds the stack's random secrets, plus
+1. downloads World Monitor into `~/Webapp_PNC/worldmonitor`, next to the hub;
+2. writes `~/Webapp_PNC/worldmonitor/.env`, private (600). It holds the stack's random secrets, plus
    `WM_PORT=127.0.0.1:8004` and `WORLDMONITOR_PUBLIC_HTTPS=1`;
 3. downloads the Docker images (arm64; a few minutes the first time);
 4. installs and starts the user services `worldmonitor` (the Docker stack) and
@@ -61,7 +61,7 @@ weather and the other free sources need no key.
 
 Free API keys unlock more panels: FRED, EIA, NASA FIRMS, Finnhub, ACLED, AISStream and others.
 World Monitor's [SELF_HOSTING.md](https://github.com/koala73/worldmonitor/blob/main/SELF_HOSTING.md#-api-keys)
-lists them. Add them to `~/worldmonitor/.env`, one `KEY=value` per line, then:
+lists them. Add them to `~/Webapp_PNC/worldmonitor/.env`, one `KEY=value` per line, then:
 
 ```bash
 systemctl --user restart worldmonitor
@@ -74,9 +74,9 @@ enables the AI summaries. That usage is billed by the provider.
 
 | What | Command (on the Pi) |
 |---|---|
-| Update | `cd ~/mini-pineapple && bash deploy/worldmonitor/install.sh` |
+| Update | `cd ~/Webapp_PNC/mini-pineapple && bash deploy/worldmonitor/install.sh` |
 | Status | `systemctl --user status worldmonitor worldmonitor-seed.timer` and `docker ps` |
-| App logs | `cd ~/worldmonitor && docker compose logs --tail 50` |
+| App logs | `cd ~/Webapp_PNC/worldmonitor && docker compose logs --tail 50` |
 | Last data refresh | `journalctl _SYSTEMD_USER_UNIT=worldmonitor-seed.service -n 40 --no-pager` |
 | Refresh data now | `systemctl --user start --no-block worldmonitor-seed.service` |
 | Stop / start | `systemctl --user stop worldmonitor` / `systemctl --user start worldmonitor` |
@@ -89,8 +89,8 @@ Redis is capped at 256 MB. The data refresh runs at low priority, with at most 1
 **Privacy.** The published images include World Monitor's own visitor statistics. Turning them off
 means building the images on the Pi:
 
-1. Add `VITE_ANALYTICS_ENABLED=false` to `~/worldmonitor/.env`.
-2. Run `cd ~/worldmonitor && docker compose build && systemctl --user restart worldmonitor`. This takes a long time on a Pi.
+1. Add `VITE_ANALYTICS_ENABLED=false` to `~/Webapp_PNC/worldmonitor/.env`.
+2. Run `cd ~/Webapp_PNC/worldmonitor && docker compose build && systemctl --user restart worldmonitor`. This takes a long time on a Pi.
 
 The install script downloads the published images again, so repeat step 2 after each update.
 
@@ -98,11 +98,11 @@ The install script downloads the published images again, so repeat step 2 after 
 
 ```bash
 systemctl --user disable --now worldmonitor-seed.timer worldmonitor
-cd ~/worldmonitor && docker compose down -v      # -v deletes the downloaded data
+cd ~/Webapp_PNC/worldmonitor && docker compose down -v      # -v deletes the downloaded data
 docker image rm ghcr.io/koala73/worldmonitor-selfhosted:main ghcr.io/koala73/worldmonitor-ais-relay:main \
   ghcr.io/koala73/worldmonitor-redis-rest:main redis:7-alpine
 rm ~/.config/systemd/user/worldmonitor*.{service,timer} && systemctl --user daemon-reload
-rm -rf ~/worldmonitor
+rm -rf ~/Webapp_PNC/worldmonitor
 ```
 
 Then delete the app in Admin → Apps & bots. The hub does not add it back.

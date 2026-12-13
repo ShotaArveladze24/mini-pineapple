@@ -118,8 +118,8 @@ Requires Raspberry Pi OS (Bookworm or newer, 64-bit), which already has Python 3
    ```bash
    sudo apt update && sudo apt install -y git gh
    gh auth login          # GitHub.com → HTTPS → Yes (authenticate Git) → Login with a web browser
-   git clone https://github.com/ShotaArveladze24/mini-pineapple.git ~/mini-pineapple
-   cp ~/mini-pineapple/.env.example ~/mini-pineapple/.env
+   git clone https://github.com/ShotaArveladze24/mini-pineapple.git ~/Webapp_PNC/mini-pineapple
+   cp ~/Webapp_PNC/mini-pineapple/.env.example ~/Webapp_PNC/mini-pineapple/.env
    ```
    `gh auth login` shows an 8-character code: open <https://github.com/login/device> on your phone or PC, enter it and approve.
    `.env` is not on GitHub (it holds the token), so you create it here and fill it in at step 2.
@@ -131,14 +131,14 @@ Requires Raspberry Pi OS (Bookworm or newer, 64-bit), which already has Python 3
    ssh pi@raspberrypi.local "tar -xzf mini-pineapple.tgz"
    ```
    Use `--exclude=mini-pineapple/data`, not `--exclude=data`: the short form would also drop `app/data/who_lms.json` (WHO curves).
-2. **Fill in `.env`** on the Pi (`nano ~/mini-pineapple/.env`, save with Ctrl+O, Enter, exit with Ctrl+X):
+2. **Fill in `.env`** on the Pi (`nano ~/Webapp_PNC/mini-pineapple/.env`, save with Ctrl+O, Enter, exit with Ctrl+X):
    - `TELEGRAM_BOT_TOKEN`: the token from @BotFather
    - `APP_PASSWORD`: the web login password (**change `change-me`**)
    - `TZ_NAME` (default `Europe/Zurich`), `DAILY_DIGEST_HOUR`
    - `PUBLIC_URL`, e.g. `http://raspberrypi.local:8000` (used for links in bot messages)
 3. **Install and start the service:**
    ```bash
-   cd ~/mini-pineapple && bash deploy/install.sh
+   cd ~/Webapp_PNC/mini-pineapple && bash deploy/install.sh
    ```
 4. Open `http://raspberrypi.local:8000` and log in.
 5. **Pair Telegram:** open @Mini_Pineapple_gva_bot and send `/start`. The bot says the chat is private. Then go to **Settings → Telegram** in the web app and click **Approve**. Repeat for your partner, family members or a group chat. Only approved chats can use the bot and receive reminders.
@@ -148,7 +148,7 @@ and restarts within 5 seconds if it crashes. You don't need to log in or keep a 
 and open the site again after about a minute.
 
 **Updating later:**
-- Installed from GitHub (A): run `cd ~/mini-pineapple && bash deploy/update.sh`. It backs up the data, downloads the latest
+- Installed from GitHub (A): run `cd ~/Webapp_PNC/mini-pineapple && bash deploy/update.sh`. It backs up the data, downloads the latest
   version with `git pull`, reinstalls dependencies and restarts the service. `.env` and `data/` are kept.
 - Copied from the PC (B): repeat step 1B, adding `--exclude=mini-pineapple/.env` to the `tar` line so the `.env` on the Pi
   is kept, then run `bash deploy/install.sh` again.

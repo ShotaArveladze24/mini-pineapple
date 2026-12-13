@@ -5,8 +5,8 @@
 #   bash deploy/edgeever/install.sh    install, or update to the newest release (safe to re-run; notes are kept)
 #
 # Runs the project's official Docker image (amd64/arm64), open on 127.0.0.1:8012 only, so people reach it
-# through the hub. Notes, pictures and attachments are in ~/edgeever/data. EdgeEver keeps its own login: the
-# administrator password is generated once into ~/edgeever/.env (private) and never printed.
+# through the hub. Notes, pictures and attachments are in ~/Webapp_PNC/edgeever/data. EdgeEver keeps its own login: the
+# administrator password is generated once into ~/Webapp_PNC/edgeever/.env (private) and never printed.
 # No sudo: user service "edgeever". Docs: docs/NOTETAKER.md
 set -euo pipefail
 
@@ -22,7 +22,7 @@ die() { printf '\nERROR: %s\n' "$*" >&2; exit 1; }
 command -v docker >/dev/null || die "Docker is not installed."
 docker compose version >/dev/null 2>&1 || die "The Docker compose plugin is missing (sudo apt install docker-compose-plugin)."
 docker info >/dev/null 2>&1 || die "This user cannot use Docker. Run: sudo usermod -aG docker $USER, then log out and in again."
-[ "$(id -u)" = 1000 ] || say "Note: the container writes ~/edgeever/data as UID 1000; this user is $(id -u)."
+[ "$(id -u)" = 1000 ] || say "Note: the container writes ~/Webapp_PNC/edgeever/data as UID 1000; this user is $(id -u)."
 
 mkdir -p "$EE_DIR/data"
 cd "$EE_DIR"

@@ -6,7 +6,7 @@
 #
 #   bash deploy/babybuddy/install.sh    install, or update to the latest Baby Buddy (safe to re-run)
 #
-# Files and data: ~/babybuddy (database in ~/babybuddy/config). No sudo: user service "babybuddy".
+# Files and data: ~/Webapp_PNC/babybuddy (database in ~/Webapp_PNC/babybuddy/config). No sudo: user service "babybuddy".
 # Docs: docs/BABYBUDDY.md
 set -euo pipefail
 
