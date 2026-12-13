@@ -9,6 +9,7 @@ one local user (for testing on a PC).
 
 from __future__ import annotations
 
+import hashlib
 import hmac
 import io
 import json
@@ -112,14 +113,44 @@ def create_app(app_dir: Path) -> FastAPI:
             raise HTTPException(404, "not found")
         return doc
 
+    def version() -> str:
+        """Changes whenever the page's files change, so phones never keep running an old script."""
+        digest = hashlib.sha256()
+        for name in ("index.html", "app.js", "style.css"):
+            digest.update((HERE / "static" / name).read_bytes())
+        return digest.hexdigest()[:12]
+
     @app.get("/")
     def index():
-        return FileResponse(HERE / "static" / "index.html", headers={"Cache-Control": "no-store"})
+        v = version()
+        page = (HERE / "static" / "index.html").read_text(encoding="utf-8")
+        page = page.replace('/static/app.js"', f'/static/app.js?v={v}"').replace('/static/style.css"',
+                                                                                f'/static/style.css?v={v}"')
+        return Response(page, media_type="text/html; charset=utf-8", headers={"Cache-Control": "no-store"})
 
     @app.get("/api/info")
     def info(request: Request):
         return {"opencv": scan.has_opencv(), "qualities": list(scan.QUALITY), "modes": list(scan.MODES),
-                "max_files": MAX_FILES}
+                "max_files": MAX_FILES, "version": version()}
+
+    def received(request: Request, files, expected: str) -> list:
+        """The uploaded files, checked against what the page says it sent (their sizes, as JSON)."""
+        try:
+            sizes = [int(n) for n in json.loads(expected or "[]")]
+        except (ValueError, TypeError):
+            sizes = []
+        files = [f for f in (files or []) if not isinstance(f, str)]
+        if not files:
+            detail = (f"0 files arrived ({request.headers.get('content-length', '?')} bytes sent"
+                      + (f", {len(sizes)} expected" if sizes else "") + ")")
+            raise HTTPException(400, {"error": "no_files_received", "detail": detail})
+        got = [f.size for f in files]
+        for i, size in enumerate(got):
+            if not size:
+                raise HTTPException(400, {"error": f"file_empty:{i + 1}", "detail": f"sizes arrived {got}, sent {sizes}"})
+        if sizes and (len(sizes) != len(got) or any(a != b for a, b in zip(sizes, got))):
+            raise HTTPException(400, {"error": "bad_request", "detail": f"sizes arrived {got}, sent {sizes}"})
+        return files
 
     def read_pages(files, rotations, corners, mode, quality, crop, want_info=False):
         """The uploaded photos as finished pages (call inside WORK). Returns (pages, info of the first photo)."""
@@ -165,10 +196,11 @@ def create_app(app_dir: Path) -> FastAPI:
             raise HTTPException(400, "bad_image:1") from e
 
     @app.post("/api/documents")
-    def create(request: Request, files: list[UploadFile] = File(...), rotations: str = Form("[]"),  # noqa: B008
+    def create(request: Request, files: list[UploadFile] | None = File(None), rotations: str = Form("[]"),  # noqa: B008
                corners: str = Form("[]"), mode: str = Form("gray"), quality: str = Form("medium"),
                crop: bool = Form(True), title: str = Form(""), tags: str = Form(""), notes: str = Form(""),
-               place: str = Form(""), lat: str = Form(""), lon: str = Form("")):
+               place: str = Form(""), lat: str = Form(""), lon: str = Form(""), expected: str = Form("")):
+        files = received(request, files, expected)
         title, notes, place = title.strip()[:120], notes.strip()[:2000], place.strip()[:120]
         tag_list = clean_tags(tags)
         lat_v, lon_v = _number(lat, -90, 90), _number(lon, -180, 180)
@@ -314,9 +346,10 @@ def create_app(app_dir: Path) -> FastAPI:
             return replace_file(who, doc, pdf)
 
     @app.post("/api/documents/{doc_id}/append")
-    def append(request: Request, doc_id: int, files: list[UploadFile] = File(...), rotations: str = Form("[]"),  # noqa: B008
+    def append(request: Request, doc_id: int, files: list[UploadFile] | None = File(None), rotations: str = Form("[]"),  # noqa: B008
                corners: str = Form("[]"), mode: str = Form(""), quality: str = Form(""), crop: bool = Form(True)):
         """Adds new photos as pages at the end."""
+        files = received(request, files, "")
         doc = doc_or_404(request, doc_id)
         who = owner(request)
         mode = mode or (doc["mode"] if doc["mode"] in scan.MODES else "color")
@@ -371,14 +404,15 @@ def create_app(app_dir: Path) -> FastAPI:
                              mode=first["mode"], quality=first["quality"], taken_at=None)
 
     @app.post("/api/import")
-    def import_pdfs(request: Request, files: list[UploadFile] = File(...), quality: str = Form("medium"),  # noqa: B008
+    def import_pdfs(request: Request, files: list[UploadFile] | None = File(None), quality: str = Form("medium"),  # noqa: B008
                     mode: str = Form("keep"), title: str = Form(""), tags: str = Form(""), notes: str = Form(""),
-                    place: str = Form("")):
+                    place: str = Form(""), expected: str = Form("")):
         """Existing PDFs → one document, in the given order, made lighter: quality "keep" (only join them),
         "small", "medium" or "high"; mode "keep" or "gray"."""
         if quality not in ("keep", *edit.SHRINK) or mode not in edit.LOOKS:
             raise HTTPException(400, "bad_options")
-        if not files or len(files) > MAX_FILES:
+        files = received(request, files, expected)
+        if len(files) > MAX_FILES:
             raise HTTPException(400, "too_many_files" if files else "no_files")
         title, notes, place = title.strip()[:120], notes.strip()[:2000], place.strip()[:120]
         tag_list = clean_tags(tags)
@@ -414,19 +448,22 @@ def create_app(app_dir: Path) -> FastAPI:
 
     @app.exception_handler(HTTPException)
     async def http_error(request: Request, exc: HTTPException):
+        body = exc.detail if isinstance(exc.detail, dict) else {"error": exc.detail}
         if exc.status_code >= 400 and exc.status_code != 404:
-            log_error(request, f"{exc.status_code} {exc.detail}")
-        return JSONResponse({"error": exc.detail}, exc.status_code)
+            log_error(request, f"{exc.status_code} {body} ua={request.headers.get('user-agent', '')[:150]}")
+        return JSONResponse(body, exc.status_code)
 
     @app.exception_handler(RequestValidationError)
     async def bad_request(request: Request, exc: RequestValidationError):
-        log_error(request, f"422 {str(exc.errors())[:1000]}")
-        return JSONResponse({"error": "bad_request"}, 422)
+        problems = "; ".join(f"{'.'.join(str(x) for x in e.get('loc', ()))}: {e.get('msg', '')}" for e in exc.errors())
+        log_error(request, f"422 {problems} ({request.headers.get('content-length', '?')} bytes, "
+                           f"ua={request.headers.get('user-agent', '')[:150]})")
+        return JSONResponse({"error": "bad_request", "detail": problems[:300]}, 422)
 
     @app.exception_handler(Exception)
     async def crash(request: Request, exc: Exception):
         log_error(request, "".join(traceback.format_exception(exc)).replace("\n", " | "))
-        return JSONResponse({"error": "server"}, 500)
+        return JSONResponse({"error": "server", "detail": f"{type(exc).__name__}: {str(exc)[:200]}"}, 500)
 
     app.mount("/static", StaticFiles(directory=HERE / "static"), name="static")
     return app

@@ -267,7 +267,20 @@ def test_import_rejects_locked_and_broken_files(client):
 def test_problems_are_logged(client):
     c, folder = client
     assert c.post("/api/log", json={"where": "create pdf", "status": 0}).json() == {"ok": True}
-    r = c.post("/api/documents", data={"mode": "gray"})  # no photos at all
-    assert r.status_code == 422 and r.json() == {"error": "bad_request"}
+    r = c.post("/api/documents", data={"mode": "gray", "expected": "[1234, 5678]"})  # the photos got lost on the way
+    assert r.status_code == 400 and r.json()["error"] == "no_files_received" and "2 expected" in r.json()["detail"]
+    r = c.post("/api/documents", files=[("files", ("a.jpg", photo(), "image/jpeg"))], data={"expected": "[5]"})
+    assert r.status_code == 400 and r.json()["error"] == "bad_request" and "sent [5]" in r.json()["detail"]
+    r = c.post("/api/documents", files=[("files", ("a.jpg", b"", "image/jpeg"))])
+    assert r.status_code == 400 and r.json()["error"] == "file_empty:1"
+    r = c.post("/api/documents", files=[("files", ("a.jpg", photo(), "image/jpeg"))], data={"crop": "maybe"})
+    assert r.status_code == 422 and r.json()["error"] == "bad_request" and "crop" in r.json()["detail"]
     log = (folder / "data" / "errors.log").read_text(encoding="utf-8")
-    assert "browser:" in log and "create pdf" in log and "422" in log
+    assert "browser:" in log and "create pdf" in log and "no_files_received" in log and "422" in log
+
+
+def test_page_names_its_version(client):
+    c, _ = client
+    v = c.get("/api/info").json()["version"]
+    page = c.get("/").text
+    assert f"/static/app.js?v={v}" in page and f"/static/style.css?v={v}" in page

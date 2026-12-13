@@ -86,3 +86,4 @@ label.big.wide{grid-column:1/-1;min-height:2.8rem}
 .ilist .iname{word-break:break-all;flex:1}
 .ilist li{display:flex;align-items:center;gap:.5rem}
 .ilist .tools button{min-width:2rem}
+.errdetail{display:block;margin-top:.3rem;color:#6b7280;font-size:.8rem;word-break:break-word}

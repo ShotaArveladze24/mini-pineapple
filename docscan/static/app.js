@@ -47,6 +47,9 @@ const EN = {
   import_more: '➕ Add PDFs', compression: 'Compression', c_keep: 'None', keep_colors: 'Original colours',
   import_go: 'Merge and compress', import_one: 'Compress', importing: 'Sending the PDFs…', import_working: 'Merging and compressing…',
   import_done: 'Saved: %f (%a → %b).', import_empty: 'Choose at least one PDF.',
+  err_no_files_received: 'The photos did not arrive with the request (the phone left them out). Choose them again and retry.',
+  err_file_empty: 'File %n arrived empty: choose it again.', details_label: 'Details', no_answer: 'no answer',
+  updating: 'A newer version of DocScan is available: reloading…',
 };
 const IT = {
   locating: 'Cerco la posizione…', no_position: 'Posizione non disponibile', map: 'mappa', open: 'Apri',
@@ -80,6 +83,9 @@ const IT = {
   import_more: '➕ Aggiungi PDF', compression: 'Compressione', c_keep: 'Nessuna', keep_colors: 'Colori originali',
   import_go: 'Unisci e comprimi', import_one: 'Comprimi', importing: 'Invio i PDF…', import_working: 'Unisco e comprimo…',
   import_done: 'Salvato: %f (%a → %b).', import_empty: 'Scegli almeno un PDF.',
+  err_no_files_received: 'Le foto non sono arrivate con la richiesta (il telefono le ha omesse). Sceglile di nuovo e riprova.',
+  err_file_empty: 'Il file %n è arrivato vuoto: sceglilo di nuovo.', details_label: 'Dettagli', no_answer: 'nessuna risposta',
+  updating: 'È disponibile una versione più recente di DocScan: ricarico…',
   details_btn: 'Dettagli', adding: 'Aggiungo le pagine…', busy: 'Un momento…', err_bad_options: 'Opzioni non valide.',
   need_page: 'Un documento deve avere almeno una pagina.',
 };
@@ -110,10 +116,11 @@ const pages = []; // {file, url, rotate}
 // read when it is sent (the upload then fails without reaching the Pi). So each photo is copied into memory now.
 async function memoryCopy(file, fallbackName) {
   const data = await file.arrayBuffer();
+  if (!data.byteLength) throw new Error(`empty file (the phone gave 0 of ${file.size} bytes)`);
   return new File([data], file.name || fallbackName, { type: file.type || 'application/octet-stream', lastModified: file.lastModified });
 }
 async function addFiles(list) {
-  const chosen = Array.from(list);
+  const chosen = Array.from(list || []);
   const status = $('#status');
   for (const [i, original] of chosen.entries()) {
     if (pages.length >= 30) break;
@@ -128,8 +135,11 @@ async function addFiles(list) {
     renderPages();
   }
 }
-$('#camera').addEventListener('change', (e) => { const f = Array.from(e.target.files); e.target.value = ''; addFiles(f); });
-$('#gallery').addEventListener('change', (e) => { const f = Array.from(e.target.files); e.target.value = ''; addFiles(f); });
+// The picker is cleared only once the files are copied: on iPhones, clearing it first can throw the photos away
+// (the upload then arrives without them).
+for (const id of ['#camera', '#gallery']) {
+  $(id).addEventListener('change', async (e) => { const input = e.target; await addFiles(input.files); input.value = ''; });
+}
 
 // What went wrong on the phone is written into the Pi's error log, so it can be looked at later
 function report(where, info) {
@@ -299,6 +309,16 @@ function errorText(code, status) {
   const msg = EN['err_' + key] ? t('err_' + key) : '';
   return msg ? msg.replace('%n', n || '') : `${t('error')} (${code})`;
 }
+// The message, then what exactly happened (HTTP status and the Pi's explanation), for when it has to be reported
+function showError(el, body, code) {
+  el.className = 'status err';
+  el.textContent = errorText(body.error, code);
+  const extra = [code ? `HTTP ${code}` : t('no_answer'), body.error, body.detail].filter(Boolean).join(' · ');
+  const small = document.createElement('small');
+  small.className = 'errdetail';
+  small.textContent = `${t('details_label')}: ${extra}`;
+  el.append(document.createElement('br'), small);
+}
 // Sends a form with a progress bar; resolves to {status, body} (status 0 = it never reached the Pi)
 function sendForm(url, data, bar, onSent) {
   return new Promise((resolve) => {
@@ -337,12 +357,21 @@ form.addEventListener('submit', (e) => {
   bar.hidden = false;
   $('#make').disabled = true;
   const sizes = pages.map((p) => p.file.size);
+  data.append('expected', JSON.stringify(sizes));
+  const empty = sizes.findIndex((n) => !n);
+  if (empty >= 0) {
+    bar.hidden = true;
+    status.className = 'status err';
+    status.textContent = t('err_unreadable').replace('%n', empty + 1);
+    $('#make').disabled = false;
+    return;
+  }
   sendForm('/api/documents', data, bar, () => { status.textContent = t('working'); }).then(({ status: code, body, text }) => {
     bar.hidden = true;
     bar.firstElementChild.style.width = '0';
     if (code !== 200 || !body.id) {
       status.className = 'status err';
-      status.textContent = errorText(body.error, code);
+      showError(status, body, code);
       $('#make').disabled = false;
       if (!body.error || code === 0) report('create pdf', { status: code, answer: text.slice(0, 300), sizes });
       return;
@@ -608,8 +637,17 @@ async function savePages() {
 }
 $('#psave').addEventListener('click', savePages);
 $('#padd').addEventListener('change', async (e) => {
-  const files = [...e.target.files];
-  e.target.value = '';
+  const input = e.target;
+  const files = [];
+  for (const [i, f] of Array.from(input.files).entries()) {
+    try { files.push(await memoryCopy(f, 'photo.jpg')); } catch (err) {
+      setPStatus(t('err_unreadable').replace('%n', i + 1), 'err');
+      report('read photo (add pages)', { n: i + 1, name: f.name, size: f.size, type: f.type, err: String(err) });
+      input.value = '';
+      return;
+    }
+  }
+  input.value = '';
   if (!files.length || !(await savePages())) return;
   setPStatus(t('adding'));
   const data = new FormData();
@@ -660,12 +698,12 @@ async function addPdfs(list) {
   renderImports();
 }
 function setIStatus(text, kind = '') { const el = $('#istatus'); el.className = `status ${kind}`; el.textContent = text; }
-for (const id of ['#pdfs', '#imore']) {
+for (const id of ['#pdfs', '#pdfs2', '#imore']) {
   $(id).addEventListener('change', async (e) => {
-    const f = Array.from(e.target.files);
-    e.target.value = '';
+    const input = e.target;
     if (!importer.open) { setIStatus(''); importer.showModal(); }
-    await addPdfs(f);
+    await addPdfs(input.files);
+    input.value = '';
   });
 }
 $('#ilist').addEventListener('click', (e) => {
@@ -683,6 +721,7 @@ $('#igo').addEventListener('click', async () => {
   if (!imports.length) { setIStatus(t('import_empty'), 'err'); return; }
   const data = new FormData();
   imports.forEach((f) => data.append('files', f, f.name));
+  data.append('expected', JSON.stringify(imports.map((f) => f.size)));
   const iform = $('#iform');
   for (const k of ['quality', 'mode', 'title', 'tags']) data.append(k, iform[k].value);
   const bar = $('#iprogress');
@@ -694,7 +733,7 @@ $('#igo').addEventListener('click', async () => {
   bar.firstElementChild.style.width = '0';
   $('#igo').disabled = false;
   if (code !== 200 || !body.id) {
-    setIStatus(errorText(body.error, code), 'err');
+    showError($('#istatus'), body, code);
     if (!body.error || code === 0) report('import pdf', { status: code, answer: text.slice(0, 300), sizes: imports.map((f) => f.size) });
     return;
   }
@@ -708,11 +747,20 @@ $('#igo').addEventListener('click', async () => {
     · <button type="button" class="link share" id="ishare">📤 ${esc(t('share'))}</button>`;
   $('#ishare').addEventListener('click', (ev) => sharePdf(body, ev.currentTarget));
   loadTags();
+  if (!$('#library').hidden) loadLibrary();
 });
 
 // ------------------------------------------------------------------ start
 translatePage();
+const BUILD = new URL(document.currentScript?.src || location.href).searchParams.get('v') || '';
 fetch('/api/info').then((r) => r.json()).then((info) => {
+  // A page left open on the phone keeps the old script: load the new one (once per version, never in a loop)
+  if (info.version && BUILD !== info.version && sessionStorage.getItem('docscan-reloaded') !== info.version) {
+    sessionStorage.setItem('docscan-reloaded', info.version);
+    $('#status').textContent = t('updating');
+    location.reload();
+    return;
+  }
   if (!info.opencv) { hasCv = false; $('#crop').checked = false; $('#crop').disabled = true; $('#nocv').hidden = false; renderPages(); }
 }).catch(() => {});
 loadTags();

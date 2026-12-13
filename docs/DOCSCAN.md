@@ -43,7 +43,7 @@ the file.
 
 ## Merging and compressing PDFs you already have
 
-**📑 Unisci PDF** (on the Scan tab) takes PDFs from the phone or computer (bills, statements, PDFs from other apps):
+**📑 Unisci PDF** (on the Scan tab and in the Library) takes PDFs from the phone or computer (bills, statements, PDFs from other apps):
 
 - the list shows them in order: **▲ ▼** move one, **✕** removes it, **➕ Aggiungi PDF** adds more;
 - **Compressione**: *Nessuna* only joins them (nothing is re-encoded), *Piccola / Media / Alta* make the pictures inside
@@ -77,6 +77,12 @@ one new PDF with all their pages (oldest first) and all their tags; the original
 This needs the hub's https address (the Tailscale one), which is what people normally use. On a computer, where browsers
 can't hand files to other apps, it offers to download the PDF and to open WhatsApp Web, where you attach it.
 
+## When something goes wrong
+
+The message says what happened, and a grey "Details" line underneath says exactly what the Pi received (HTTP status,
+error code, how many files and bytes arrived): send that line when reporting a problem. The same is written to
+`~/docscan/data/errors.log`. The page also notices when the Pi has a newer version and reloads itself once.
+
 ## Downloading
 
 - one PDF: 👁 Apri (opens it in the browser) or ⬇ Scarica;
@@ -104,7 +110,7 @@ Where things are:
 | PDFs | `~/docscan/data/files/<person>/` (`tg-<Telegram id>`, `tg-0` for the Admin) |
 | List, tags, notes, positions | `~/docscan/data/docscan.db` (SQLite) |
 | Thumbnails | `~/docscan/data/thumbs/` |
-| Problems (uploads that failed on the phone, server errors) | `~/docscan/data/errors.log` (and `errors.log.1`) |
+| Problems (uploads that failed on the phone, photos that never arrived, server errors) | `~/docscan/data/errors.log` (and `errors.log.1`) |
 | Logs | `journalctl _SYSTEMD_USER_UNIT=docscan.service -n 50` |
 
 To back up the documents, copy `~/docscan/data`. One document at a time is processed, so the Pi's other apps stay
