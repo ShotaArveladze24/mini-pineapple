@@ -13,9 +13,10 @@ from pathlib import Path
 from typing import Annotated
 
 from fastapi import FastAPI, Form, HTTPException, Request
-from fastapi.responses import HTMLResponse, RedirectResponse, Response
+from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
+from markupsafe import Markup
 from starlette.middleware.sessions import SessionMiddleware
 
 from app.i18n import AutoTranslate
@@ -30,6 +31,17 @@ HERE = Path(__file__).parent
 templates = Jinja2Templates(directory=str(HERE / "templates"))
 templates.env.add_extension(AutoTranslate)  # static template text is looked up in hub/locales
 templates.env.filters["tr"] = i18n.t  # texts from the database: translated if in the catalogue, escaped
+def app_icon(app, size: str = "") -> Markup:
+    """The app's picture when the Admin gave it one, else its emoji."""
+    keys = app.keys() if hasattr(app, "keys") else ()
+    version = app["icon_image"] if "icon_image" in keys else ""
+    if version:
+        return Markup('<img class="appicon{}" src="/hub/icon/{}?v={}" alt="">').format(
+            f" {size}" if size else "", app["slug"], version)
+    return Markup.escape(app["icon"] if "icon" in keys else "🧩")
+
+
+templates.env.globals["icon"] = app_icon
 templates.env.globals.update(_=i18n.tm, _t=i18n.tm, _js=i18n.js, lang=i18n.get_lang, LANGUAGES=i18n.LANGUAGES,
                              SHORT_LANG=i18n.SHORT)
 
@@ -284,6 +296,15 @@ def folder_page(request: Request, key: str):
         apps = [a for a in core.list_apps(conn, enabled_only=True) if a["slug"] in me["apps"]]
     return render(request, "folder.html", me=me, folder=folder, apps=core.split_for_picker(apps)[1][key],
                   current=me["current"])
+
+
+@app.get("/hub/icon/{slug}")
+def app_icon_file(request: Request, slug: str):
+    """An app's picture, for people who are logged in."""
+    if not identity(request) or not core.SLUG_RE.match(slug) or not core.icon_path(slug).exists():
+        return Response(status_code=404)
+    return FileResponse(core.icon_path(slug), media_type="image/png",
+                        headers={"Cache-Control": "private, max-age=31536000, immutable"})
 
 
 @app.get("/hub/open/{slug}")

@@ -395,6 +395,18 @@ def _clean_app_form(form: dict) -> dict:
 APP_FIELDS = ("name", "icon", "description", "upstream", "folder", "token_key", "services", "position")
 
 
+async def _apply_icon(form, slug: str) -> str | None:
+    """The picture chosen in the form (saved, returns its new version), "" when removed, None when unchanged."""
+    if form.get("icon_remove"):
+        core.delete_icon(slug)
+        return ""
+    upload = form.get("icon_file")
+    if upload is None or isinstance(upload, str) or not getattr(upload, "filename", ""):
+        return None
+    data = await upload.read(core.ICON_MAX_BYTES + 1)
+    return core.save_icon(slug, data)
+
+
 @router.get("/apps/new")
 def new_app_page(request: Request):
     return page(request, "admin_app.html", app=None, token="", status=None, slug="")
@@ -427,6 +439,13 @@ async def create_app(request: Request):
              secret, int(bool(clean["section"])), clean["section"]))
         core.log_activity(conn, "admin", f"Added app {clean['name']}")
     text = f"{clean['name']} added."
+    try:
+        version = await _apply_icon(form, slug)
+        if version:
+            with db() as conn:
+                conn.execute("UPDATE apps SET icon_image = ? WHERE slug = ?", (version, slug))
+    except core.IconError as err:
+        text += f" {err}"
     if clean["folder"]:
         try:
             core.write_env(clean["folder"], "HUB_SECRET", secret)
@@ -476,6 +495,15 @@ async def save_app(request: Request, slug: str):
              clean["token_key"], clean["services"], clean["enabled"], clean["floating_button"], clean["position"],
              int(bool(clean["section"])), clean["section"], slug))
         core.log_activity(conn, "admin", f"Changed app {clean['name']}")
+    try:
+        version = await _apply_icon(form, slug)
+    except core.IconError as err:
+        flash(request, t("Saved, but the picture was not changed: {error}", error=str(err)), "error")
+        return go(f"/hub/admin/apps/{slug}")
+    if version is not None:
+        with db() as conn:
+            conn.execute("UPDATE apps SET icon_image = ? WHERE slug = ?", (version, slug))
+            core.log_activity(conn, "admin", f"{'New picture' if version else 'Picture removed'} for app {clean['name']}")
     flash(request, t("Saved."))
     return go(f"/hub/admin/apps/{slug}")
 
@@ -604,6 +632,7 @@ def delete_app(request: Request, slug: str, csrf: Annotated[str, Form()] = ""):
         app = _app_or_404(conn, slug)
         conn.execute("DELETE FROM apps WHERE slug = ?", (slug,))
         core.log_activity(conn, "admin", f"Removed app {app['name']} from the hub")
+    core.delete_icon(slug)
     flash(request, f"{app['name']} removed from the hub. The app itself and its data are untouched.")
     return go("/hub/admin/apps")
 

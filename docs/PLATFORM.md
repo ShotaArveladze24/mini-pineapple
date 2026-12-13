@@ -66,6 +66,10 @@ phone ──https──▶ Tailscale Funnel ──▶ Hub 127.0.0.1:8100 ──�
   - Changes apply at the person's next click.
 - **Apps & bots**: shows each app's status: running, and "hub only" when the app refuses
   visitors that skip the hub.
+  - **Name, emoji and picture**: in each app's Settings. A picture (PNG, JPEG, WebP or GIF, up to 8 MB)
+    replaces the emoji on the apps page and in the Admin menu. It is redrawn as a 256 × 256 PNG in
+    `data/hub/icons/<app>.png` and shown only to logged-in people; "Remove the picture" brings the
+    emoji back.
   - **Telegram bot**: paste a new @BotFather token. It is checked with Telegram, then
     written only to the app's own `.env`. It is never stored in the hub and never shown
     again in full.

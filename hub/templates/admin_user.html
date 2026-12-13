@@ -15,7 +15,7 @@
   <fieldset>
     <legend>Apps</legend>
     <label class="check"><input type="checkbox" name="all_apps" value="1" {{ 'checked' if user.all_apps }}> <strong>All apps</strong>, including the ones added later</label>
-    {% for a in apps %}<label class="check"><input type="checkbox" name="apps" value="{{ a.slug }}" {{ 'checked' if a.slug in granted }}> {{ a.icon }} {{ a.name }}{% if not a.enabled %} <span class="pill">disabled</span>{% endif %}</label>{% endfor %}
+    {% for a in apps %}<label class="check"><input type="checkbox" name="apps" value="{{ a.slug }}" {{ 'checked' if a.slug in granted }}> {{ icon(a) }} {{ a.name }}{% if not a.enabled %} <span class="pill">disabled</span>{% endif %}</label>{% endfor %}
   </fieldset>
   <p><button class="btn primary">Save</button></p>
 </form>

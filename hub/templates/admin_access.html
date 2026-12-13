@@ -11,7 +11,7 @@
   <p class="hint">One or more IDs, separated by commas. People already in the list keep their other apps.</p>
   <fieldset>
     <legend>Apps</legend>
-    {% for a in apps %}<label class="check"><input type="checkbox" name="apps" value="{{ a.slug }}"> {{ a.icon }} {{ a.name|tr }}</label>{% endfor %}
+    {% for a in apps %}<label class="check"><input type="checkbox" name="apps" value="{{ a.slug }}"> {{ icon(a) }} {{ a.name|tr }}</label>{% endfor %}
     <label class="check"><input type="checkbox" name="all_apps" value="1"> <strong>All apps</strong>, including the ones added later</label>
   </fieldset>
   <label class="check"><input type="checkbox" name="notify" value="1" checked> Send a welcome message on Telegram to the new people</label>
@@ -29,7 +29,7 @@
       <th>Person</th>
       <th class="c" title="Can log in">Active</th>
       <th class="c">All apps</th>
-      {% for a in apps %}<th class="c">{{ a.icon }}<br><span class="small">{{ a.name|tr }}</span><br><span class="muted small">{{ counts[a.slug] }}</span></th>{% endfor %}
+      {% for a in apps %}<th class="c">{{ icon(a) }}<br><span class="small">{{ a.name|tr }}</span><br><span class="muted small">{{ counts[a.slug] }}</span></th>{% endfor %}
       <th><span class="sr">Remove</span></th>
     </tr></thead>
     <tbody>
@@ -69,7 +69,7 @@
   {% for a in apps if a.slug in missing %}
   <form method="post" action="/hub/admin/access/import/{{ a.slug }}" class="row" style="align-items:center">
     <input type="hidden" name="csrf" value="{{ csrf }}">
-    <span>{{ a.icon }} {{ a.name|tr }}: {{ missing[a.slug]|join(', ') }}</span>
+    <span>{{ icon(a) }} {{ a.name|tr }}: {{ missing[a.slug]|join(', ') }}</span>
     <button class="btn small">Add them with this app</button>
   </form>
   {% endfor %}

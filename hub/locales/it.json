@@ -245,5 +245,13 @@
   "Knowledge": "Knowledge",
   "Other": "Other",
   "Documents, tasks and the Admin menu": "Documenti, attività e menu Admin",
-  "News, markets, languages and new projects": "Notizie, mercati, lingue e nuovi progetti"
+  "News, markets, languages and new projects": "Notizie, mercati, lingue e nuovi progetti",
+  "The name and the emoji are what people see on the apps page": "Il nome e l'emoji sono ciò che le persone vedono nella pagina delle app",
+  "Picture instead of the emoji (optional)": "Immagine al posto dell'emoji (facoltativa)",
+  "PNG, JPEG, WebP or GIF, up to 8 MB. It is made square (256 × 256) and replaces the emoji on the apps page and in the Admin menu": "PNG, JPEG, WebP o GIF, fino a 8 MB. Viene resa quadrata (256 × 256) e sostituisce l'emoji nella pagina delle app e nel menu Admin",
+  "Remove the picture and use the emoji again": "Rimuovi l'immagine e usa di nuovo l'emoji",
+  "Saved, but the picture was not changed: {error}": "Salvato, ma l'immagine non è stata cambiata: {error}",
+  "The picture is empty.": "L'immagine è vuota.",
+  "The picture is too large (max 8 MB).": "L'immagine è troppo grande (max 8 MB).",
+  "That file is not a picture (use PNG, JPEG, WebP or GIF).": "Quel file non è un'immagine (usa PNG, JPEG, WebP o GIF)."
 }

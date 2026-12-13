@@ -87,3 +87,9 @@ table.matrix input[type=checkbox] { width: 1.15rem; height: 1.15rem; }
 @media (max-width: 560px) { .apps.grid9 { grid-template-columns: repeat(2, minmax(0, 1fr)); } .apps.grid9 .tile.empty { display: none; } }
 .tile.empty { border: 1px dashed var(--line, rgba(127,127,127,.25)); background: transparent; box-shadow: none; pointer-events: none; }
 .tile.folder { border-style: dashed; }
+
+/* App pictures chosen by the Admin (instead of the emoji) */
+img.appicon { width: 1.25em; height: 1.25em; object-fit: contain; vertical-align: -0.2em; border-radius: .2em; }
+.tile .ico img.appicon { display: block; width: 2.2rem; height: 2.2rem; border-radius: .45rem; }
+img.appicon.big { width: 4rem; height: 4rem; border-radius: .6rem; }
+.iconpreview { display: inline-flex; margin-right: .6rem; }

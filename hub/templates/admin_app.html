@@ -7,7 +7,7 @@
 
 {% if not new %}
 <div class="card">
-  <h2 style="margin-top:0">{{ app.icon }} {{ app.name }}</h2>
+  <h2 style="margin-top:0">{{ icon(app) }} {{ app.name }}</h2>
   <p>{% if status.up %}<span class="pill ok">running</span>{% else %}<span class="pill bad">not responding</span>{% endif %}
     {% if status.protected %}<span class="pill ok">hub only</span>{% elif status.up %}<span class="pill bad">open without the hub</span>{% endif %}
     {% if secret_written %}<span class="pill ok">link key in .env</span>{% else %}<span class="pill bad">link key not in .env</span>{% endif %}</p>
@@ -32,7 +32,7 @@
 <form method="post" action="/hub/admin/apps/{{ slug }}/check-bot" style="margin:-.5rem 0 1rem"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="btn small" {{ 'disabled' if not token }}>Check the current bot</button></form>
 {% endif %}
 
-<form class="card" method="post" action="{{ '/hub/admin/apps/new' if new else '/hub/admin/apps/' ~ slug }}">
+<form class="card" method="post" enctype="multipart/form-data" action="{{ '/hub/admin/apps/new' if new else '/hub/admin/apps/' ~ slug }}">
   <input type="hidden" name="csrf" value="{{ csrf }}">
   <h2 style="margin-top:0">{{ _('New app') if new else _('Settings') }}</h2>
   {% if new %}
@@ -44,6 +44,14 @@
     <div style="flex:0 0 5rem"><label for="icon">Icon</label><input id="icon" name="icon" value="{{ app.icon if app else '🧩' }}"></div>
     <div style="flex:1 1 12rem"><label for="name">Name</label><input id="name" name="name" value="{{ app.name if app else '' }}" required></div>
   </div>
+  <p class="hint">The name and the emoji are what people see on the apps page.</p>
+  <label for="icon_file">Picture instead of the emoji (optional)</label>
+  <div class="row" style="align-items:center">
+    {% if app and app.icon_image %}<span class="iconpreview">{{ icon(app, 'big') }}</span>{% endif %}
+    <input id="icon_file" name="icon_file" type="file" accept="image/png,image/jpeg,image/webp,image/gif">
+  </div>
+  <p class="hint">PNG, JPEG, WebP or GIF, up to 8 MB. It is made square (256 × 256) and replaces the emoji on the apps page and in the Admin menu.</p>
+  {% if app and app.icon_image %}<label class="check"><input type="checkbox" name="icon_remove" value="1"> Remove the picture and use the emoji again</label>{% endif %}
   <label for="description">Description</label>
   <input id="description" name="description" value="{{ app.description if app else '' }}">
   <label for="upstream">Local address</label>

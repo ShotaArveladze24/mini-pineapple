@@ -2,6 +2,7 @@
 
 import hashlib
 import hmac
+import io
 import os
 import re
 import secrets
@@ -84,6 +85,7 @@ CREATE TABLE IF NOT EXISTS apps (
     floating_button INTEGER NOT NULL DEFAULT 0,
     in_other INTEGER NOT NULL DEFAULT 0,
     section TEXT NOT NULL DEFAULT '',
+    icon_image TEXT NOT NULL DEFAULT '',
     position INTEGER NOT NULL DEFAULT 0,
     created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
@@ -136,12 +138,61 @@ def init_db() -> None:
         if "section" not in columns:  # folders replaced the single "in OTHER" tick: those apps go to Other
             conn.execute("ALTER TABLE apps ADD COLUMN section TEXT NOT NULL DEFAULT ''")
             conn.execute("UPDATE apps SET section = 'other' WHERE in_other = 1")
+        if "icon_image" not in columns:  # a picture instead of the emoji (Admin → Apps & bots)
+            conn.execute("ALTER TABLE apps ADD COLUMN icon_image TEXT NOT NULL DEFAULT ''")
         for key, moves in LAYOUT_CHANGES:  # each applied once: afterwards the Admin decides
             if get_setting(conn, key):
                 continue
             set_setting(conn, key, "1")
             for slug, section in moves.items():
                 conn.execute("UPDATE apps SET section = ?, in_other = ? WHERE slug = ?", (section, int(bool(section)), slug))
+
+
+# ------------------------------------------------------------------ app pictures (instead of the emoji)
+
+ICON_SIZE = 256
+ICON_MAX_BYTES = 8 * 1024 * 1024
+
+
+class IconError(ValueError):
+    pass
+
+
+def icon_path(slug: str) -> Path:
+    return settings.data_dir / "icons" / f"{slug}.png"
+
+
+def save_icon(slug: str, data: bytes) -> str:
+    """Stores the picture as a square PNG (re-drawn by Pillow, so only real pictures get through) and returns
+    its version, which goes into the app's icon_image so browsers fetch the new one."""
+    if not SLUG_RE.match(slug):
+        raise IconError(t("That app does not exist."))
+    if not data:
+        raise IconError(t("The picture is empty."))
+    if len(data) > ICON_MAX_BYTES:
+        raise IconError(t("The picture is too large (max 8 MB)."))
+    from PIL import Image, ImageOps
+
+    try:
+        image = Image.open(io.BytesIO(data))
+        image.load()
+        image = ImageOps.exif_transpose(image).convert("RGBA")
+    except Exception as err:  # anything Pillow cannot read is refused
+        raise IconError(t("That file is not a picture (use PNG, JPEG, WebP or GIF).")) from err
+    image = ImageOps.pad(image, (ICON_SIZE, ICON_SIZE), method=Image.LANCZOS, color=(0, 0, 0, 0))
+    out = io.BytesIO()
+    image.save(out, "PNG", optimize=True)
+    path = icon_path(slug)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(".tmp")
+    tmp.write_bytes(out.getvalue())
+    os.replace(tmp, path)
+    return hashlib.sha256(out.getvalue()).hexdigest()[:12]
+
+
+def delete_icon(slug: str) -> None:
+    if SLUG_RE.match(slug):
+        icon_path(slug).unlink(missing_ok=True)
 
 
 # The folders at the bottom of the apps page: (key, name, icon, description)

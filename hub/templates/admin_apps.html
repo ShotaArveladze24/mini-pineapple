@@ -8,7 +8,7 @@
     <tbody>
     {% for a in apps %}{% set st = statuses[a.slug] %}
     <tr>
-      <td><a href="/hub/admin/apps/{{ a.slug }}"><strong>{{ a.icon }} {{ a.name }}</strong></a><br><span class="muted small">{{ a.upstream }}</span>
+      <td><a href="/hub/admin/apps/{{ a.slug }}"><strong>{{ icon(a) }} {{ a.name }}</strong></a><br><span class="muted small">{{ a.upstream }}</span>
         {% if not a.enabled %}<br><span class="pill">disabled</span>{% endif %}</td>
       <td>{% if st.up %}<span class="pill ok">running</span>{% else %}<span class="pill bad">not responding</span>{% endif %}
         {% if st.protected %}<span class="pill ok">hub only</span>{% elif st.up %}<span class="pill bad" title="Restart the app so it reads its link key">open without the hub</span>{% endif %}</td>
