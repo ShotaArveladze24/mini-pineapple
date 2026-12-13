@@ -1,0 +1,26 @@
+# EdgeEver (https://github.com/tianma-if/edgeever, AGPL-3.0) as 📝 Note_Taker behind Pineapple Hub.
+# Based on the project's own compose.yaml; differences: open on 127.0.0.1:8012 only (the hub is the way in),
+# notes in a folder next to this file's project directory (~/edgeever/data, easy to back up) and a memory cap.
+# Run by the user service "edgeever" (deploy/edgeever/install.sh) with --project-directory ~/edgeever, whose .env
+# holds the settings below.
+name: edgeever
+services:
+  edgeever:
+    image: "ghcr.io/tianma-if/edgeever:${EDGE_EVER_VERSION:-latest}"
+    container_name: edgeever
+    restart: unless-stopped
+    init: true
+    ports:
+      - "127.0.0.1:8012:8787"
+    environment:
+      EDGE_EVER_AUTH_USERNAME: "${EDGE_EVER_AUTH_USERNAME:-admin}"
+      EDGE_EVER_AUTH_PASSWORD: "${EDGE_EVER_AUTH_PASSWORD:?Set EDGE_EVER_AUTH_PASSWORD in ~/edgeever/.env}"
+      EDGE_EVER_CONTAINER_IMAGE: "ghcr.io/tianma-if/edgeever"
+    volumes:
+      - ./data:/data
+    mem_limit: 1g
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    stop_grace_period: 30s

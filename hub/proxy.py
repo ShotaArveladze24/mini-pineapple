@@ -14,6 +14,23 @@ HOP_BY_HOP = {
 HUB_COOKIES = ("hub_session",)
 
 
+# All the apps share the hub's address, so a service worker installed by one app (scope "/") would sit in front of
+# every app's pages and keep copies of them. When a browser fetches a service worker script (it says so with the
+# "Service-Worker: script" header), the hub answers with this one instead: it clears the caches service workers
+# made and removes itself, which also evicts workers installed before this guard existed.
+SW_REMOVER = b"""// Pineapple Hub: service workers are not allowed here (every app shares this address).
+self.addEventListener("install", () => self.skipWaiting());
+self.addEventListener("activate", (event) => event.waitUntil((async () => {
+  for (const key of await caches.keys()) await caches.delete(key);
+  await self.registration.unregister();
+})()));
+"""
+
+
+def service_worker_request(request: Request) -> bool:
+    return request.headers.get("service-worker", "").strip().lower() == "script"
+
+
 def make_client() -> httpx.AsyncClient:
     # Generous read timeout: zips of photos and backups can take a while on the Pi.
     return httpx.AsyncClient(timeout=httpx.Timeout(120, connect=5), follow_redirects=False,
@@ -45,6 +62,8 @@ def _is_page_load(request: Request) -> bool:
 
 
 async def forward(request: Request, client: httpx.AsyncClient, app, identity: dict) -> Response:
+    if service_worker_request(request):
+        return Response(SW_REMOVER, media_type="text/javascript", headers={"Cache-Control": "no-store"})
     upstream = app["upstream"].rstrip("/")
     url = upstream + request.url.path + (f"?{request.url.query}" if request.url.query else "")
 

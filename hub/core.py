@@ -542,6 +542,10 @@ LATER_APPS = [
     # does not copy it), served by deploy/pomodoro/serve.py. No Hub button of its own: floating button
     ("pomodoro", "PomodoroClock", "🍅", N_("Pomodoro timer: focused work sessions and short breaks"),
      "http://127.0.0.1:8011", "pomodoro-clock", "user:pomodoro", "TELEGRAM_BOT_TOKEN", "tools", 1),
+    # Third-party app (github.com/tianma-if/edgeever, AGPL-3.0), its official Docker image: deploy/edgeever/install.sh.
+    # Keeps its own login (accounts inside EdgeEver). No Hub button of its own: floating button
+    ("notetaker", "Note_Taker", "📝", N_("Notes and knowledge base: notebooks, rich notes, whiteboards, mind maps"),
+     "http://127.0.0.1:8012", "edgeever", "user:edgeever", "TELEGRAM_BOT_TOKEN", "knowledge", 1),
 ]
 
 # Settings in each app's .env that list who its bot allowed before the hub (shown in Admin → Access)

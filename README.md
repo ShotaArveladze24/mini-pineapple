@@ -194,7 +194,9 @@ and **👶 Baby Buddy** is a care diary for newborns, in Italian (`bash deploy/b
 small PDFs kept on the Pi, named by date and time, with tags, notes and position, a page editor and sharing to
 WhatsApp (`bash deploy/docscan/install.sh`, see
 [docs/DOCSCAN.md](docs/DOCSCAN.md)). In 🧰 Tools there is also **🍅 PomodoroClock**, a Pomodoro timer
-(`bash deploy/pomodoro/install.sh`, see [docs/POMODORO.md](docs/POMODORO.md)).
+(`bash deploy/pomodoro/install.sh`, see [docs/POMODORO.md](docs/POMODORO.md)). In 📚 Knowledge, **📝 Note_Taker** is
+[EdgeEver](https://github.com/tianma-if/edgeever), a notes and knowledge-base app, in Docker
+(`bash deploy/edgeever/install.sh`, see [docs/NOTETAKER.md](docs/NOTETAKER.md)).
 
 ## Running on a PC (for testing)
 
