@@ -35,6 +35,18 @@ const EN = {
   err_bad_pages: 'Those pages could not be saved.', err_merge_needs_two: 'Choose at least two documents.', close: 'Close',
   details_btn: 'Details', adding: 'Adding the pages…', busy: 'Working…', err_bad_options: 'Invalid options.',
   need_page: 'A document needs at least one page.',
+  err_network: 'The upload did not reach the Pi (connection interrupted). Check the connection and try again.',
+  err_session: 'Your hub login has expired: reload the page and log in again.',
+  err_server: 'The Pi could not make the PDF. The problem has been noted: try again, or with fewer photos.',
+  err_unreadable: 'Photo %n could not be read from the phone: choose it again.',
+  err_bad_request: 'The Pi did not understand the request: reload the page and try again.',
+  err_pdf_too_large: 'A PDF is too large (max 60 MB).', err_bad_pdf: 'File %n is not a PDF that can be read.',
+  err_encrypted: 'PDF %n is locked with a password: open it, save it without a password and try again.',
+  import_pdfs: 'Merge PDFs', import_title: '📑 Merge and compress PDFs',
+  import_hint: 'The PDFs are joined in the order of this list into one document, kept here in the Library.',
+  import_more: '➕ Add PDFs', compression: 'Compression', c_keep: 'None', keep_colors: 'Original colours',
+  import_go: 'Merge and compress', import_one: 'Compress', importing: 'Sending the PDFs…', import_working: 'Merging and compressing…',
+  import_done: 'Saved: %f (%a → %b).', import_empty: 'Choose at least one PDF.',
 };
 const IT = {
   locating: 'Cerco la posizione…', no_position: 'Posizione non disponibile', map: 'mappa', open: 'Apri',
@@ -56,6 +68,18 @@ const IT = {
   unsaved: 'Le modifiche alle pagine non sono salvate. Chiudere lo stesso?', rotate_left: 'Ruota a sinistra', rotate_right: 'Ruota a destra',
   merge: '🔗 Unisci in un PDF', merge_prompt: 'Titolo del PDF unito (gli originali restano):', merged: 'PDF unito creato.',
   err_bad_pages: 'Non è stato possibile salvare le pagine.', err_merge_needs_two: 'Scegli almeno due documenti.', close: 'Chiudi',
+  err_network: 'L\'invio non è arrivato al Pi (connessione interrotta). Controlla la connessione e riprova.',
+  err_session: 'L\'accesso all\'hub è scaduto: ricarica la pagina ed entra di nuovo.',
+  err_server: 'Il Pi non è riuscito a creare il PDF. Il problema è stato registrato: riprova, o con meno foto.',
+  err_unreadable: 'Non riesco a leggere la foto %n dal telefono: sceglila di nuovo.',
+  err_bad_request: 'Il Pi non ha capito la richiesta: ricarica la pagina e riprova.',
+  err_pdf_too_large: 'Un PDF è troppo grande (max 60 MB).', err_bad_pdf: 'Il file %n non è un PDF leggibile.',
+  err_encrypted: 'Il PDF %n è protetto da password: aprilo, salvalo senza password e riprova.',
+  import_pdfs: 'Unisci PDF', import_title: '📑 Unisci e comprimi PDF',
+  import_hint: 'I PDF vengono uniti nell\'ordine di questa lista in un solo documento, salvato qui nell\'Archivio.',
+  import_more: '➕ Aggiungi PDF', compression: 'Compressione', c_keep: 'Nessuna', keep_colors: 'Colori originali',
+  import_go: 'Unisci e comprimi', import_one: 'Comprimi', importing: 'Invio i PDF…', import_working: 'Unisco e comprimo…',
+  import_done: 'Salvato: %f (%a → %b).', import_empty: 'Scegli almeno un PDF.',
   details_btn: 'Dettagli', adding: 'Aggiungo le pagine…', busy: 'Un momento…', err_bad_options: 'Opzioni non valide.',
   need_page: 'Un documento deve avere almeno una pagina.',
 };
@@ -82,15 +106,38 @@ function showTab(name) {
 
 // ------------------------------------------------------------------ pages to scan
 const pages = []; // {file, url, rotate}
-function addFiles(list) {
-  for (const file of list) {
-    if (pages.length >= 30) break;
-    pages.push({ file, url: URL.createObjectURL(file), rotate: 0, corners: null }); // corners: null = automatic
-  }
-  renderPages();
+// Phones may hand over a photo that is only read later from the gallery or the cloud, and that can no longer be
+// read when it is sent (the upload then fails without reaching the Pi). So each photo is copied into memory now.
+async function memoryCopy(file, fallbackName) {
+  const data = await file.arrayBuffer();
+  return new File([data], file.name || fallbackName, { type: file.type || 'application/octet-stream', lastModified: file.lastModified });
 }
-$('#camera').addEventListener('change', (e) => { addFiles(e.target.files); e.target.value = ''; });
-$('#gallery').addEventListener('change', (e) => { addFiles(e.target.files); e.target.value = ''; });
+async function addFiles(list) {
+  const chosen = Array.from(list);
+  const status = $('#status');
+  for (const [i, original] of chosen.entries()) {
+    if (pages.length >= 30) break;
+    try {
+      const file = await memoryCopy(original, 'photo.jpg');
+      pages.push({ file, url: URL.createObjectURL(file), rotate: 0, corners: null }); // corners: null = automatic
+    } catch (err) {
+      status.className = 'status err';
+      status.textContent = t('err_unreadable').replace('%n', pages.length + 1);
+      report('read photo', { n: i + 1, name: original.name, size: original.size, type: original.type, err: String(err) });
+    }
+    renderPages();
+  }
+}
+$('#camera').addEventListener('change', (e) => { const f = Array.from(e.target.files); e.target.value = ''; addFiles(f); });
+$('#gallery').addEventListener('change', (e) => { const f = Array.from(e.target.files); e.target.value = ''; addFiles(f); });
+
+// What went wrong on the phone is written into the Pi's error log, so it can be looked at later
+function report(where, info) {
+  try {
+    fetch('/api/log', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ where, ...info, ua: navigator.userAgent }) }).catch(() => {});
+  } catch { /* never mind */ }
+}
 
 function renderPages() {
   const box = $('#pages');
@@ -242,11 +289,33 @@ $('#tagchips').addEventListener('click', (e) => {
   form.tags.value = tags.join(', ');
 });
 
-function errorText(code) {
-  if (!code) return t('error');
+function errorText(code, status) {
+  if (!code) {
+    if (status === 0) return t('err_network');
+    if (status === 401) return t('err_session');
+    return status ? `${t('error')} (HTTP ${status})` : t('error');
+  }
   const [key, n] = String(code).split(':');
-  const msg = t('err_' + key);
+  const msg = EN['err_' + key] ? t('err_' + key) : '';
   return msg ? msg.replace('%n', n || '') : `${t('error')} (${code})`;
+}
+// Sends a form with a progress bar; resolves to {status, body} (status 0 = it never reached the Pi)
+function sendForm(url, data, bar, onSent) {
+  return new Promise((resolve) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open('POST', url);
+    xhr.upload.onprogress = (ev) => {
+      if (ev.lengthComputable && bar) bar.firstElementChild.style.width = `${Math.round((ev.loaded / ev.total) * 90)}%`;
+      if (ev.loaded === ev.total && onSent) onSent();
+    };
+    xhr.onload = () => {
+      let body = {};
+      try { body = JSON.parse(xhr.responseText); } catch { /* not JSON */ }
+      resolve({ status: xhr.status, body, text: xhr.responseText });
+    };
+    xhr.onerror = () => resolve({ status: 0, body: {}, text: '' });
+    xhr.send(data);
+  });
 }
 
 form.addEventListener('submit', (e) => {
@@ -267,21 +336,15 @@ form.addEventListener('submit', (e) => {
   status.textContent = t('uploading');
   bar.hidden = false;
   $('#make').disabled = true;
-  const xhr = new XMLHttpRequest();
-  xhr.open('POST', '/api/documents');
-  xhr.upload.onprogress = (ev) => {
-    if (ev.lengthComputable) bar.firstElementChild.style.width = `${Math.round((ev.loaded / ev.total) * 90)}%`;
-    if (ev.loaded === ev.total) status.textContent = t('working');
-  };
-  xhr.onload = () => {
+  const sizes = pages.map((p) => p.file.size);
+  sendForm('/api/documents', data, bar, () => { status.textContent = t('working'); }).then(({ status: code, body, text }) => {
     bar.hidden = true;
     bar.firstElementChild.style.width = '0';
-    let body = {};
-    try { body = JSON.parse(xhr.responseText); } catch { /* not JSON */ }
-    if (xhr.status !== 200) {
+    if (code !== 200 || !body.id) {
       status.className = 'status err';
-      status.textContent = errorText(body.error);
+      status.textContent = errorText(body.error, code);
       $('#make').disabled = false;
+      if (!body.error || code === 0) report('create pdf', { status: code, answer: text.slice(0, 300), sizes });
       return;
     }
     status.className = 'status ok';
@@ -295,14 +358,7 @@ form.addEventListener('submit', (e) => {
     position = null; showPosition();
     renderPages();
     loadTags();
-  };
-  xhr.onerror = () => {
-    bar.hidden = true;
-    status.className = 'status err';
-    status.textContent = t('error');
-    $('#make').disabled = false;
-  };
-  xhr.send(data);
+  });
 });
 
 // ------------------------------------------------------------------ library
@@ -576,6 +632,83 @@ $('#pclose').addEventListener('click', () => {
   pagesBox.close();
 });
 pagesBox.addEventListener('cancel', (e) => { if (pdirty && !confirm(t('unsaved'))) e.preventDefault(); });
+
+// ------------------------------------------------------------------ existing PDFs: merge and compress
+const importer = $('#importer');
+const imports = []; // File copies, in order
+function renderImports() {
+  $('#ilist').innerHTML = imports.map((f, i) => `
+    <li><span class="iname">📄 ${esc(f.name)} <span class="hint">${size(f.size)}</span></span>
+      <span class="tools">
+        <button type="button" data-act="up" data-i="${i}" title="${esc(t('left'))}" ${i === 0 ? 'disabled' : ''}>▲</button>
+        <button type="button" data-act="down" data-i="${i}" title="${esc(t('right'))}" ${i === imports.length - 1 ? 'disabled' : ''}>▼</button>
+        <button type="button" data-act="remove" data-i="${i}" title="${esc(t('remove'))}">✕</button>
+      </span></li>`).join('');
+  $('#igo').disabled = imports.length === 0;
+  $('#igo').textContent = imports.length === 1 ? t('import_one') : t('import_go');
+}
+async function addPdfs(list) {
+  for (const [i, original] of Array.from(list).entries()) {
+    if (imports.length >= 30) break;
+    try {
+      imports.push(await memoryCopy(original, `document-${i + 1}.pdf`));
+    } catch (err) {
+      setIStatus(t('err_unreadable').replace('%n', imports.length + 1), 'err');
+      report('read pdf', { n: i + 1, name: original.name, size: original.size, err: String(err) });
+    }
+  }
+  renderImports();
+}
+function setIStatus(text, kind = '') { const el = $('#istatus'); el.className = `status ${kind}`; el.textContent = text; }
+for (const id of ['#pdfs', '#imore']) {
+  $(id).addEventListener('change', async (e) => {
+    const f = Array.from(e.target.files);
+    e.target.value = '';
+    if (!importer.open) { setIStatus(''); importer.showModal(); }
+    await addPdfs(f);
+  });
+}
+$('#ilist').addEventListener('click', (e) => {
+  const b = e.target.closest('button[data-act]');
+  if (!b) return;
+  const i = Number(b.dataset.i);
+  if (b.dataset.act === 'remove') imports.splice(i, 1);
+  if (b.dataset.act === 'up' && i > 0) [imports[i - 1], imports[i]] = [imports[i], imports[i - 1]];
+  if (b.dataset.act === 'down' && i < imports.length - 1) [imports[i + 1], imports[i]] = [imports[i], imports[i + 1]];
+  renderImports();
+});
+$('#iclose').addEventListener('click', () => importer.close());
+importer.addEventListener('close', () => { imports.splice(0); renderImports(); });
+$('#igo').addEventListener('click', async () => {
+  if (!imports.length) { setIStatus(t('import_empty'), 'err'); return; }
+  const data = new FormData();
+  imports.forEach((f) => data.append('files', f, f.name));
+  const iform = $('#iform');
+  for (const k of ['quality', 'mode', 'title', 'tags']) data.append(k, iform[k].value);
+  const bar = $('#iprogress');
+  bar.hidden = false;
+  $('#igo').disabled = true;
+  setIStatus(t('importing'));
+  const { status: code, body, text } = await sendForm('/api/import', data, bar, () => setIStatus(t('import_working')));
+  bar.hidden = true;
+  bar.firstElementChild.style.width = '0';
+  $('#igo').disabled = false;
+  if (code !== 200 || !body.id) {
+    setIStatus(errorText(body.error, code), 'err');
+    if (!body.error || code === 0) report('import pdf', { status: code, answer: text.slice(0, 300), sizes: imports.map((f) => f.size) });
+    return;
+  }
+  imports.splice(0);
+  renderImports();
+  iform.title.value = ''; iform.tags.value = '';
+  const el = $('#istatus');
+  el.className = 'status ok';
+  el.innerHTML = `${esc(t('import_done').replace('%f', body.filename).replace('%a', size(body.before)).replace('%b', size(body.size)))}
+    · <a href="/api/documents/${body.id}/pdf" target="_blank" rel="noopener">${esc(t('open'))}</a>
+    · <button type="button" class="link share" id="ishare">📤 ${esc(t('share'))}</button>`;
+  $('#ishare').addEventListener('click', (ev) => sharePdf(body, ev.currentTarget));
+  loadTags();
+});
 
 // ------------------------------------------------------------------ start
 translatePage();

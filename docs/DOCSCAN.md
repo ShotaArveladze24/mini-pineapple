@@ -41,6 +41,22 @@ Optional details, all searchable in the Library and editable later (✎):
 Title, tags, notes and position are also written inside the PDF (Title, Subject and Keywords), so they travel with
 the file.
 
+## Merging and compressing PDFs you already have
+
+**📑 Unisci PDF** (on the Scan tab) takes PDFs from the phone or computer (bills, statements, PDFs from other apps):
+
+- the list shows them in order: **▲ ▼** move one, **✕** removes it, **➕ Aggiungi PDF** adds more;
+- **Compressione**: *Nessuna* only joins them (nothing is re-encoded), *Piccola / Media / Alta* make the pictures inside
+  lighter (100 / 150 / 200 dpi). Text stays real text, so it stays sharp and searchable;
+- **Aspetto**: original colours or grey;
+- title and tags, then **Unisci e comprimi** (or **Comprimi** for a single PDF). It shows the size before and after.
+
+The result is a normal document in the Library: pages, details, sharing and "make lighter" all work on it.
+PDFs locked with a password are refused (open them, save them without the password, and try again); ones locked with
+an empty password, as some banks send them, are opened. Up to 30 PDFs of 60 MB each. On the Pi the compressing is
+done by Ghostscript and the thumbnails by pdftoppm (both come with Raspberry Pi OS); without them DocScan re-encodes
+the pictures itself and shows a plain sheet as thumbnail.
+
 ## Changing a saved PDF
 
 In the Library, **📄 Pagine** opens the page editor:
@@ -68,7 +84,7 @@ can't hand files to other apps, it offers to download the PDF and to open WhatsA
 
 ## People
 
-DocScan is on the hub's main page. Each person who has access (Admin → Access) has their own documents; nobody sees
+DocScan is in the hub's **🧰 Tools** folder. Each person who has access (Admin → Access) has their own documents; nobody sees
 anyone else's. The Admin without a linked Telegram account has their own set too.
 
 ## Install and update (on the Pi)
@@ -88,6 +104,7 @@ Where things are:
 | PDFs | `~/docscan/data/files/<person>/` (`tg-<Telegram id>`, `tg-0` for the Admin) |
 | List, tags, notes, positions | `~/docscan/data/docscan.db` (SQLite) |
 | Thumbnails | `~/docscan/data/thumbs/` |
+| Problems (uploads that failed on the phone, server errors) | `~/docscan/data/errors.log` (and `errors.log.1`) |
 | Logs | `journalctl _SYSTEMD_USER_UNIT=docscan.service -n 50` |
 
 To back up the documents, copy `~/docscan/data`. One document at a time is processed, so the Pi's other apps stay

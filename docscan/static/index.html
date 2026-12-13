@@ -25,6 +25,8 @@
       <span>📷 <b data-t="take_photo">Scatta una foto</b></span></label>
     <label class="big"><input type="file" id="gallery" accept="image/*,.heic,.heif" multiple hidden>
       <span>🖼 <b data-t="choose_images">Scegli immagini</b></span></label>
+    <label class="big wide"><input type="file" id="pdfs" accept="application/pdf,.pdf" multiple hidden>
+      <span>📑 <b data-t="import_pdfs">Unisci PDF</b></span></label>
   </div>
   <p class="hint" data-t="pages_hint">Ogni foto diventa una pagina. Aggiungi altre foto per un documento di più pagine.</p>
   <div id="pages" class="pages"></div>
@@ -129,6 +131,35 @@
     <a id="sharewa" class="btn small" href="https://web.whatsapp.com/" target="_blank" rel="noopener" data-t="open_whatsapp">Apri WhatsApp Web</a>
   </div>
   <div class="row end"><button type="button" id="shareclose" class="small" data-t="close">Chiudi</button></div>
+</dialog>
+
+<dialog id="importer" class="wide">
+  <form id="iform" onsubmit="return false" autocomplete="off">
+    <h3 data-t="import_title">📑 Unisci e comprimi PDF</h3>
+    <p class="hint" data-t="import_hint">I PDF vengono uniti nell'ordine di questa lista in un solo documento, salvato qui nell'Archivio.</p>
+    <ol id="ilist" class="ilist"></ol>
+    <label class="btn small"><input type="file" id="imore" accept="application/pdf,.pdf" multiple hidden><span data-t="import_more">➕ Aggiungi PDF</span></label>
+    <h3 data-t="compression">Compressione</h3>
+    <div class="seg">
+      <label><input type="radio" name="quality" value="keep"><span data-t="c_keep">Nessuna</span></label>
+      <label><input type="radio" name="quality" value="small"><span data-t="q_small">Piccola</span></label>
+      <label><input type="radio" name="quality" value="medium" checked><span data-t="q_medium">Media</span></label>
+      <label><input type="radio" name="quality" value="high"><span data-t="q_high">Alta</span></label>
+    </div>
+    <h3 data-t="look">Aspetto</h3>
+    <div class="seg">
+      <label><input type="radio" name="mode" value="keep" checked><span data-t="keep_colors">Colori originali</span></label>
+      <label><input type="radio" name="mode" value="gray"><span data-t="mode_gray">Grigi</span></label>
+    </div>
+    <label class="field"><span data-t="title">Titolo</span><input name="title" maxlength="120"></label>
+    <label class="field"><span data-t="tags">Etichette</span><input name="tags" maxlength="400" list="taglist"></label>
+    <div id="iprogress" class="progress" hidden><div></div></div>
+    <p id="istatus" class="status"></p>
+    <div class="row end">
+      <button type="button" id="iclose" class="small" data-t="close">Chiudi</button>
+      <button type="button" id="igo" class="small primary" disabled data-t="import_go">Unisci e comprimi</button>
+    </div>
+  </form>
 </dialog>
 
 <dialog id="pageeditor" class="wide">

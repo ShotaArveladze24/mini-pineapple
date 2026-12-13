@@ -16,21 +16,26 @@ import os
 import re
 import sys
 import threading
+import traceback
 import zipfile
 from datetime import datetime
 from pathlib import Path
 from urllib.parse import quote
 
-import edit
-import scan
 from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
+
+import edit
+import scan
 from store import Store, clean_tags, filename_for
 
 HERE = Path(__file__).resolve().parent
 MAX_FILES = 30
 MAX_FILE_BYTES = 30 * 1024 * 1024
+MAX_PDF_BYTES = 60 * 1024 * 1024
+LOG_BYTES = 512 * 1024  # data/errors.log is kept small: the previous half is in errors.log.1
 WORK = threading.Semaphore(1)  # one document at a time: the Pi has other apps to run
 
 
@@ -87,6 +92,19 @@ def create_app(app_dir: Path) -> FastAPI:
 
     def owner(request: Request) -> str:
         return request.state.owner
+
+    def log_error(request: Request, text: str) -> None:
+        """Problems go to data/errors.log (the service's own output is not always readable on the Pi)."""
+        path = app_dir / "data" / "errors.log"
+        try:
+            if path.exists() and path.stat().st_size > LOG_BYTES:
+                os.replace(path, path.with_suffix(".log.1"))
+            who = getattr(request.state, "owner", "?")
+            with open(path, "a", encoding="utf-8") as f:
+                f.write(f"{datetime.now().isoformat(timespec='seconds')} {who} {request.method} {request.url.path} "
+                        f"{text.strip()[:4000]}\n")
+        except OSError:
+            pass
 
     def doc_or_404(request: Request, doc_id: int) -> dict:
         doc = store.get(owner(request), doc_id)
@@ -301,7 +319,8 @@ def create_app(app_dir: Path) -> FastAPI:
         """Adds new photos as pages at the end."""
         doc = doc_or_404(request, doc_id)
         who = owner(request)
-        mode, quality = mode or doc["mode"], quality or doc["quality"]
+        mode = mode or (doc["mode"] if doc["mode"] in scan.MODES else "color")
+        quality = quality or (doc["quality"] if doc["quality"] in scan.QUALITY else "medium")
         with WORK:
             pages, _ = read_pages(files, rotations, corners, mode, quality, crop)
             extra = scan.make_pdf(pages, quality)
@@ -351,9 +370,63 @@ def create_app(app_dir: Path) -> FastAPI:
                              place=first["place"], lat=first["lat"], lon=first["lon"], pages=edit.page_count(pdf),
                              mode=first["mode"], quality=first["quality"], taken_at=None)
 
+    @app.post("/api/import")
+    def import_pdfs(request: Request, files: list[UploadFile] = File(...), quality: str = Form("medium"),  # noqa: B008
+                    mode: str = Form("keep"), title: str = Form(""), tags: str = Form(""), notes: str = Form(""),
+                    place: str = Form("")):
+        """Existing PDFs → one document, in the given order, made lighter: quality "keep" (only join them),
+        "small", "medium" or "high"; mode "keep" or "gray"."""
+        if quality not in ("keep", *edit.SHRINK) or mode not in edit.LOOKS:
+            raise HTTPException(400, "bad_options")
+        if not files or len(files) > MAX_FILES:
+            raise HTTPException(400, "too_many_files" if files else "no_files")
+        title, notes, place = title.strip()[:120], notes.strip()[:2000], place.strip()[:120]
+        tag_list = clean_tags(tags)
+        pdfs = []
+        for i, upload in enumerate(files):
+            data = upload.file.read(MAX_PDF_BYTES + 1)
+            if len(data) > MAX_PDF_BYTES:
+                raise HTTPException(413, "pdf_too_large")
+            try:
+                edit.reader(data)
+            except edit.EditError as e:
+                raise HTTPException(400, f"{e}:{i + 1}") from e
+            pdfs.append(data)
+        with WORK:
+            when = datetime.now()
+            meta = edit.metadata(title, tag_list, notes, place, when.strftime("%Y-%m-%d %H:%M"))
+            try:
+                pdf = edit.shrink(edit.combine(pdfs, meta), quality, mode, meta)
+            except edit.EditError as e:
+                raise HTTPException(400, "bad_pdf:1") from e
+            doc = store.add(owner(request), pdf, edit.thumbnail(pdf), when=when, title=title, tags=tag_list,
+                            notes=notes, place=place, lat=None, lon=None, pages=edit.page_count(pdf),
+                            mode="gray" if mode == "gray" else "color",
+                            quality="original" if quality == "keep" else quality, taken_at=None)
+        return doc | {"before": sum(len(p) for p in pdfs), "files": len(pdfs)}
+
+    @app.post("/api/log")
+    async def client_log(request: Request):
+        """The page reports what went wrong on the phone (an upload that never arrived, an odd answer)."""
+        body = await request.body()
+        log_error(request, "browser: " + body[:2000].decode("utf-8", "replace").replace("\n", " "))
+        return {"ok": True}
+
     @app.exception_handler(HTTPException)
     async def http_error(request: Request, exc: HTTPException):
+        if exc.status_code >= 400 and exc.status_code != 404:
+            log_error(request, f"{exc.status_code} {exc.detail}")
         return JSONResponse({"error": exc.detail}, exc.status_code)
+
+    @app.exception_handler(RequestValidationError)
+    async def bad_request(request: Request, exc: RequestValidationError):
+        log_error(request, f"422 {str(exc.errors())[:1000]}")
+        return JSONResponse({"error": "bad_request"}, 422)
+
+    @app.exception_handler(Exception)
+    async def crash(request: Request, exc: Exception):
+        log_error(request, "".join(traceback.format_exception(exc)).replace("\n", " | "))
+        return JSONResponse({"error": "server"}, 500)
 
     app.mount("/static", StaticFiles(directory=HERE / "static"), name="static")
     return app

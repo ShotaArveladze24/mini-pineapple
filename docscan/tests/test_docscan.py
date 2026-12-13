@@ -9,9 +9,8 @@ from PIL import Image, ImageDraw
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import scan
-from store import clean_tags, filename_for
-
 from app import create_app
+from store import clean_tags, filename_for
 
 
 def photo(rotated=True, size=(2000, 1500)) -> bytes:
@@ -192,3 +191,83 @@ def test_merge(client):
     m = c.post("/api/merge", json={"ids": [b["id"], a["id"]], "title": "Tutto"}).json()
     assert m["pages"] == 3 and m["title"] == "Tutto" and set(m["tags"]) == {"casa", "mutuo"}
     assert len(c.get("/api/documents").json()) == 3  # originals kept
+
+
+def text_pdf(words="Hello", pages=1, password="") -> bytes:
+    """A PDF with real text (no pictures), like one made by a word processor or a bank."""
+    from pypdf import PdfWriter
+    from pypdf.generic import DecodedStreamObject, DictionaryObject, NameObject
+
+    writer = PdfWriter()
+    for n in range(pages):
+        page = writer.add_blank_page(595, 842)
+        font = DictionaryObject({NameObject("/Type"): NameObject("/Font"), NameObject("/Subtype"): NameObject("/Type1"),
+                                 NameObject("/BaseFont"): NameObject("/Helvetica")})
+        page[NameObject("/Resources")] = DictionaryObject(
+            {NameObject("/Font"): DictionaryObject({NameObject("/F1"): writer._add_object(font)})})
+        stream = DecodedStreamObject()
+        lines = "".join(f"BT /F1 14 Tf 60 {780 - 20 * i} Td ({words} {n + 1}.{i}) Tj ET\n" for i in range(30))
+        stream.set_data(lines.encode())
+        page[NameObject("/Contents")] = writer._add_object(stream)
+    if password:
+        writer.encrypt(password)
+    out = io.BytesIO()
+    writer.write(out)
+    return out.getvalue()
+
+
+def big_photo_pdf() -> bytes:
+    """A PDF holding a large, barely compressed photo (like one exported from a phone app)."""
+    img = Image.frombytes("RGB", (2400, 3400), bytes(range(256)) * (2400 * 3400 * 3 // 256))
+    out = io.BytesIO()
+    img.save(out, "PDF", resolution=300, quality=95)
+    return out.getvalue()
+
+
+def test_import_merges_and_compresses_pdfs(client):
+    c, folder = client
+    scanned = upload(c).json()
+    scan_pdf = c.get(f"/api/documents/{scanned['id']}/pdf").content
+    files = [("files", ("statement.pdf", text_pdf(pages=2), "application/pdf")),
+             ("files", ("photo.pdf", big_photo_pdf(), "application/pdf")),
+             ("files", ("scan.pdf", scan_pdf, "application/pdf"))]
+    r = c.post("/api/import", files=files, data={"quality": "small", "mode": "keep", "title": "Banca", "tags": "casa"})
+    assert r.status_code == 200, r.text
+    doc = r.json()
+    assert doc["pages"] == 5 and doc["files"] == 3 and doc["tags"] == ["casa"]
+    assert doc["size"] < doc["before"] / 2, (doc["size"], doc["before"])
+    from pypdf import PdfReader
+    reader = PdfReader(folder / "data" / "files" / "local" / doc["filename"])
+    assert "Hello 1.0" in reader.pages[0].extract_text()  # the text stays text
+    assert reader.metadata.title == "Banca"
+    for n in range(5):
+        assert c.get(f"/api/documents/{doc['id']}/pages/{n}/thumb").status_code == 200
+    # only joining them keeps every page as it was
+    r = c.post("/api/import", files=files[:1], data={"quality": "keep", "mode": "keep"})
+    assert r.status_code == 200 and r.json()["pages"] == 2 and r.json()["quality"] == "original"
+    imported = r.json()
+    # the page editor works on imported documents too
+    assert c.post(f"/api/documents/{imported['id']}/compress", json={"quality": "small", "mode": "gray"}).status_code == 200
+    r = c.post(f"/api/documents/{imported['id']}/append", files=[("files", ("a.jpg", photo(), "image/jpeg"))])
+    assert r.status_code == 200 and r.json()["pages"] == 3
+    assert c.post(f"/api/documents/{imported['id']}/pages", json={"pages": [{"n": 2, "rotate": 90}, {"n": 0}]}).json()["pages"] == 2
+
+
+def test_import_rejects_locked_and_broken_files(client):
+    c, _ = client
+    r = c.post("/api/import", files=[("files", ("a.pdf", text_pdf(), "application/pdf")),
+                                     ("files", ("b.pdf", text_pdf(password="secret"), "application/pdf"))])
+    assert r.status_code == 400 and r.json()["error"] == "encrypted:2"
+    r = c.post("/api/import", files=[("files", ("a.pdf", b"not a pdf", "application/pdf"))])
+    assert r.status_code == 400 and r.json()["error"] == "bad_pdf:1"
+    r = c.post("/api/import", files=[("files", ("a.pdf", text_pdf(), "application/pdf"))], data={"quality": "huge"})
+    assert r.status_code == 400 and r.json()["error"] == "bad_options"
+
+
+def test_problems_are_logged(client):
+    c, folder = client
+    assert c.post("/api/log", json={"where": "create pdf", "status": 0}).json() == {"ok": True}
+    r = c.post("/api/documents", data={"mode": "gray"})  # no photos at all
+    assert r.status_code == 422 and r.json() == {"error": "bad_request"}
+    log = (folder / "data" / "errors.log").read_text(encoding="utf-8")
+    assert "browser:" in log and "create pdf" in log and "422" in log

@@ -77,3 +77,12 @@ a.btn,label.btn{display:inline-flex;align-items:center;border:1px solid var(--li
 .doc .btns button.share,button.share{color:#047857;border-color:#a7f3d0}
 select{font:inherit;padding:.35rem .5rem;border:1px solid var(--line);border-radius:.5rem;background:#fff}
 #pgrid .page .img img{max-height:150px}
+
+/* Merge and compress existing PDFs */
+label.big.wide{grid-column:1/-1;min-height:2.8rem}
+.ilist{list-style:decimal;padding-left:1.4rem;margin:.6rem 0}
+.ilist li{padding:.35rem 0;border-bottom:1px solid var(--line)}
+.ilist li>span{display:flex;align-items:center;gap:.4rem}
+.ilist .iname{word-break:break-all;flex:1}
+.ilist li{display:flex;align-items:center;gap:.5rem}
+.ilist .tools button{min-width:2rem}
