@@ -1,0 +1,12 @@
+# Pomodoro Clock, behind Pineapple Hub on 127.0.0.1:8011.
+# Installed by deploy/pomodoro/install.sh (__POMO_DIR__ and __SERVE__ are filled in there).
+[Unit]
+Description=Pomodoro Clock (static files behind Pineapple Hub)
+
+[Service]
+ExecStart=/usr/bin/python3 __SERVE__ __POMO_DIR__ 8011
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=default.target

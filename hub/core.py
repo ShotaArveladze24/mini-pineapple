@@ -538,6 +538,10 @@ LATER_APPS = [
     # deploy/docscan/install.sh. Its page has its own 🍍 Hub bar, so no floating button
     ("docscan", "DocScan", "📄", N_("Photograph documents and save them as small PDFs, with tags and position"),
      "http://127.0.0.1:8010", "docscan", "user:docscan", "TELEGRAM_BOT_TOKEN", "tools", 0),
+    # Third-party static page (github.com/topinii/pomodoro-clock, no licence file: the Pi downloads it, this repo
+    # does not copy it), served by deploy/pomodoro/serve.py. No Hub button of its own: floating button
+    ("pomodoro", "PomodoroClock", "🍅", N_("Pomodoro timer: focused work sessions and short breaks"),
+     "http://127.0.0.1:8011", "pomodoro-clock", "user:pomodoro", "TELEGRAM_BOT_TOKEN", "tools", 1),
 ]
 
 # Settings in each app's .env that list who its bot allowed before the hub (shown in Admin → Access)

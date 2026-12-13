@@ -253,5 +253,6 @@
   "Saved, but the picture was not changed: {error}": "Guardado, pero la imagen no se cambió: {error}",
   "The picture is empty.": "La imagen está vacía.",
   "The picture is too large (max 8 MB).": "La imagen es demasiado grande (máx. 8 MB).",
-  "That file is not a picture (use PNG, JPEG, WebP or GIF).": "Ese archivo no es una imagen (usa PNG, JPEG, WebP o GIF)."
+  "That file is not a picture (use PNG, JPEG, WebP or GIF).": "Ese archivo no es una imagen (usa PNG, JPEG, WebP o GIF).",
+  "Pomodoro timer: focused work sessions and short breaks": "Temporizador Pomodoro: sesiones de trabajo concentradas y pausas cortas"
 }

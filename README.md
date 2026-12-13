@@ -193,7 +193,8 @@ and **👶 Baby Buddy** is a care diary for newborns, in Italian (`bash deploy/b
 [docs/BABYBUDDY.md](docs/BABYBUDDY.md)), and **📄 DocScan** (ours, in `docscan/`) turns photos of documents into
 small PDFs kept on the Pi, named by date and time, with tags, notes and position, a page editor and sharing to
 WhatsApp (`bash deploy/docscan/install.sh`, see
-[docs/DOCSCAN.md](docs/DOCSCAN.md)).
+[docs/DOCSCAN.md](docs/DOCSCAN.md)). In 🧰 Tools there is also **🍅 PomodoroClock**, a Pomodoro timer
+(`bash deploy/pomodoro/install.sh`, see [docs/POMODORO.md](docs/POMODORO.md)).
 
 ## Running on a PC (for testing)
 
