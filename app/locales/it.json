@@ -993,5 +993,10 @@
   "Go to the apps page": "Vai alla pagina delle app",
   "Log in on the apps page, then choose Mini Pineapple.": "Accedi dalla pagina delle app, poi scegli Mini Pineapple.",
   "Open Mini Pineapple from the apps page": "Apri Mini Pineapple dalla pagina delle app",
-  "Switch app": "Cambia app"
+  "Switch app": "Cambia app",
+  "Select photos to delete": "Seleziona le foto da eliminare",
+  "Delete the selected photos?": "Eliminare le foto selezionate?",
+  "Selected": "Selezionate",
+  "Delete this photo": "Elimina questa foto",
+  "Delete this video": "Elimina questo video"
 }

@@ -191,14 +191,30 @@ th { color: var(--muted); font-weight: 500; font-size: .85rem; border-top: 0; }
 
 /* photos */
 .gallery { display: grid; gap: .5rem; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
-.gallery figure { margin: 0; }
+.gallery figure { margin: 0; position: relative; }
+.gallery .del { position: absolute; top: .35rem; right: .35rem; z-index: 1; background: rgba(0, 0, 0, .55); color: #fff;
+  border: 0; border-radius: 99px; padding: .2rem .45rem; font-size: .95rem; line-height: 1.2; cursor: pointer; }
+.gallery .pick { display: none; position: absolute; top: .45rem; left: .45rem; z-index: 1; width: 1.4rem; height: 1.4rem; }
+.gallery.selecting .pick { display: block; }
+.gallery.selecting .del { display: none; }
+.gallery.selecting figure.on img { outline: 3px solid var(--red); outline-offset: -3px; opacity: .8; }
+.selbar { display: none; position: sticky; bottom: .6rem; z-index: 5; margin-top: .8rem; padding: .6rem .8rem; gap: .6rem;
+  align-items: center; justify-content: space-between; flex-wrap: wrap; background: var(--card, #fff);
+  border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 4px 16px rgba(0, 0, 0, .15); }
+.selbar.on { display: flex; }
 .gallery img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 10px; display: block; background: var(--line); }
 .gallery figcaption { font-size: .8rem; color: var(--muted); padding: .2rem .1rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .lightbox { border: 0; padding: 0; background: transparent; max-width: 96vw; max-height: 96vh; }
 .lightbox::backdrop { background: rgba(0, 0, 0, .85); }
 .lightbox img { max-width: 96vw; max-height: 86vh; display: block; border-radius: 8px; }
 .lightbox .bar { display: flex; gap: .5rem; justify-content: space-between; align-items: center; padding: .5rem 0; color: #fff; flex-wrap: wrap; }
-.lightbox .bar form { display: flex; gap: .4rem; flex: 1; min-width: 200px; }
+.lightbox .bar form { display: flex; gap: .4rem; flex: 0 0 auto; }
+.lightbox .bar form#lb-caption { flex: 1; min-width: 200px; }
+.lightbox { overflow: auto; }
+/* the progress-bar rule `.bar` further down must not shrink the viewer's button row (it hid Delete on phones) */
+.lightbox .bar { height: auto; min-width: 0; margin-top: 0; overflow: visible; background: transparent; border-radius: 0; }
+.lightbox .bar span { height: auto; background: none; border-radius: 0; }
+@media (max-width: 640px) { .lightbox img { max-height: 62vh; } }
 
 .article-body { white-space: pre-wrap; overflow-wrap: anywhere; }
 .empty { text-align: center; padding: 2rem 1rem; color: var(--muted); }

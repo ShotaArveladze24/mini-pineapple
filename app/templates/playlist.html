@@ -50,7 +50,7 @@
       <div class="row">
         <form class="inline" method="post" action="/videos/{{ v.id }}/move/up"><button class="ghost tiny" title="Move up">↑</button></form>
         <form class="inline" method="post" action="/videos/{{ v.id }}/move/down"><button class="ghost tiny" title="Move down">↓</button></form>
-        <form class="inline" method="post" action="/videos/{{ v.id }}/delete" onsubmit="return confirm('Remove this video?')"><button class="danger tiny">✕</button></form>
+        <form class="inline" method="post" action="/videos/{{ v.id }}/delete" onsubmit="return confirm('Remove this video?')"><button class="danger tiny" title="Delete this video">🗑 {{ _('Delete') }}</button></form>
       </div>
     </div>
   </div>

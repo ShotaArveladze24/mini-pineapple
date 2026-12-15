@@ -16,15 +16,27 @@
 </div>
 
 {% if photos %}
-<div class="gallery" style="margin-top:1rem">
+<div class="row" style="margin-top:1rem">
+  <button type="button" class="ghost tiny" id="sel-on">☑ {{ _('Select photos to delete') }}</button>
+</div>
+<form method="post" id="one-del" onsubmit="return confirm('Delete this photo?')"><input type="hidden" name="page" value="{{ page }}"></form>
+<form method="post" action="/photos/delete" id="bulk" onsubmit="return confirm('Delete the selected photos?')"><input type="hidden" name="page" value="{{ page }}"></form>
+<div class="gallery" id="gallery" style="margin-top:.6rem">
   {% for p in photos %}
   <figure id="p{{ p.id }}">
+    <input type="checkbox" class="pick" name="ids" value="{{ p.id }}" form="bulk" aria-label="Select">
+    <button class="del" form="one-del" formaction="/photos/{{ p.id }}/delete" title="Delete this photo" aria-label="Delete this photo">🗑</button>
     <a href="/media/photo/{{ p.id }}" data-id="{{ p.id }}" data-caption="{{ p.caption }}" data-date="{{ p.uploaded_at|dt }}" data-private="{{ 1 if p.private else 0 }}" class="open">
       <img src="/media/thumb/{{ p.id }}" alt="{{ p.caption }}" loading="lazy">
     </a>
     <figcaption>{% if p.private %}🔒 {% endif %}{{ p.caption or p.uploaded_at|d }}</figcaption>
   </figure>
   {% endfor %}
+</div>
+<div class="selbar" id="selbar">
+  <span id="sel-count"></span>
+  <button class="danger" form="bulk" id="sel-del" disabled>🗑 {{ _('Delete') }}</button>
+  <button type="button" class="ghost" id="sel-off">{{ _('Cancel') }}</button>
 </div>
 {% if pages > 1 %}
 <div class="row" style="justify-content:center; margin-top:1rem">
@@ -44,7 +56,7 @@
     <span class="small" id="lb-date"></span>
     <a class="btn ghost tiny" id="lb-dl" style="color:#fff">Download</a>
     <form method="post" id="lb-priv"><button class="ghost tiny" style="color:#fff" id="lb-priv-btn">🔒 Hide from family</button></form>
-    <form method="post" id="lb-del" onsubmit="return confirm('Delete this photo?')"><button class="danger tiny" style="color:#fff">Delete</button></form>
+    <form method="post" id="lb-del" onsubmit="return confirm('Delete this photo?')"><input type="hidden" name="page" value="{{ page }}"><button class="danger tiny" style="color:#fff">🗑 {{ _('Delete') }}</button></form>
     <button class="ghost tiny" style="color:#fff" onclick="document.getElementById('lb').close()">Close ✕</button>
   </div>
 </dialog>
@@ -53,8 +65,35 @@
 {% block scripts %}
 <script>
 const lb = document.getElementById('lb');
+const gallery = document.getElementById('gallery');
+const selbar = document.getElementById('selbar');
+const selecting = () => gallery && gallery.classList.contains('selecting');
+const picked = () => gallery.querySelectorAll('input.pick:checked');
+function updateSel() {
+  const n = picked().length;
+  document.getElementById('sel-count').textContent = {{ _('Selected')|tojson }} + ': ' + n;
+  document.getElementById('sel-del').disabled = n === 0;
+  gallery.querySelectorAll('figure').forEach(f => f.classList.toggle('on', f.querySelector('input.pick').checked));
+}
+function setSelecting(on) {
+  gallery.classList.toggle('selecting', on);
+  selbar.classList.toggle('on', on);
+  if (!on) gallery.querySelectorAll('input.pick').forEach(c => { c.checked = false; });
+  updateSel();
+}
+if (gallery) {
+  document.getElementById('sel-on').addEventListener('click', () => setSelecting(!selecting()));
+  document.getElementById('sel-off').addEventListener('click', () => setSelecting(false));
+  gallery.addEventListener('change', updateSel);
+}
 document.querySelectorAll('a.open').forEach(a => a.addEventListener('click', ev => {
   ev.preventDefault();
+  if (selecting()) {  // in Select mode a tap picks the photo instead of opening it
+    const box = a.closest('figure').querySelector('input.pick');
+    box.checked = !box.checked;
+    updateSel();
+    return;
+  }
   const id = a.dataset.id;
   document.getElementById('lb-img').src = a.href;
   document.getElementById('lb-cap').value = a.dataset.caption;

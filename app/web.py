@@ -594,6 +594,17 @@ async def photos_upload(files: Annotated[list[UploadFile], File()], caption: Ann
     return go("/photos")
 
 
+@router.post("/photos/delete")
+def photos_delete(s: DB, ids: Annotated[list[int] | None, Form()] = None, page: Annotated[int, Form()] = 1):
+    """Deletes several photos at once (the Select mode on the Photos page)."""
+    for pid in set(ids or []):
+        photo = s.get(Photo, pid)
+        if photo:
+            svc.delete_photo(s, photo)
+    pages = max((svc.photo_count(s) + PAGE_SIZE - 1) // PAGE_SIZE, 1)
+    return go(f"/photos?page={min(max(page, 1), pages)}")
+
+
 @router.post("/photos/{pid}")
 def photo_caption(s: DB, pid: int, caption: Annotated[str, Form()] = ""):
     p = get_or_404(s, Photo, pid)
@@ -603,9 +614,10 @@ def photo_caption(s: DB, pid: int, caption: Annotated[str, Form()] = ""):
 
 
 @router.post("/photos/{pid}/delete")
-def photo_delete(s: DB, pid: int):
+def photo_delete(s: DB, pid: int, page: Annotated[int, Form()] = 1):
     svc.delete_photo(s, get_or_404(s, Photo, pid))
-    return go("/photos")
+    pages = max((svc.photo_count(s) + PAGE_SIZE - 1) // PAGE_SIZE, 1)
+    return go(f"/photos?page={min(max(page, 1), pages)}")
 
 
 @router.get("/media/photo/{pid}")
