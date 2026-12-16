@@ -1,0 +1,8 @@
+# Keeps yt-dlp up to date (YouTube changes often, and old versions stop working). Started by yt-audio-update.timer.
+[Unit]
+Description=YT Audio: update yt-dlp
+
+[Service]
+Type=oneshot
+ExecStart=__DIR__/venv/bin/pip install --quiet --upgrade --disable-pip-version-check "yt-dlp[default]"
+Nice=15

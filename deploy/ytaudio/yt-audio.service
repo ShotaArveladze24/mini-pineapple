@@ -1,0 +1,17 @@
+# YT Audio (mini-pineapple ytaudio/), behind Pineapple Hub on 127.0.0.1:8014.
+# Installed by deploy/ytaudio/install.sh (__CODE__ and __DIR__ are filled in there).
+[Unit]
+Description=YT Audio: YouTube as small audio files, behind Pineapple Hub
+
+[Service]
+Environment=YTA_JS_RUNTIME=node
+ExecStart=/usr/bin/python3 __CODE__/app.py __DIR__ 8014
+WorkingDirectory=__DIR__
+Restart=on-failure
+RestartSec=5
+# Downloads and conversions run in the background: the other apps come first
+Nice=10
+IOSchedulingClass=idle
+
+[Install]
+WantedBy=default.target

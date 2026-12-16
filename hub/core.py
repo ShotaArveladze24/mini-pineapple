@@ -549,6 +549,10 @@ LATER_APPS = [
     # Ours: tgtghistory/ in this repo, reads the tgtg scanner's sent-notifications database: deploy/tgtghistory/install.sh
     ("tgtghistory", "TGTG History", "🛍️", N_("Too Good To Go: the offers the scanner sent on Telegram, with links"),
      "http://127.0.0.1:8013", "tgtg-history", "user:tgtg-history", "TELEGRAM_BOT_TOKEN", "other", 1),
+    # Ours: ytaudio/ in this repo. YouTube → small audio files on the Pi (yt-dlp + ffmpeg), played in the browser to
+    # save mobile data: deploy/ytaudio/install.sh. No Hub button of its own: floating button
+    ("ytaudio", "YT Audio", "🎧", N_("YouTube as audio only: the Pi converts videos to small files you can play"),
+     "http://127.0.0.1:8014", "yt-audio", "user:yt-audio", "TELEGRAM_BOT_TOKEN", "tools", 1),
 ]
 
 # Settings in each app's .env that list who its bot allowed before the hub (shown in Admin → Access)

@@ -198,7 +198,9 @@ WhatsApp (`bash deploy/docscan/install.sh`, see
 [EdgeEver](https://github.com/tianma-if/edgeever), a notes and knowledge-base app, in Docker
 (`bash deploy/edgeever/install.sh`, see [docs/NOTETAKER.md](docs/NOTETAKER.md)). In 📁 Other, **🛍️ TGTG History** lists the
 Too Good To Go offers the tgtg scanner sent on Telegram (`bash deploy/tgtghistory/install.sh`, see
-[docs/TGTGHISTORY.md](docs/TGTGHISTORY.md)).
+[docs/TGTGHISTORY.md](docs/TGTGHISTORY.md)). In 🧰 Tools, **🎧 YT Audio** turns YouTube videos into small audio files on the Pi
+([yt-dlp](https://github.com/yt-dlp/yt-dlp) + ffmpeg) and plays them in the browser, to save mobile data
+(`bash deploy/ytaudio/install.sh`, see [docs/YTAUDIO.md](docs/YTAUDIO.md)).
 
 ## Running on a PC (for testing)
 
