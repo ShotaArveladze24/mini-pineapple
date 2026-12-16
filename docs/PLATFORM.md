@@ -17,7 +17,8 @@ phone ──https──▶ Tailscale Funnel ──▶ Hub 127.0.0.1:8100 ──�
                                                           ──▶ DocScan        127.0.0.1:8010
                                                           ──▶ PomodoroClock  127.0.0.1:8011 (static page)
                                                           ──▶ Note_Taker     127.0.0.1:8012 (EdgeEver in Docker)
-                                                          ──▶ next app       127.0.0.1:8013 …
+                                                          ──▶ TGTG History   127.0.0.1:8013 (reads the tgtg scanner's database)
+                                                          ──▶ next app       127.0.0.1:8014 …
 ```
 
 - The hub owns every path under `/hub`. Every other path goes to the app the user is in,
@@ -28,7 +29,7 @@ phone ──https──▶ Tailscale Funnel ──▶ Hub 127.0.0.1:8100 ──�
   people can use different apps at the same time.
 - **The apps page is a 3 × 3 grid**: up to 6 apps, then a row of three folders (`/hub/folder/<name>`):
   **🧰 Tools** (PNC Organizer, DocScan, PomodoroClock and, for the Admin, the **Admin menu**), **📚 Knowledge** (GitHub Trending,
-  World Monitor, OHLC Patterns, DeutschPath, Note_Taker) and **📁 Other** (Game-Anything, Fitness Coach, and any app beyond the first 6).
+  World Monitor, OHLC Patterns, DeutschPath, Note_Taker) and **📁 Other** (Game-Anything, Fitness Coach, TGTG History, and any app beyond the first 6).
   Each app's place is "Where on the apps page" in Admin → Apps & bots. `/hub/other` still leads to Other.
 - **No service workers.** All the apps share one address, so a service worker installed by one app (World
   Monitor and EdgeEver ship one, for the whole address) would sit in front of every app's pages and keep copies of
@@ -104,7 +105,7 @@ the people the bots already allow, for the apps they already use:
   `TELEGRAM_ALLOWED_CHAT_IDS`;
 - the diet bot: `OWNER_TELEGRAM_ID` and `EXTRA_TELEGRAM_IDS`.
 
-Apps added to the hub later (`LATER_APPS` in `hub/core.py`: PNC Organizer, GitHub Trending, World Monitor, Game-Anything, OHLC Patterns, DeutschPath, Fitness Coach, Baby Buddy, DocScan, PomodoroClock, Note_Taker) are
+Apps added to the hub later (`LATER_APPS` in `hub/core.py`: PNC Organizer, GitHub Trending, World Monitor, Game-Anything, OHLC Patterns, DeutschPath, Fitness Coach, Baby Buddy, DocScan, PomodoroClock, Note_Taker, TGTG History) are
 registered once, at the first start after their folder appears next to the hub, with a new link
 key in their `.env` and access for the people their bot's `.env` already allows. An app the Admin
 deletes is not added back.

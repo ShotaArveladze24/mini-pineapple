@@ -1,0 +1,15 @@
+# TGTG History (mini-pineapple tgtghistory/), behind Pineapple Hub on 127.0.0.1:8013.
+# Installed by deploy/tgtghistory/install.sh (__CODE__, __DIR__ and __DB__ are filled in there).
+[Unit]
+Description=TGTG History: Too Good To Go notifications sent on Telegram, behind Pineapple Hub
+
+[Service]
+Environment=TGTG_SENT_DB=__DB__
+ExecStart=/usr/bin/python3 __CODE__/app.py __DIR__ 8013
+WorkingDirectory=__CODE__
+Restart=on-failure
+RestartSec=5
+Nice=10
+
+[Install]
+WantedBy=default.target

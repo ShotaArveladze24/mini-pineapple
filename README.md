@@ -196,7 +196,9 @@ WhatsApp (`bash deploy/docscan/install.sh`, see
 [docs/DOCSCAN.md](docs/DOCSCAN.md)). In 🧰 Tools there is also **🍅 PomodoroClock**, a Pomodoro timer
 (`bash deploy/pomodoro/install.sh`, see [docs/POMODORO.md](docs/POMODORO.md)). In 📚 Knowledge, **📝 Note_Taker** is
 [EdgeEver](https://github.com/tianma-if/edgeever), a notes and knowledge-base app, in Docker
-(`bash deploy/edgeever/install.sh`, see [docs/NOTETAKER.md](docs/NOTETAKER.md)).
+(`bash deploy/edgeever/install.sh`, see [docs/NOTETAKER.md](docs/NOTETAKER.md)). In 📁 Other, **🛍️ TGTG History** lists the
+Too Good To Go offers the tgtg scanner sent on Telegram (`bash deploy/tgtghistory/install.sh`, see
+[docs/TGTGHISTORY.md](docs/TGTGHISTORY.md)).
 
 ## Running on a PC (for testing)
 

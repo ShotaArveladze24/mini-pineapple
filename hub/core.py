@@ -546,6 +546,9 @@ LATER_APPS = [
     # Keeps its own login (accounts inside EdgeEver). No Hub button of its own: floating button
     ("notetaker", "Note_Taker", "📝", N_("Notes and knowledge base: notebooks, rich notes, whiteboards, mind maps"),
      "http://127.0.0.1:8012", "edgeever", "user:edgeever", "TELEGRAM_BOT_TOKEN", "knowledge", 1),
+    # Ours: tgtghistory/ in this repo, reads the tgtg scanner's sent-notifications database: deploy/tgtghistory/install.sh
+    ("tgtghistory", "TGTG History", "🛍️", N_("Too Good To Go: the offers the scanner sent on Telegram, with links"),
+     "http://127.0.0.1:8013", "tgtg-history", "user:tgtg-history", "TELEGRAM_BOT_TOKEN", "other", 1),
 ]
 
 # Settings in each app's .env that list who its bot allowed before the hub (shown in Admin → Access)

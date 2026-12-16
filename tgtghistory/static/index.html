@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>TGTG History</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%9B%8D%EF%B8%8F%3C/text%3E%3C/svg%3E">
+<style>
+  :root { --bg:#f4f7f5; --card:#fff; --ink:#1b2420; --muted:#66716c; --line:#dfe6e2; --accent:#00615f; --accent-ink:#fff;
+          --chip:#eef4f1; --res:#b4530a; --shadow:0 1px 2px rgba(0,0,0,.05); }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#121816; --card:#1b2321; --ink:#e5ebe8; --muted:#9aa6a0; --line:#2b3532; --accent:#4fc2b5; --accent-ink:#06201d;
+            --chip:#22302c; --res:#f0a55e; --shadow:none; }
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; background:var(--bg); color:var(--ink); }
+  header { position:sticky; top:0; z-index:5; background:var(--bg); border-bottom:1px solid var(--line); padding:14px 16px 10px; }
+  .wrap { max-width:860px; margin:0 auto; }
+  h1 { margin:0; font-size:1.3rem; }
+  .stats { display:flex; gap:6px; flex-wrap:wrap; margin-top:8px; }
+  .stat { background:var(--card); border:1px solid var(--line); border-radius:99px; padding:2px 10px; font-size:.85rem; color:var(--muted); }
+  .stat b { color:var(--ink); }
+  .filters { display:grid; grid-template-columns:2fr 2fr 1fr 1fr; gap:8px; margin-top:10px; }
+  @media (max-width:640px) { .filters { grid-template-columns:1fr 1fr; } .filters .q, .filters .shop { grid-column:span 2; } }
+  input, select, button { font:inherit; color:var(--ink); background:var(--card); border:1px solid var(--line); border-radius:9px; padding:8px 10px; min-width:0; }
+  button { cursor:pointer; }
+  main { padding:8px 16px 90px; }
+  .day { margin:18px 0 6px; font-size:.8rem; font-weight:700; color:var(--muted); text-transform:uppercase; letter-spacing:.05em; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:10px 12px; margin:7px 0; box-shadow:var(--shadow); }
+  .card.reservation { border-left:4px solid var(--res); }
+  .top { display:flex; gap:8px; align-items:baseline; }
+  .time { color:var(--muted); font-variant-numeric:tabular-nums; font-size:.85rem; flex:none; }
+  .name { font-weight:650; overflow-wrap:anywhere; }
+  .chips { display:flex; gap:6px; flex-wrap:wrap; margin-top:7px; }
+  .chip { background:var(--chip); border-radius:8px; padding:2px 8px; font-size:.85rem; }
+  .chip.res { color:var(--res); font-weight:600; }
+  .actions { display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-top:9px; }
+  a.open { display:inline-block; background:var(--accent); color:var(--accent-ink); text-decoration:none; font-weight:600;
+           border-radius:9px; padding:6px 12px; font-size:.9rem; }
+  details summary { cursor:pointer; color:var(--muted); font-size:.85rem; }
+  .msg { white-space:pre-wrap; overflow-wrap:anywhere; margin:6px 0 0; font-size:.9rem; color:var(--muted); }
+  .empty { text-align:center; color:var(--muted); padding:48px 10px; }
+  .more { display:block; margin:16px auto; }
+  .err { color:var(--res); font-size:.85rem; margin-top:6px; }
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <h1>🛍️ <span data-t="title"></span></h1>
+    <div class="stats" id="stats"></div>
+    <div class="filters">
+      <input class="q" id="q" type="search" autocomplete="off">
+      <select class="shop" id="shop"></select>
+      <select id="days"></select>
+      <select id="kind"></select>
+    </div>
+    <div class="err" id="err" hidden></div>
+  </div>
+</header>
+<main class="wrap" id="list"></main>
+<script>
+"use strict";
+const IT = (navigator.language || "it").toLowerCase().startsWith("it");
+const T = IT ? {
+  title: "Storico TGTG", search: "Cerca negozio o testo", allShops: "Tutti i negozi", total: "Totale", today: "Oggi",
+  week: "Ultimi 7 giorni", allTime: "Sempre", last7: "Ultimi 7 giorni", last30: "Ultimi 30 giorni", allKinds: "Tutte",
+  items: "Offerte", reservations: "Prenotazioni", available: "disponibili", reserved: "Prenotata", pickup: "Ritiro",
+  open: "Apri in Too Good To Go ↗", message: "Messaggio inviato", more: "Mostra altre", none: "Nessuna notifica inviata finora.",
+  noMatch: "Nessuna notifica corrisponde ai filtri.", notReady: "Il database delle notifiche non esiste ancora: si crea alla prima notifica inviata.",
+  failed: "Aggiornamento non riuscito", yesterday: "Ieri", shown: "mostrate",
+} : {
+  title: "TGTG History", search: "Search shop or text", allShops: "All shops", total: "Total", today: "Today",
+  week: "Last 7 days", allTime: "All time", last7: "Last 7 days", last30: "Last 30 days", allKinds: "All",
+  items: "Offers", reservations: "Reservations", available: "available", reserved: "Reserved", pickup: "Pickup",
+  open: "Open in Too Good To Go ↗", message: "Message sent", more: "Show more", none: "No notifications sent yet.",
+  noMatch: "No notification matches the filters.", notReady: "The notifications database does not exist yet: it is created with the first notification sent.",
+  failed: "Update failed", yesterday: "Yesterday", shown: "shown",
+};
+if (!IT) document.documentElement.lang = "en";
+document.title = T.title;
+document.querySelectorAll("[data-t]").forEach(e => { e.textContent = T[e.dataset.t]; });
+
+const $ = id => document.getElementById(id);
+const state = { rows: [], more: false, matching: 0, loading: false };
+function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+function option(value, text) { const o = el("option", null, text); o.value = value; return o; }
+
+$("q").placeholder = T.search;
+$("days").append(option("0", T.allTime), option("1", T.today), option("7", T.last7), option("30", T.last30));
+$("kind").append(option("", T.allKinds), option("item", T.items), option("reservation", T.reservations));
+$("shop").append(option("", T.allShops));
+
+const pad = n => String(n).padStart(2, "0");
+function dayLabel(d) {
+  const today = new Date(); today.setHours(0, 0, 0, 0);
+  const day = new Date(d); day.setHours(0, 0, 0, 0);
+  const diff = Math.round((today - day) / 86400000);
+  if (diff === 0) return T.today;
+  if (diff === 1) return T.yesterday;
+  return d.toLocaleDateString(IT ? "it-IT" : "en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+}
+
+function card(r) {
+  const d = new Date(r.sent_at);
+  const c = el("div", "card" + (r.kind === "reservation" ? " reservation" : ""));
+  const top = el("div", "top");
+  top.append(el("span", "time", `${pad(d.getHours())}:${pad(d.getMinutes())}`), el("span", "name", r.name || "—"));
+  c.append(top);
+  const chips = el("div", "chips");
+  if (r.kind === "reservation") chips.append(el("span", "chip res", "⏳ " + T.reserved));
+  if (r.available != null && r.kind !== "reservation") chips.append(el("span", "chip", `📦 ${r.available} ${T.available}`));
+  if (r.price) chips.append(el("span", "chip", "💶 " + r.price));
+  if (r.pickup) chips.append(el("span", "chip", `🕒 ${T.pickup}: ${r.pickup}`));
+  if (chips.childElementCount) c.append(chips);
+  const actions = el("div", "actions");
+  if (/^https:\/\/([a-z0-9-]+\.)*toogoodtogo\.com\//i.test(r.link || "")) {
+    const a = el("a", "open", T.open);
+    a.href = r.link; a.target = "_blank"; a.rel = "noopener noreferrer";
+    actions.append(a);
+  }
+  const det = el("details");
+  det.append(el("summary", null, T.message), el("div", "msg", r.text));
+  actions.append(det);
+  c.append(actions);
+  return c;
+}
+
+function render() {
+  const list = $("list");
+  list.replaceChildren();
+  if (!state.rows.length) {
+    list.append(el("div", "empty", !state.ready ? T.notReady : (filtersOn() ? T.noMatch : T.none)));
+    return;
+  }
+  let day = null;
+  for (const r of state.rows) {
+    const label = dayLabel(new Date(r.sent_at));
+    if (label !== day) { day = label; list.append(el("div", "day", label)); }
+    list.append(card(r));
+  }
+  if (state.more) {
+    const b = el("button", "more", `${T.more} (${state.rows.length}/${state.matching} ${T.shown})`);
+    b.addEventListener("click", () => load(true));
+    list.append(b);
+  }
+}
+
+function filtersOn() { return $("q").value.trim() || $("shop").value || $("days").value !== "0" || $("kind").value; }
+
+function params(before) {
+  const p = new URLSearchParams({ limit: "100" });
+  if ($("q").value.trim()) p.set("q", $("q").value.trim());
+  if ($("shop").value) p.set("shop", $("shop").value);
+  if ($("days").value !== "0") p.set("days", $("days").value);
+  if ($("kind").value) p.set("kind", $("kind").value);
+  if (before) p.set("before", String(before));
+  return p;
+}
+
+async function getJSON(url) {
+  const res = await fetch(url, { cache: "no-store", credentials: "same-origin" });
+  if (!res.ok) throw new Error("HTTP " + res.status);
+  return res.json();
+}
+
+function showError(err) {
+  const box = $("err");
+  box.hidden = !err;
+  box.textContent = err ? `${T.failed}: ${err.message}` : "";
+}
+
+let seq = 0;
+async function load(more = false) {
+  const my = ++seq;
+  try {
+    const before = more && state.rows.length ? state.rows[state.rows.length - 1].id : 0;
+    const data = await getJSON("api/notifications?" + params(before));
+    if (my !== seq) return;  // a newer request was started meanwhile
+    state.rows = more ? state.rows.concat(data.rows) : data.rows;
+    state.more = data.more; state.matching = data.matching; state.ready = data.ready;
+    render(); showError(null);
+  } catch (err) { if (my === seq) showError(err); }
+}
+
+async function loadSummary() {
+  try {
+    const s = await getJSON("api/summary");
+    const stats = $("stats");
+    stats.replaceChildren();
+    for (const [label, n] of [[T.today, s.today], [T.week, s.week], [T.total, s.total]]) {
+      const st = el("span", "stat"); st.append(label + ": ", el("b", null, String(n))); stats.append(st);
+    }
+    const shop = $("shop"), keep = shop.value;
+    shop.replaceChildren(option("", T.allShops));
+    for (const x of s.shops) shop.append(option(x.name, `${x.name} (${x.count})`));
+    if (keep && ![...shop.options].some(o => o.value === keep)) shop.append(option(keep, keep));
+    shop.value = keep;
+  } catch (err) { showError(err); }
+}
+
+let timer = null;
+$("q").addEventListener("input", () => { clearTimeout(timer); timer = setTimeout(() => load(), 250); });
+for (const id of ["shop", "days", "kind"]) $(id).addEventListener("change", () => load());
+
+function refresh() {
+  if (document.visibilityState !== "visible") return;
+  loadSummary();
+  if (state.rows.length <= 100) load();  // keep the list where it is once "Show more" was used
+}
+loadSummary(); load();
+setInterval(refresh, 60000);
+document.addEventListener("visibilitychange", refresh);
+</script>
+</body>
+</html>
