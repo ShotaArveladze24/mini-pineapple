@@ -55,7 +55,23 @@
   .heard > i { display:block; height:100%; background:var(--accent); }
   .tools { display:flex; gap:6px; margin-top:6px; flex-wrap:wrap; }
   .tools a, .tools button { font-size:.8rem; padding:4px 9px; border-radius:8px; text-decoration:none; color:var(--ink); background:var(--chip); border:1px solid var(--line); }
+  .tools button.on { background:var(--accent); color:var(--accent-ink); border-color:var(--accent); font-weight:600; }
   .empty { text-align:center; color:var(--muted); padding:36px 10px; }
+  .meta .purge { color:var(--warn); }
+  .meta .kept { color:var(--ok); font-weight:600; }
+  .clean { display:flex; gap:10px; align-items:flex-start; padding:10px 12px; }
+  .clean input { width:22px; height:22px; margin:1px 0 0; accent-color:var(--accent); flex:none; }
+  .clean label { font-weight:600; }
+  .clean .note { color:var(--muted); font-size:.8rem; margin-top:2px; }
+  .hist { padding:0; }
+  .hrow { display:grid; grid-template-columns:auto 1fr; gap:4px 10px; padding:8px 12px; border-top:1px solid var(--line); align-items:baseline; }
+  .hrow:first-child { border-top:0; }
+  .hrow .when { color:var(--muted); font-size:.78rem; font-variant-numeric:tabular-nums; white-space:nowrap; }
+  .hrow .t { font-size:.9rem; overflow-wrap:anywhere; }
+  .hrow .sub2 { grid-column:2; color:var(--muted); font-size:.78rem; }
+  .hrow .st { white-space:nowrap; margin-right:6px; }
+  .hrow .st.in { color:var(--ok); cursor:pointer; text-decoration:underline; }
+  .hrow .st.gone { color:var(--muted); }
   .foot { color:var(--muted); font-size:.78rem; text-align:center; margin-top:20px; }
   #player { position:fixed; left:0; right:0; bottom:0; z-index:20; background:var(--card); border-top:1px solid var(--line); box-shadow:0 -4px 16px rgba(0,0,0,.12);
             padding:10px 14px calc(10px + env(safe-area-inset-bottom)) 70px; }
@@ -98,6 +114,19 @@
   <h2><span data-t="library"></span><span id="libInfo"></span></h2>
   <input class="search" id="q" type="search" autocomplete="off">
   <div id="tracks"></div>
+  <section id="histBox" hidden>
+    <h2><span data-t="history"></span><span id="histInfo"></span></h2>
+    <div class="card hist" id="hist"></div>
+    <button class="small" id="histMore" hidden></button>
+  </section>
+  <h2><span data-t="settings"></span></h2>
+  <div class="card clean">
+    <input type="checkbox" id="purge">
+    <div>
+      <label for="purge" id="purgeLabel"></label>
+      <div class="note" id="purgeNote"></div>
+    </div>
+  </div>
   <div class="foot" id="foot"></div>
 </main>
 
@@ -147,6 +176,15 @@ const T = IT ? {
   sleepEnd: "⏾ Fine traccia", min: "min",
   foot: "Il telefono riceve solo il piccolo file audio, non il video. Una volta ascoltato, riascoltarlo non consuma altri dati.",
   engine: "yt-dlp",
+  keep: "📌 Tieni", kept: "📌 Tenuto", keptBadge: "📌 tenuto", purgeOn: "🧹 si elimina il", added_on: "aggiunto il", byShort: "da",
+  history: "Ultime conversioni", settings: "Impostazioni", showAll: "Mostra tutte",
+  inLib: "▶ In libreria", deleted: "🗑 Eliminato", purged: "🧹 Eliminato in automatico",
+  purgeLabel: "Elimina in automatico gli audio più vecchi di {d} giorni",
+  purgeNoteOn: "Attiva: ogni ora il Pi elimina gli audio aggiunti più di {d} giorni fa, tranne quelli con 📌 Tieni.",
+  purgeNoteOff: "Disattivata: gli audio restano finché qualcuno non li elimina.",
+  purgeAdmin: "Solo l'Admin può cambiarla.", lastPurge: "Ultima pulizia: {when}, {n} eliminati.",
+  purgeAsk: "{n} audio più vecchi di {d} giorni (senza 📌) verranno eliminati subito. Continuare?",
+  e_admin_only: "Solo l'Admin può cambiare questa impostazione.",
 } : {
   intro: "Paste a YouTube link: the Pi fetches only the audio and shrinks it, so you listen using little data.",
   url: "YouTube link (video, shorts, youtu.be…)", paste: "Paste", add: "Add",
@@ -168,6 +206,15 @@ const T = IT ? {
   sleepEnd: "⏾ End of track", min: "min",
   foot: "Your phone gets only the small audio file, not the video. Once played, playing it again uses no more data.",
   engine: "yt-dlp",
+  keep: "📌 Keep", kept: "📌 Kept", keptBadge: "📌 kept", purgeOn: "🧹 deleted on", added_on: "added", byShort: "by",
+  history: "Latest conversions", settings: "Settings", showAll: "Show all",
+  inLib: "▶ In library", deleted: "🗑 Deleted", purged: "🧹 Deleted automatically",
+  purgeLabel: "Automatically delete audio older than {d} days",
+  purgeNoteOn: "On: every hour the Pi deletes audio added more than {d} days ago, except the ones marked 📌 Keep.",
+  purgeNoteOff: "Off: audio stays until someone deletes it.",
+  purgeAdmin: "Only the Admin can change it.", lastPurge: "Last cleanup: {when}, {n} deleted.",
+  purgeAsk: "{n} audio older than {d} days (without 📌) will be deleted now. Continue?",
+  e_admin_only: "Only the Admin can change this setting.",
 };
 if (!IT) document.documentElement.lang = "en";
 document.querySelectorAll("[data-t]").forEach(el => { el.textContent = T[el.dataset.t]; });
@@ -176,11 +223,17 @@ const $ = id => document.getElementById(id);
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const fmtTime = s => { s = Math.max(0, Math.floor(s || 0)); const h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60, x = String(s % 60).padStart(2, "0");
   return h ? `${h}:${String(m).padStart(2, "0")}:${x}` : `${m}:${x}`; };
+const LOC = IT ? "it-IT" : "en-GB";
+const fmtDay = iso => new Date(iso).toLocaleDateString(LOC, { day: "numeric", month: "short" });
+const fmtWhen = iso => { const d = new Date(iso); return d.toLocaleDateString(LOC, { day: "numeric", month: "short" }) + " " + d.toLocaleTimeString(LOC, { hour: "2-digit", minute: "2-digit" }); };
+const fill = (text, vars) => text.replace(/\{(\w+)\}/g, (_, k) => vars[k]);
+const QSHORT = { voice: "48k mono", standard: "96k", high: "128k" };
 const fmtSize = b => b >= 1e9 ? (b / 1e9).toFixed(1) + " GB" : b >= 1e6 ? Math.round(b / 1e6) + " MB" : Math.max(1, Math.round(b / 1e3)) + " KB";
 const store = { get: (k, d) => { try { return JSON.parse(localStorage.getItem("yta." + k)) ?? d; } catch { return d; } },
                 set: (k, v) => { try { localStorage.setItem("yta." + k, JSON.stringify(v)); } catch {} } };
 
-let state = { tracks: [], jobs: [], me: {}, disk: {} };
+let state = { tracks: [], jobs: [], history: [], settings: {}, me: {}, disk: {} };
+let histAll = false;
 let current = null;   // the track in the player
 let pollTimer = null;
 
@@ -270,8 +323,13 @@ function renderTracks() {
     const meta = el("div", "meta");
     const pos = current && current.id === t.id ? $("audio").currentTime : t.pos;
     const done = t.duration && pos >= t.duration - 5;
-    meta.append(document.createTextNode([t.channel, fmtSize(t.size), t.added_name && `${T.by} ${t.added_name}`].filter(Boolean).join(" · ")));
+    meta.append(document.createTextNode([t.channel, fmtSize(t.size), `${T.added_on} ${fmtDay(t.added_at)}` + (t.added_name ? ` ${T.byShort} ${t.added_name}` : "")].filter(Boolean).join(" · ")));
     if (done) { meta.append(document.createTextNode(" · ")); meta.append(el("span", "done", "✓ " + T.heard)); }
+    if (t.keep) { meta.append(document.createTextNode(" · ")); meta.append(el("span", "kept", T.keptBadge)); }
+    else if (state.settings.purge) {
+      const at = new Date(new Date(t.added_at).getTime() + state.settings.purge_days * 86400000);
+      meta.append(document.createTextNode(" · ")); meta.append(el("span", "purge", `${T.purgeOn} ${fmtDay(at)}`));
+    }
     info.append(meta);
     if (pos > 5 && !done) { const h = el("div", "heard"), i = el("i"); i.style.width = Math.min(100, pos / t.duration * 100) + "%"; h.append(i); info.append(h); }
     const tools = el("div", "tools");
@@ -280,6 +338,14 @@ function renderTracks() {
     yt.target = "_blank"; yt.rel = "noopener noreferrer"; yt.onclick = e => e.stopPropagation();
     tools.append(dl, yt);
     if (state.me.admin || (state.me.user && state.me.user === t.added_by)) {
+      const keep = el("button", t.keep ? "on" : "", t.keep ? T.kept : T.keep);
+      keep.setAttribute("aria-pressed", t.keep ? "true" : "false");
+      keep.onclick = async e => {
+        e.stopPropagation();
+        try { await api(`api/tracks/${t.id}/keep`, { keep: !t.keep }); await refresh(); }
+        catch (err) { say(T["e_" + err.code] || T.e_failed, true); }
+      };
+      tools.append(keep);
       const del = el("button", "", T.del);
       del.onclick = async e => {
         e.stopPropagation();
@@ -295,6 +361,47 @@ function renderTracks() {
     box.append(card);
   }
 }
+function renderHistory() {
+  const box = $("hist"); box.textContent = "";
+  const all = state.history || [];
+  $("histBox").hidden = !all.length;
+  const list = histAll ? all : all.slice(0, 10);
+  $("histMore").hidden = histAll || all.length <= 10;
+  $("histMore").textContent = `${T.showAll} (${all.length})`;
+  for (const h of list) {
+    const row = el("div", "hrow");
+    row.append(el("span", "when", fmtWhen(h.finished_at)), el("span", "t", h.title || "youtu.be/" + h.video_id));
+    let st;
+    if (h.track_id) {
+      st = el("span", "st in", T.inLib);
+      st.onclick = () => { const t = state.tracks.find(x => x.id === h.track_id); if (t) { document.getElementById("t-" + t.id)?.scrollIntoView({ block: "center" }); play(t); } };
+    } else st = el("span", "st gone", h.removed === "purged" ? T.purged : T.deleted);
+    const sub = el("div", "sub2");
+    sub.append(st, document.createTextNode([QSHORT[h.quality] || h.quality, h.size ? fmtSize(h.size) : "", h.name && `${T.by} ${h.name}`].filter(Boolean).join(" · ")));
+    row.append(sub);
+    box.append(row);
+  }
+}
+$("histMore").onclick = () => { histAll = true; renderHistory(); };
+
+function renderSettings() {
+  const s = state.settings || {}, d = s.purge_days || 7;
+  $("purge").checked = !!s.purge;
+  $("purge").disabled = !state.me.admin;
+  $("purgeLabel").textContent = fill(T.purgeLabel, { d });
+  let note = s.purge ? fill(T.purgeNoteOn, { d }) : T.purgeNoteOff;
+  if (s.purge && s.last_purge) note += " " + fill(T.lastPurge, { when: fmtWhen(s.last_purge.at), n: s.last_purge.removed });
+  if (!state.me.admin) note += " " + T.purgeAdmin;
+  $("purgeNote").textContent = note;
+}
+$("purge").onchange = async () => {
+  const on = $("purge").checked, n = state.settings.purgeable || 0;
+  if (on && n && !confirm(fill(T.purgeAsk, { n, d: state.settings.purge_days }))) { $("purge").checked = false; return; }
+  try { await api("api/settings", { purge: on }); }
+  catch (err) { say(T["e_" + err.code] || T.e_failed, true); }
+  await refresh();
+};
+
 $("q").placeholder = T.search;
 $("q").oninput = renderTracks;
 $("foot").textContent = T.foot;
@@ -304,7 +411,7 @@ async function refresh() {
     state = await api("api/state");
     if ($("msg").textContent === T.e_net) say("");
   } catch { say(T.e_net, true); }
-  renderJobs(); renderTracks();
+  renderJobs(); renderTracks(); renderHistory(); renderSettings();
   $("foot").textContent = T.foot + (state.engine ? ` (${T.engine} ${state.engine})` : "");
   clearTimeout(pollTimer);
   const busy = state.jobs.some(j => j.state !== "done" && j.state !== "failed");

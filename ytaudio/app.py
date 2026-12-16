@@ -5,12 +5,14 @@
 Paste a YouTube link: the Pi fetches only the audio with yt-dlp (github.com/yt-dlp/yt-dlp, Unlicense), converts it
 with ffmpeg to AAC (.m4a, plays on iPhone and Android) at a low bitrate, and keeps it in <app folder>/library.
 The phone then gets only that small file (about 22-58 MB an hour) instead of the video.
+When the Admin switches the cleanup on, audio added more than 7 days ago is deleted every hour, except
+files marked 📌 Keep.
 
 <app folder> (~/Webapp_PNC/yt-audio on the Pi) holds:
   .env          HUB_SECRET, written by the hub when it registers the app
   venv/         yt-dlp (installed by deploy/ytaudio/install.sh, updated weekly by the yt-audio-update timer)
   library/      <track>.m4a and <track>.jpg
-  ytaudio.db    tracks, jobs and where each person stopped listening
+  ytaudio.db    tracks (📌 keep flag), jobs and their history, listening positions, settings
   work/, cache/ temporary files and yt-dlp's cache
 
 Listens on 127.0.0.1 only and answers only requests that carry the hub's secret; without a secret it refuses
@@ -32,7 +34,7 @@ import sys
 import threading
 import time
 import urllib.request
-from datetime import datetime
+from datetime import datetime, timedelta
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, quote, unquote, urlparse
@@ -54,6 +56,9 @@ TRACK_ID = re.compile(r"[0-9a-f]{12}")
 MAX_JOBS = 20            # waiting or running at the same time
 MAX_BODY = 16 * 1024
 RUNNING = ("fetching", "downloading", "converting")
+PURGE_DAYS = 7           # automatic cleanup (when switched on): audio added more than this many days ago
+HISTORY_DAYS = 180       # "Latest conversions" keeps this long
+HISTORY_SHOWN = 50
 
 
 def now() -> str:
@@ -137,7 +142,13 @@ class Library:
                 detail TEXT, track_id TEXT, created_at TEXT, updated_at TEXT, user TEXT, name TEXT);
             CREATE TABLE IF NOT EXISTS positions (user TEXT NOT NULL, track_id TEXT NOT NULL, pos REAL NOT NULL,
                 updated_at TEXT, PRIMARY KEY (user, track_id));
+            CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT);
             """)
+            # Columns added after the first version
+            for table, column, kind in (("tracks", "keep", "INTEGER DEFAULT 0"), ("jobs", "finished_at", "TEXT"),
+                                        ("jobs", "size", "INTEGER"), ("jobs", "removed", "TEXT")):
+                if column not in {r["name"] for r in c.execute(f"PRAGMA table_info({table})")}:
+                    c.execute(f"ALTER TABLE {table} ADD COLUMN {column} {kind}")
             # Jobs that were running when the app stopped start again
             c.execute(f"UPDATE jobs SET state='queued', progress=0 WHERE state IN {RUNNING}")
 
@@ -161,13 +172,69 @@ class Library:
         return [{"id": r["id"], "video_id": r["video_id"], "quality": r["quality"], "title": r["title"],
                  "channel": r["channel"] or "", "duration": r["duration"] or 0, "size": r["size"] or 0,
                  "added_at": r["added_at"], "added_by": r["added_by"] or "", "added_name": r["added_name"] or "",
-                 "thumb": bool(r["thumb"]), "pos": r["pos"] or 0} for r in rows]
+                 "thumb": bool(r["thumb"]), "keep": bool(r["keep"]), "pos": r["pos"] or 0} for r in rows]
 
     def jobs(self) -> list[dict]:
+        """Jobs waiting, running or failed (finished ones are in history())."""
         with self.conn() as c:
-            rows = c.execute("SELECT * FROM jobs ORDER BY id").fetchall()
+            rows = c.execute("SELECT * FROM jobs WHERE state != 'done' ORDER BY id").fetchall()
         return [{k: r[k] for k in ("id", "video_id", "quality", "state", "progress", "title", "error", "detail",
                                     "track_id", "user", "name")} for r in rows]
+
+    def history(self) -> list[dict]:
+        """The latest finished conversions, newest first, and what became of each file."""
+        with self.conn() as c:
+            rows = c.execute("SELECT j.*, t.id AS still FROM jobs j LEFT JOIN tracks t ON t.id = j.track_id "
+                             "WHERE j.state = 'done' ORDER BY COALESCE(j.finished_at, j.updated_at) DESC, j.id DESC "
+                             "LIMIT ?", (HISTORY_SHOWN,)).fetchall()
+        return [{"id": r["id"], "video_id": r["video_id"], "quality": r["quality"], "title": r["title"] or "",
+                 "created_at": r["created_at"], "finished_at": r["finished_at"] or r["updated_at"],
+                 "size": r["size"] or 0, "name": r["name"] or "", "track_id": r["still"] or "",
+                 "removed": "" if r["still"] else (r["removed"] or "deleted")} for r in rows]
+
+    def setting(self, key: str, default: str = "") -> str:
+        with self.conn() as c:
+            row = c.execute("SELECT value FROM settings WHERE key = ?", (key,)).fetchone()
+        return row["value"] if row else default
+
+    def set_setting(self, key: str, value: str) -> None:
+        with self.conn() as c:
+            c.execute("INSERT INTO settings (key, value) VALUES (?, ?) "
+                      "ON CONFLICT (key) DO UPDATE SET value = excluded.value", (key, value))
+
+    def purge_on(self) -> bool:
+        return self.setting("purge", "0") == "1"
+
+    @staticmethod
+    def purge_cutoff() -> str:
+        return (datetime.now() - timedelta(days=PURGE_DAYS)).isoformat(timespec="seconds")
+
+    def purgeable(self) -> list[str]:
+        """Audio the cleanup would delete now: added more than PURGE_DAYS days ago and not kept."""
+        with self.conn() as c:
+            return [r["id"] for r in c.execute("SELECT id FROM tracks WHERE keep = 0 AND added_at < ?",
+                                               (self.purge_cutoff(),))]
+
+    def purge(self) -> int:
+        """The scheduled cleanup: deletes old audio (when switched on) and forgets old history."""
+        removed = 0
+        if self.purge_on():
+            for tid in self.purgeable():
+                self.delete_track(tid, "purged")
+                removed += 1
+            self.set_setting("last_purge", json.dumps({"at": now(), "removed": removed}))
+        old = (datetime.now() - timedelta(days=HISTORY_DAYS)).isoformat(timespec="seconds")
+        with self.conn() as c:
+            c.execute("DELETE FROM jobs WHERE state = 'done' AND COALESCE(finished_at, updated_at) < ?", (old,))
+        return removed
+
+    def settings(self) -> dict:
+        try:
+            last = json.loads(self.setting("last_purge", "null"))
+        except ValueError:
+            last = None
+        return {"purge": self.purge_on(), "purge_days": PURGE_DAYS, "last_purge": last,
+                "purgeable": len(self.purgeable())}
 
     def track(self, tid: str) -> sqlite3.Row | None:
         with self.conn() as c:
@@ -219,13 +286,17 @@ class Library:
                       (tid, job["video_id"], job["quality"], info["title"], info["channel"], info["duration"], size,
                        now(), job["user"], job["name"], int(thumb)))
 
-    def delete_track(self, tid: str) -> None:
+    def delete_track(self, tid: str, reason: str = "deleted") -> None:
         with self.conn() as c:
             c.execute("DELETE FROM tracks WHERE id = ?", (tid,))
             c.execute("DELETE FROM positions WHERE track_id = ?", (tid,))
-            c.execute("UPDATE jobs SET track_id = NULL WHERE track_id = ?", (tid,))
+            c.execute("UPDATE jobs SET removed = ? WHERE track_id = ?", (reason, tid))
         for path in (self.audio_path(tid), self.thumb_path(tid)):
             path.unlink(missing_ok=True)
+
+    def set_keep(self, tid: str, keep: bool) -> None:
+        with self.conn() as c:
+            c.execute("UPDATE tracks SET keep = ? WHERE id = ?", (int(keep), tid))
 
     def set_position(self, user: str, tid: str, pos: float) -> None:
         with self.conn() as c:
@@ -435,7 +506,8 @@ class Worker:
             with self.lib.conn() as c:
                 tid = c.execute("SELECT id FROM tracks WHERE video_id = ? AND quality = ?",
                                 (vid, job["quality"])).fetchone()["id"]
-        self.lib.update_job(jid, state="done", progress=1, track_id=tid)
+        self.lib.update_job(jid, state="done", progress=1, track_id=tid, finished_at=now(), removed=None,
+                            size=self.lib.audio_path(tid).stat().st_size)
 
     @staticmethod
     def _thumbnail(vid: str, dest: Path) -> bool:
@@ -571,7 +643,8 @@ def make_handler(folder: Path, lib: Library, worker: Worker, dev: bool):
                 user, _, admin = self._user()
                 disk = shutil.disk_usage(folder)
                 return self._json({
-                    "tracks": lib.tracks(user), "jobs": lib.jobs(), "me": {"user": user, "admin": admin},
+                    "tracks": lib.tracks(user), "jobs": lib.jobs(), "history": lib.history(),
+                    "settings": lib.settings(), "me": {"user": user, "admin": admin},
                     "disk": {"free": disk.free, "library": lib.library_bytes()},
                     "engine": worker.version(), "max_hours": worker.max_seconds / 3600,
                 })
@@ -604,6 +677,14 @@ def make_handler(folder: Path, lib: Library, worker: Worker, dev: bool):
                     result = lib.add_job(vid, quality, user, name)
                     worker.wake.set()
                     return self._json(result)
+                if url.path == "/api/settings":
+                    if not admin:
+                        return self._json({"error": "admin_only"}, 403)
+                    if "purge" in body:
+                        lib.set_setting("purge", "1" if body["purge"] is True else "0")
+                        if lib.purge_on():
+                            lib.purge()  # switched on: old audio goes now, not at the next hourly round
+                    return self._json(lib.settings())
                 m = re.fullmatch(r"/api/jobs/(\d+)/(remove|retry)", url.path)
                 if m:
                     job = lib.job(int(m.group(1)))
@@ -617,7 +698,7 @@ def make_handler(folder: Path, lib: Library, worker: Worker, dev: bool):
                     if not worker.cancel(job["id"]):  # a running job is deleted by the worker once stopped
                         lib.delete_job(job["id"])
                     return self._json({"ok": True})
-                m = re.fullmatch(r"/api/tracks/([0-9a-f]{12})/(delete|position)", url.path)
+                m = re.fullmatch(r"/api/tracks/([0-9a-f]{12})/(delete|position|keep)", url.path)
                 if m:
                     row = lib.track(m.group(1))
                     if not row:
@@ -629,6 +710,9 @@ def make_handler(folder: Path, lib: Library, worker: Worker, dev: bool):
                         return self._json({"ok": True})
                     if not (admin or (user and user == row["added_by"])):
                         return self._json({"error": "not_yours"}, 403)
+                    if m.group(2) == "keep":
+                        lib.set_keep(row["id"], body.get("keep") is True)
+                        return self._json({"ok": True, "keep": body.get("keep") is True})
                     lib.delete_track(row["id"])
                     return self._json({"ok": True})
             except ValueError as err:
@@ -639,6 +723,19 @@ def make_handler(folder: Path, lib: Library, worker: Worker, dev: bool):
             pass
 
     return Handler
+
+
+def purge_loop(lib: Library, every: float = 3600) -> None:
+    """The scheduled cleanup, every hour (and soon after start)."""
+    time.sleep(60)
+    while True:
+        try:
+            removed = lib.purge()
+            if removed:
+                print(f"Cleanup: deleted {removed} audio older than {PURGE_DAYS} days", flush=True)
+        except (OSError, sqlite3.Error) as err:
+            print(f"Cleanup failed: {err}", flush=True)
+        time.sleep(every)
 
 
 def main(argv: list[str]) -> None:
@@ -653,6 +750,7 @@ def main(argv: list[str]) -> None:
                     max_hours=float(os.environ.get("YTA_MAX_HOURS") or 6),
                     min_free_mb=int(os.environ.get("YTA_MIN_FREE_MB") or 1500))
     worker.start()
+    threading.Thread(target=purge_loop, args=(lib,), daemon=True, name="ytaudio-purge").start()
     server = ThreadingHTTPServer(("127.0.0.1", port), make_handler(folder, lib, worker, "--dev" in argv))
     server.daemon_threads = True
     print(f"YT Audio on http://127.0.0.1:{port}, library in {lib.dir}", flush=True)

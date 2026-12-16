@@ -150,7 +150,7 @@ def test_everything():
                                                      "quality": "voice"})[2])
         assert again.get("job") == res["job"] or "exists" in again
         s = wait_jobs(base)
-        assert [j["state"] for j in s["jobs"]] == ["done"], s["jobs"]
+        assert s["jobs"] == [] and [h["video_id"] for h in s["history"]] == ["dQw4w9WgXcQ"], s["jobs"]
         assert len(s["tracks"]) == 1
         t = s["tracks"][0]
         assert t["title"] == "Talk <b>dQw4w9WgXcQ</b>" and t["channel"] == "Chan" and t["duration"] == 125
@@ -206,7 +206,91 @@ def test_everything():
         server.shutdown()
 
 
+def test_cleanup_keep_history():
+    tmp = Path(tempfile.mkdtemp(prefix="ytaudio-"))
+    # A database made by the first version (no keep / history columns) is upgraded in place
+    import sqlite3
+    old = tmp / "app" / "ytaudio.db"
+    old.parent.mkdir()
+    conn = sqlite3.connect(old)
+    conn.executescript("""CREATE TABLE tracks (id TEXT PRIMARY KEY, video_id TEXT NOT NULL, quality TEXT NOT NULL,
+        title TEXT NOT NULL, channel TEXT, duration REAL, size INTEGER, added_at TEXT, added_by TEXT, added_name TEXT,
+        thumb INTEGER DEFAULT 0, UNIQUE (video_id, quality));
+        CREATE TABLE jobs (id INTEGER PRIMARY KEY AUTOINCREMENT, video_id TEXT NOT NULL, quality TEXT NOT NULL,
+        state TEXT NOT NULL, progress REAL DEFAULT 0, title TEXT, error TEXT, detail TEXT, track_id TEXT,
+        created_at TEXT, updated_at TEXT, user TEXT, name TEXT);""")
+    conn.close()
+    (tmp / "ytdlp.py").write_text(FAKE_YTDLP)
+    (tmp / "ffmpeg.py").write_text(FAKE_FFMPEG)
+    folder = tmp / "app"
+    (folder / ".env").write_text("HUB_SECRET=s3cret\n")
+    lib = app.Library(folder)
+    worker = app.Worker(lib, [sys.executable, str(tmp / "ytdlp.py")], [sys.executable, str(tmp / "ffmpeg.py")],
+                        js_runtime="", min_free_mb=1, thumbs=False)
+    worker.start()
+    server = ThreadingHTTPServer(("127.0.0.1", 0), app.make_handler(folder, lib, worker, False))
+    server.daemon_threads = True
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    base = f"http://127.0.0.1:{server.server_address[1]}"
+    try:
+        for vid in ("aaaaaaaaaaa", "bbbbbbbbbbb", "ccccccccccc", "ddddddddddd"):
+            call(base + "/api/add", {"url": vid})
+        s = wait_jobs(base)
+        assert s["jobs"] == [] and len(s["tracks"]) == 4
+        ids = {t["video_id"]: t["id"] for t in s["tracks"]}
+        assert all(not t["keep"] for t in s["tracks"])
+
+        # Latest conversions, newest first, with size and who
+        h = s["history"]
+        assert [x["video_id"] for x in h] == ["ddddddddddd", "ccccccccccc", "bbbbbbbbbbb", "aaaaaaaaaaa"]
+        assert all(x["track_id"] and x["size"] == 10240 and x["name"] == "Ann" and x["removed"] == "" for x in h)
+
+        # Keep: only whoever added it, or the Admin
+        assert call(base + f"/api/tracks/{ids['aaaaaaaaaaa']}/keep", {"keep": True}, user="222")[0] == 403
+        assert json.loads(call(base + f"/api/tracks/{ids['aaaaaaaaaaa']}/keep", {"keep": True})[2])["keep"] is True
+        assert {t["video_id"]: t["keep"] for t in state(base)["tracks"]}["aaaaaaaaaaa"] is True
+
+        # Three of them are 8 days old (one kept), one is new
+        week_ago = (app.datetime.now() - app.timedelta(days=8)).isoformat(timespec="seconds")
+        with lib.conn() as c:
+            c.execute("UPDATE tracks SET added_at = ? WHERE video_id != 'ddddddddddd'", (week_ago,))
+        settings = state(base)["settings"]
+        assert settings == {"purge": False, "purge_days": 7, "last_purge": None, "purgeable": 2}
+
+        # Off: the hourly round deletes nothing
+        assert lib.purge() == 0 and len(state(base)["tracks"]) == 4
+
+        # Only the Admin switches it on; switching it on cleans up straight away
+        status, _, body = call(base + "/api/settings", {"purge": True})
+        assert status == 403 and json.loads(body)["error"] == "admin_only"
+        settings = json.loads(call(base + "/api/settings", {"purge": True}, admin=True)[2])
+        assert settings["purge"] is True and settings["purgeable"] == 0 and settings["last_purge"]["removed"] == 2
+        left = {t["video_id"] for t in state(base)["tracks"]}
+        assert left == {"aaaaaaaaaaa", "ddddddddddd"}, left
+        assert not (folder / "library" / f"{ids['bbbbbbbbbbb']}.m4a").exists()
+
+        # A file deleted by hand, and the history says what happened to each
+        call(base + f"/api/tracks/{ids['ddddddddddd']}/delete", {})
+        h = {x["video_id"]: x for x in state(base)["history"]}
+        assert h["bbbbbbbbbbb"]["removed"] == "purged" and h["ccccccccccc"]["removed"] == "purged"
+        assert h["ddddddddddd"]["removed"] == "deleted" and h["ddddddddddd"]["track_id"] == ""
+        assert h["aaaaaaaaaaa"]["removed"] == "" and h["aaaaaaaaaaa"]["track_id"] == ids["aaaaaaaaaaa"]
+
+        # Un-keep: the next round deletes it; switched off again, nothing more goes
+        call(base + f"/api/tracks/{ids['aaaaaaaaaaa']}/keep", {"keep": False})
+        assert lib.purge() == 1 and state(base)["tracks"] == []
+        assert json.loads(call(base + "/api/settings", {"purge": False}, admin=True)[2])["purge"] is False
+
+        # Converting the same video again after it was purged works, and is a new history line
+        call(base + "/api/add", {"url": "bbbbbbbbbbb"})
+        s = wait_jobs(base)
+        assert len(s["tracks"]) == 1 and s["history"][0]["video_id"] == "bbbbbbbbbbb" and s["history"][0]["track_id"]
+    finally:
+        server.shutdown()
+
+
 if __name__ == "__main__":
     test_video_id()
     test_everything()
+    test_cleanup_keep_history()
     print("ALL OK")

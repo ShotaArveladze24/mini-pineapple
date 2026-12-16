@@ -18,6 +18,23 @@ them in the browser. The phone downloads only the audio file, not the video, so 
    - **It remembers where each person stopped**, on every device, and finished tracks show ✓ Played.
 4. **⬇ Save** downloads the .m4a file, for example on Wi-Fi, to listen offline in the phone's Files app.
    **🗑 Delete** removes it from the Pi. Only the person who added it, or the Admin, can delete it.
+5. **Latest conversions**, below the library, lists the last 50 conversions, newest first. Each shows when it
+   finished, the quality, the size, who added it, and what became of the file: **▶ In library** (tap to play),
+   **🗑 Deleted** or **🧹 Deleted automatically**. Lines older than 180 days are forgotten.
+
+## Automatic cleanup and 📌 Keep
+
+In **Settings**, at the bottom of the page, the Admin can switch on **Automatically delete audio older than 7
+days**. It is off at first, and others see the setting but cannot change it.
+
+- When it is on, the Pi checks every hour and deletes audio **added** more than 7 days ago. Switching it on
+  deletes the files that are already that old straight away, after the page asks for confirmation and says how
+  many files will go.
+- **📌 Keep** on a file excludes it from the cleanup. Tap it again to un-keep. The person who added the file, or
+  the Admin, can set it.
+- While the cleanup is on, each file shows when it will be deleted ("🧹 deleted on 23 Dec"), and kept files show
+  "📌 kept". The setting also shows the last cleanup and how many files it deleted.
+- Files are only ever deleted by the cleanup or with 🗑 Delete. Switching the cleanup off stops it straight away.
 
 Files never change once made, so the browser may keep them: listening again usually costs no data. Everyone with
 access shares one library, and listening positions are kept per person. The page is in Italian or English,
@@ -54,7 +71,7 @@ apart from content whose owner permits it.
 | `.env` | `HUB_SECRET`, written by the hub |
 | `venv/` | yt-dlp |
 | `library/<track>.m4a`, `.jpg` | the audio files and their small pictures |
-| `ytaudio.db` | tracks, jobs and listening positions (SQLite) |
+| `ytaudio.db` | tracks (with the 📌 Keep flag), jobs and their history, listening positions, settings (SQLite) |
 | `work/`, `cache/` | temporary files of the running job and yt-dlp's cache |
 
 ## Access
