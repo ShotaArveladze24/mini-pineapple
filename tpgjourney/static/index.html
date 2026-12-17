@@ -34,6 +34,7 @@
   .meta { color:var(--muted); font-size:.82rem; display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
   .badge { display:inline-grid; place-items:center; min-width:34px; height:26px; padding:0 6px; border-radius:7px; color:#fff; font-weight:800; font-size:.9rem; background:var(--other); flex:none; }
   .badge.B { background:var(--bus); } .badge.T { background:var(--tram); }
+  .badge.walk { background:transparent; color:var(--ink); border:1.5px dashed var(--line); }
   .plat { display:inline-grid; place-items:center; min-width:26px; height:22px; padding:0 5px; border-radius:6px; border:1.5px solid currentColor; font-weight:700; font-size:.78rem; }
   .plat.changed { color:var(--late); }
   .best { background:var(--best); border-color:var(--best-line); }
@@ -50,6 +51,11 @@
   .opt .lines .badge { min-width:28px; height:22px; font-size:.8rem; }
   .tag { font-size:.72rem; font-weight:700; padding:1px 6px; border-radius:6px; background:var(--chip); }
   .tag.best { background:var(--best-line); color:#1a1300; }
+  .tag.via { font-weight:600; }
+  .check { display:flex; gap:8px; align-items:flex-start; margin:10px 0 0; font-size:.9rem; cursor:pointer; }
+  .check input { margin-top:3px; }
+  .hint2 { color:var(--muted); font-size:.82rem; margin:2px 0 4px; }
+  .linkbtn { margin-top:8px; }
   .dep { display:grid; grid-template-columns:auto 1fr auto; gap:2px 10px; align-items:center; padding:8px 0; border-top:1px solid var(--line); }
   .dep:first-of-type { border-top:0; }
   .dep .to { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
@@ -75,17 +81,6 @@
   .linepick button { display:flex; gap:6px; align-items:center; padding:4px 8px 4px 4px; border-radius:9px; font-size:.82rem; }
   .linepick button.on { outline:2.5px solid var(--accent); outline-offset:-1px; }
   .linepick .hint { font-size:.8rem; color:var(--muted); }
-  .point.via { border-left:3px solid var(--line); padding-left:10px; margin:10px 0; }
-  .point .stop + .stop label { color:var(--accent); }
-  .point .addalt { margin:2px 0 4px; }
-  .rt { display:grid; grid-template-columns:1fr auto; gap:2px 10px; align-items:center; padding:9px 0; border-top:1px solid var(--line); }
-  .rt:first-child { border-top:0; }
-  .rt .via { font-weight:650; overflow-wrap:anywhere; }
-  .rt .times { font-weight:700; font-variant-numeric:tabular-nums; text-align:right; }
-  .rt .sub { grid-column:1 / -1; display:flex; gap:4px; flex-wrap:wrap; align-items:center; color:var(--muted); font-size:.8rem; }
-  .rt .sub .badge { min-width:28px; height:22px; font-size:.8rem; }
-  .rt.none { opacity:.55; }
-  .viatxt { font-size:.78rem; color:var(--muted); }
   .grid2 { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
   .grid2 label { font-size:.78rem; color:var(--muted); font-weight:600; display:block; margin-bottom:3px; }
   .grid2 input { width:100%; }
@@ -109,6 +104,12 @@
       <div class="stop"><label for="edName" data-t="name"></label><div class="row"><input id="edName" maxlength="80" autocomplete="off"></div></div>
       <div id="edStops"></div>
       <button class="small" id="addVia" type="button"></button>
+      <h2 data-t="jNodes"></h2>
+      <div class="hint2" data-t="jNodesHint"></div>
+      <div id="edNodes"></div>
+      <button class="small" id="addNode" type="button"></button>
+      <label class="check"><input type="checkbox" id="edCommon"><span id="edCommonTxt"></span></label>
+      <label class="check"><input type="checkbox" id="edAuto"><span data-t="autoSaved"></span></label>
       <div class="grid2" style="margin-top:10px">
         <div><label for="edWalk" data-t="walk"></label><input id="edWalk" type="number" min="0" max="60" inputmode="numeric"></div>
         <div><label for="edTransfer" data-t="transfer"></label><input id="edTransfer" type="number" min="0" max="30" inputmode="numeric"></div>
@@ -123,6 +124,20 @@
     </div>
   </section>
 
+  <section id="nodesEd" hidden>
+    <div class="card">
+      <h2 style="margin-top:0" data-t="nodesTitle"></h2>
+      <div class="hint2" data-t="nodesHint"></div>
+      <div id="ndList"></div>
+      <button class="small" id="ndAdd" type="button"></button>
+      <div class="err" id="ndErr" hidden></div>
+      <div class="actions">
+        <button class="primary" id="ndSave" type="button"></button>
+        <button id="ndCancel" type="button"></button>
+      </div>
+    </div>
+  </section>
+
   <div class="foot" id="foot"></div>
 </div>
 
@@ -131,9 +146,7 @@
 const IT = (navigator.language || "it").toLowerCase().startsWith("it");
 const T = IT ? {
   newJ: "＋ Nuovo percorso", edit: "✏️ Modifica", name: "Nome (facoltativo)", walk: "Minuti a piedi fino alla prima fermata", transfer: "Minuti minimi per cambiare",
-  from: "Partenza", via: "Cambio a", to: "Arrivo", orVia: "Oppure cambio a", addAlt: "＋ Fermata di cambio alternativa",
-  routes: "Percorsi a confronto", viaStop: "via {stop}", noConn: "nessun collegamento", laterBy: "+{n} min", bestTag: "★ migliore",
-  e_alts: "Al massimo 2 alternative per ogni fermata di cambio.", addVia: "＋ Aggiungi una fermata di cambio", remove: "Togli",
+  from: "Partenza", via: "Cambio a", to: "Arrivo", addVia: "＋ Aggiungi una fermata di cambio", remove: "Togli",
   save: "Salva", cancel: "Annulla", reverse: "⇄ Percorso di ritorno", del: "🗑 Elimina", delAsk: "Eliminare questo percorso?",
   newTitle: "Nuovo percorso", editTitle: "Modifica percorso", search: "Cerca fermata…", lines: "Linee verso {next} (nessuna scelta = tutte):",
   noLines: "Nessuna linea va da qui a {next} nei prossimi 100 minuti.", pickStops: "Scegli le fermate dall'elenco.",
@@ -145,12 +158,19 @@ const T = IT ? {
   emptyAll: "Crea il tuo primo percorso: partenza, fermate di cambio e arrivo, con le linee che usi.",
   updated: "aggiornato {t}", refresh: "↻", e_upstream: "Il servizio orari non risponde: riprovo tra poco.", e_net: "Il Pi non risponde.",
   e_stops: "Scegli ogni fermata dall'elenco.", e_same_stop: "Due fermate di fila sono uguali.", e_minutes: "Minuti non validi.", e_too_many: "Troppi percorsi salvati.",
+  nodesBtn: "📍 Nodi", nodesTitle: "Nodi di cambio (per tutti i percorsi)",
+  nodesHint: "Fermate dove potresti cambiare. Ogni percorso le prova, anche due di fila: le usa solo se portano a un collegamento migliore, altrimenti le ignora.",
+  node: "Nodo", addNode: "＋ Aggiungi un nodo", jNodes: "Nodi facoltativi", jNodesHint: "Come i nodi comuni, ma solo per questo percorso: usati solo se aiutano.",
+  useCommon: "Usa anche i miei nodi comuni ({n})", autoSaved: "🤖 Calcola sempre anche in automatico (pianificatore svizzero, tutte le linee)",
+  autoOnce: "🤖 Calcola in automatico", autoOn: "🤖 Automatico attivo · spegni", autoAlways: "🤖 calcolo automatico sempre attivo",
+  autoErr: "Il calcolo automatico non risponde ora.", autoTag: "🤖 automatico", viaNodes: "via {stops}", nodesUsed: "📍 Nodi provati: {list}",
+  withoutNodes: "Senza nodi: {dep} → {arr} (+{n} min)", withLines: "Con le tue linee: {dep} → {arr} (+{n} min)",
+  nodeLines: "Linee che prendi qui (nessuna scelta = tutte):", linesNodes: "Linee che prendi qui, verso {next} o i nodi (nessuna scelta = tutte):",
+  walkStep: "a piedi fino a {stop}", e_nodes: "Troppi nodi.", e_lines: "Troppe linee.",
   all: "tutte le linee", foot: "Orari in tempo reale TPG dalla piattaforma svizzera dei dati aperti (transport.opendata.ch). Aggiornati ogni 30 secondi.",
 } : {
   newJ: "＋ New journey", edit: "✏️ Edit", name: "Name (optional)", walk: "Minutes walking to the first stop", transfer: "Minimum minutes to change",
-  from: "From", via: "Change at", to: "To", orVia: "Or change at", addAlt: "＋ Alternative stop to change at",
-  routes: "Routes compared", viaStop: "via {stop}", noConn: "no connection", laterBy: "+{n} min", bestTag: "★ best",
-  e_alts: "At most 2 alternatives for each stop where you change.", addVia: "＋ Add a stop where you change", remove: "Remove",
+  from: "From", via: "Change at", to: "To", addVia: "＋ Add a stop where you change", remove: "Remove",
   save: "Save", cancel: "Cancel", reverse: "⇄ Return journey", del: "🗑 Delete", delAsk: "Delete this journey?",
   newTitle: "New journey", editTitle: "Edit journey", search: "Search a stop…", lines: "Lines towards {next} (none chosen = all):",
   noLines: "No line goes from here to {next} in the next 100 minutes.", pickStops: "Pick the stops from the list.",
@@ -162,6 +182,15 @@ const T = IT ? {
   emptyAll: "Create your first journey: start, the stops where you change, and destination, with the lines you use.",
   updated: "updated {t}", refresh: "↻", e_upstream: "The timetable service is not answering: trying again shortly.", e_net: "The Pi does not answer.",
   e_stops: "Pick every stop from the list.", e_same_stop: "Two stops in a row are the same.", e_minutes: "Invalid minutes.", e_too_many: "Too many saved journeys.",
+  nodesBtn: "📍 Nodes", nodesTitle: "Change nodes (for all journeys)",
+  nodesHint: "Stops where you might change. Every journey tries them, two in a row too: they are used only when they lead to a better connection, otherwise ignored.",
+  node: "Node", addNode: "＋ Add a node", jNodes: "Optional nodes", jNodesHint: "Like the common nodes, but for this journey only: used only when they help.",
+  useCommon: "Also use my common nodes ({n})", autoSaved: "🤖 Always also calculate automatically (Swiss route planner, all lines)",
+  autoOnce: "🤖 Calculate automatically", autoOn: "🤖 Automatic on · turn off", autoAlways: "🤖 automatic calculation always on",
+  autoErr: "The automatic calculation is not answering now.", autoTag: "🤖 automatic", viaNodes: "via {stops}", nodesUsed: "📍 Nodes tried: {list}",
+  withoutNodes: "Without nodes: {dep} → {arr} (+{n} min)", withLines: "With your lines: {dep} → {arr} (+{n} min)",
+  nodeLines: "Lines you take here (none chosen = all):", linesNodes: "Lines you take here, towards {next} or the nodes (none chosen = all):",
+  walkStep: "walk to {stop}", e_nodes: "Too many nodes.", e_lines: "Too many lines.",
   all: "all lines", foot: "Live TPG times from the Swiss open data platform (transport.opendata.ch). Updated every 30 seconds.",
 };
 if (!IT) document.documentElement.lang = "en";
@@ -184,26 +213,28 @@ async function api(path, body) {
   return data;
 }
 
-function badge(line, category) { return el("span", "badge " + (category || ""), line); }
+function badge(line, category) { return category === "walk" ? el("span", "badge walk", "🚶") : el("span", "badge " + (category || ""), line); }
 function plat(p, changed) { const s = el("span", "plat" + (changed ? " changed" : ""), p || "?"); s.title = T.platform + (changed ? " · " + T.platChanged : ""); return s; }
 function delayText(n) { return n > 0 ? el("span", "late", fill(T.late, { n })) : n < 0 ? el("span", "ontime", fill(T.early, { n })) : null; }
 
 // ---------------------------------------------------------------- journeys list
-let journeys = [], current = store.get("current", null), timer = null, editing = null;
+let journeys = [], current = store.get("current", null), timer = null, editing = null, commonNodes = [], autoOnce = false;
+const editorsOpen = () => !$("editor").hidden || !$("nodesEd").hidden;
 
 function renderChips() {
   const box = $("journeys"); box.textContent = "";
   for (const j of journeys) {
     const b = el("button", j.id === current ? "on" : "", j.name);
-    b.onclick = () => { current = j.id; store.set("current", current); renderChips(); load(); };
+    b.onclick = () => { if (current !== j.id) autoOnce = false; current = j.id; store.set("current", current); renderChips(); load(); };
     box.append(b);
   }
   const add = el("button", "", T.newJ); add.onclick = () => openEditor(null); box.append(add);
   if (current) { const ed = el("button", "", T.edit); ed.onclick = () => openEditor(journeys.find(j => j.id === current)); box.append(ed); }
+  const nd = el("button", "", T.nodesBtn + (commonNodes.length ? ` (${commonNodes.length})` : "")); nd.onclick = openNodes; box.append(nd);
 }
 
 async function loadJourneys() {
-  try { journeys = (await api("api/journeys")).journeys; } catch (e) { $("view").textContent = T["e_" + e.code] || T.e_net; return; }
+  try { const r = await api("api/journeys"); journeys = r.journeys; commonNodes = r.nodes || []; } catch (e) { $("view").textContent = T["e_" + e.code] || T.e_net; return; }
   if (!journeys.some(j => j.id === current)) current = journeys[0] ? journeys[0].id : null;
   store.set("current", current);
   renderChips();
@@ -214,10 +245,10 @@ async function loadJourneys() {
 // ---------------------------------------------------------------- plan view
 async function load() {
   clearTimeout(timer);
-  if (!current || !$("editor").hidden) return;
+  if (!current || editorsOpen()) return;
   const view = $("view");
   try {
-    const p = await api(`api/journeys/${current}/plan`);
+    const p = await api(`api/journeys/${current}/plan${autoOnce ? "?auto=1" : ""}`);
     render(p);
     $("updated").textContent = fill(T.updated, { t: new Date().toLocaleTimeString(IT ? "it-CH" : "en-GB") });
   } catch (e) {
@@ -232,12 +263,18 @@ async function load() {
 function stepsList(opt, stops) {
   const ul = el("ul", "steps");
   opt.steps.forEach((s, i) => {
-    if (i) {
+    if (i && !s.walk && s.wait != null) {
       const w = el("li"); const txt = el("div", "wait", s.stay_on ? fill(T.stay, { stop: short(s.from) }) : fill(T.change, { stop: short(s.from), n: s.wait }));
       w.append(txt); ul.append(w);
     }
     const li = el("li");
     li.append(badge(s.line, s.category));
+    if (s.walk) {
+      const body = el("div");
+      body.append(el("div", "route", fill(T.walkStep, { stop: short(s.to_stop) })));
+      body.append(el("div", "meta", `${s.minutes ?? "?"} ${T.min} · ${hm(s.dep)} → ${hm(s.arr)}`));
+      li.append(body); ul.append(li); return;
+    }
     const body = el("div");
     const top = el("div", "route"); top.append(`${hm(s.dep)} ${short(s.from)} `);
     const d = delayText(s.delay); if (d) top.append(d);
@@ -255,13 +292,18 @@ function render(p) {
   const stops = p.stops;
   // route summary
   const sum = el("div", "card");
-  const pointNames = s => [s, ...(s.alts || [])].map(x => short(x.name)).join(" / ");
-  const hasAlts = stops.some(s => (s.alts || []).length);
-  sum.append(el("div", "route", stops.map(pointNames).join(" → ")));
+  sum.append(el("div", "route", stops.map(s => short(s.name)).join(" → ")));
   const legs = el("div", "meta");
-  const stations = stops.slice(0, -1).flatMap(s => [s, ...(s.alts || [])]);
-  stations.forEach((s, i) => { legs.append(`${short(s.name)}: ${s.lines.length ? s.lines.join(", ") : T.all}`); if (i < stations.length - 1) legs.append(" · "); });
+  stops.slice(0, -1).forEach((s, i) => { legs.append(`${short(s.name)}: ${s.lines.length ? s.lines.join(", ") : T.all}`); if (i < stops.length - 2) legs.append(" · "); });
   sum.append(legs);
+  if (p.nodes && p.nodes.length) sum.append(el("div", "meta", fill(T.nodesUsed, { list: p.nodes.map(n => short(n.name)).join(", ") })));
+  if (p.auto_saved) sum.append(el("div", "meta", T.autoAlways));
+  else {
+    const ab = el("button", "small linkbtn" + (autoOnce ? " primary" : ""), autoOnce ? T.autoOn : T.autoOnce); ab.type = "button";
+    ab.onclick = () => { autoOnce = !autoOnce; load(); };
+    sum.append(ab);
+  }
+  if (p.auto_error) sum.append(el("div", "err", T.autoErr));
   view.append(sum);
 
   // best option and the others
@@ -276,31 +318,24 @@ function render(p) {
     m.append(`${best.minutes} ${T.min}`);
     const walk = new Date(best.dep) - new Date(best.leave);
     if (walk > 0) m.append(` · ${fill(T.leave, { t: hm(best.leave) })} (${fill(T.walkTo, { n: Math.round(walk / 60000) })})`);
-    if (hasAlts && best.via.length) m.append(` · ${fill(T.viaStop, { stop: best.via.map(short).join(" › ") })}`);
-    left.append(m); row.append(left);
+    left.append(m);
+    const how = el("div", "meta");
+    if (best.via && best.via.length) how.append(el("span", "tag via", "📍 " + fill(T.viaNodes, { stops: best.via.map(short).join(", ") })));
+    if (best.auto) how.append(el("span", "tag", T.autoTag));
+    if (how.childNodes.length) left.append(how);
+    if (p.without_nodes) {
+      const w = p.without_nodes;
+      const viaBest = best.via && best.via.length;
+      left.append(el("div", "meta", fill(viaBest ? T.withoutNodes : T.withLines, { dep: hm(w.dep), arr: hm(w.arr), n: w.later_by })
+        + (!viaBest && w.via && w.via.length ? " · 📍 " + w.via.map(short).join(", ") : "")));
+    }
+    row.append(left);
     const mins = Math.max(0, Math.round((new Date(best.leave) - Date.now()) / 60000));
     row.append(el("div", "big", mins ? fill(T.inMin, { n: mins }) : T.now));
     c.append(row, stepsList(best, stops));
     view.append(c);
   } else {
     view.append(el("div", "card empty", T.noWay));
-  }
-  if ((p.routes || []).length) {
-    view.append(el("h2", "", T.routes));
-    const c = el("div", "card");
-    for (const r of p.routes) {
-      const row = el("div", "rt" + (r.arr ? "" : " none"));
-      row.append(el("span", "via", fill(T.viaStop, { stop: r.via.map(short).join(" › ") })));
-      row.append(el("span", "times", r.arr ? `${hm(r.dep)} → ${hm(r.arr)}` : T.noConn));
-      const sub = el("div", "sub");
-      r.lines.forEach((l, i) => { if (i) sub.append(el("span", "", "›")); sub.append(badge(l.line, l.category)); });
-      if (r.arr) sub.append(` ${r.minutes} ${T.min}`);
-      if (r.best) sub.append(el("span", "tag best", T.bestTag));
-      else if (r.later_by != null) sub.append(el("span", "tag", fill(T.laterBy, { n: r.later_by })));
-      row.append(sub);
-      c.append(row);
-    }
-    view.append(c);
   }
   if (p.options.length > 1) {
     view.append(el("h2", "", T.options));
@@ -310,9 +345,10 @@ function render(p) {
       row.append(el("span", "times", `${hm(o.dep)} → ${hm(o.arr)}`));
       const ls = el("span", "lines");
       o.steps.forEach((s, i) => { if (i) ls.append(el("span", "muted", "›")); ls.append(badge(s.line, s.category)); });
+      if (o.via && o.via.length) ls.append(el("span", "tag via", "📍 " + o.via.map(short).join(", ")));
+      if (o.auto) ls.append(el("span", "tag", "🤖"));
       if (o.best) ls.append(el("span", "tag best", "★"));
       if (o.fastest) ls.append(el("span", "tag", T.fastest));
-      if (hasAlts && o.via.length) ls.append(el("span", "viatxt", fill(T.viaStop, { stop: o.via.map(short).join(" › ") })));
       row.append(ls, el("span", "muted", `${o.minutes} ${T.min}`));
       const detail = stepsList(o, stops); detail.hidden = true; detail.style.gridColumn = "1 / -1";
       row.append(detail);
@@ -322,13 +358,14 @@ function render(p) {
     view.append(c);
   }
 
-  // next departures at each station (a change point with alternatives has several)
-  p.departures.forEach(row => row.forEach(st => {
-    const towards = st.towards.map(short).join(" / ");
-    view.append(el("h2", "", `${fill(T.depsAt, { stop: short(st.name) })} · ${fill(T.towards, { stop: towards })}`));
+  // next departures at each stop, then at the nodes the options change at
+  const panels = p.departures.map((deps, i) => ({ here: stops[i], next: stops[i + 1], deps }))
+    .concat((p.node_departures || []).map(n => ({ here: n.stop, next: n.next, deps: n.deps, node: true })));
+  panels.forEach(({ here, next, deps, node }) => {
+    view.append(el("h2", "", `${node ? "📍 " : ""}${fill(T.depsAt, { stop: short(here.name) })} · ${fill(T.towards, { stop: short(next.name) })}`));
     const c = el("div", "card");
-    if (!st.departures.length) c.append(el("div", "empty", fill(T.none, { stop: towards })));
-    for (const d of st.departures) {
+    if (!deps.length) c.append(el("div", "empty", fill(T.none, { stop: short(next.name) })));
+    for (const d of deps) {
       const row = el("div", "dep" + (d.catchable ? "" : " gone"));
       row.append(badge(d.line, d.category), el("span", "to", short(d.to)));
       const when = el("span", "when");
@@ -337,22 +374,21 @@ function render(p) {
       row.append(when);
       const sub = el("div", "sub");
       sub.append(plat(d.platform, d.platform_changed));
-      sub.append(el("span", "", d.in_min ? fill(T.inMin, { n: d.in_min }) : T.now));
+      sub.append(d.in_min ? fill(T.inMin, { n: d.in_min }) : T.now);
       const dl = delayText(d.delay); if (dl) sub.append(dl);
-      if (d.arr_next) sub.append(el("span", "", `→ ${fill(T.arrAt, { stop: short(d.next_name), t: hm(d.arr_next) })}`));
-      if (!d.catchable) sub.append(el("span", "", T.tooSoon));
+      if (d.arr_next) sub.append(`→ ${fill(T.arrAt, { stop: short(next.name), t: hm(d.arr_next) })}`);
+      if (!d.catchable) sub.append(T.tooSoon);
       row.append(sub);
       c.append(row);
     }
     view.append(c);
-  }));
+  });
 }
 
 // ---------------------------------------------------------------- editor
-const edPoints = () => [...$("edStops").querySelectorAll(".point")];
-const boxesOf = pt => [...pt.querySelectorAll(":scope > .stop")];
+const edStops = () => [...$("edStops").querySelectorAll(".stop")];
 
-function stopField(kind, value, onRemove) {
+function stopField(kind, value, canRemove) {  // kind: from / via / to (journey stops) or node
   const box = el("div", "stop");
   box.dataset.id = value ? value.id : ""; box.dataset.name = value ? value.name : "";
   box.dataset.lines = JSON.stringify(value ? value.lines || [] : []);
@@ -360,7 +396,7 @@ function stopField(kind, value, onRemove) {
   const row = el("div", "row");
   const input = el("input"); input.placeholder = T.search; input.autocomplete = "off"; input.value = value ? value.name : "";
   row.append(input);
-  if (onRemove) { const rm = el("button", "small", T.remove); rm.type = "button"; rm.onclick = () => { onRemove(box); refreshLines(); }; row.append(rm); }
+  if (canRemove) { const rm = el("button", "small", T.remove); rm.type = "button"; rm.onclick = () => { box.remove(); refreshLines(); refreshNodeLines(); }; row.append(rm); }
   box.append(row);
   const sugg = el("div", "sugg"); sugg.hidden = true; box.append(sugg);
   box.append(el("div", "linepick"));
@@ -375,7 +411,7 @@ function stopField(kind, value, onRemove) {
       sugg.textContent = "";
       for (const s of list) {
         const b = el("button", "", s.name); b.type = "button";
-        b.onclick = () => { box.dataset.id = s.id; box.dataset.name = s.name; box.dataset.lines = "[]"; input.value = s.name; sugg.hidden = true; refreshLines(); };
+        b.onclick = () => { box.dataset.id = s.id; box.dataset.name = s.name; box.dataset.lines = "[]"; input.value = s.name; sugg.hidden = true; refreshLines(); refreshNodeLines(); };
         sugg.append(b);
       }
       sugg.hidden = !list.length;
@@ -385,65 +421,58 @@ function stopField(kind, value, onRemove) {
   return box;
 }
 
-// A point of the journey: one station, or (where you change) a station and up to 2 alternatives
-function pointField(kind, value) {
-  const pt = el("div", "point" + (kind === "via" ? " via" : ""));
-  // removing the main station of a change point keeps its alternatives (the next one takes its place)
-  pt.append(stopField(kind, value, kind === "via" ? box => (boxesOf(pt).length > 1 ? box.remove() : pt.remove()) : null));
-  const add = el("button", "small addalt", T.addAlt); add.type = "button";
-  const addAlt = v => add.before(stopField("orVia", v, b => b.remove()));
-  add.onclick = () => { addAlt(null); refreshLines(); };
-  pt.append(add);
-  for (const a of (value && value.alts) || []) addAlt(a);
-  return pt;
-}
-
 function relabel() {
-  const all = edPoints();
-  all.forEach((pt, i) => {
-    const middle = i > 0 && i < all.length - 1;
-    pt.classList.toggle("via", middle);
-    boxesOf(pt).forEach((b, k) => { b.querySelector("label").textContent = k ? T.orVia : i === 0 ? T.from : i === all.length - 1 ? T.to : T.via; });
-    pt.querySelector(".addalt").hidden = !middle || boxesOf(pt).length >= 3;
-  });
+  const all = edStops();
+  all.forEach((b, i) => { b.querySelector("label").textContent = i === 0 ? T.from : i === all.length - 1 ? T.to : T.via; });
   $("addVia").hidden = all.length >= 5;
 }
 
+const edNodes = () => [...$("edNodes").querySelectorAll(".stop")];
+const boxStop = b => ({ id: b.dataset.id, name: b.dataset.name, lines: JSON.parse(b.dataset.lines || "[]") });
+// the nodes a journey being edited would try: its own and (when ticked) the common ones
+const editorNodeIds = () => [...new Set(edNodes().map(b => b.dataset.id).filter(Boolean)
+  .concat($("edCommon").checked ? commonNodes.map(n => n.id) : []))];
+
 async function refreshLines() {
   relabel();
-  const all = edPoints();
+  const all = edStops(), nodeIds = editorNodeIds();
   for (let i = 0; i < all.length; i++) {
-    const nexts = all[i + 1] ? boxesOf(all[i + 1]).filter(b => b.dataset.id) : [];
-    for (const box of boxesOf(all[i])) {
-      const pick = box.querySelector(".linepick");
-      if (!nexts.length || !box.dataset.id) { pick.textContent = ""; pick.dataset.key = ""; continue; }
-      const ids = nexts.map(b => b.dataset.id).join(","), names = nexts.map(b => short(b.dataset.name)).join(" / ");
-      const key = box.dataset.id + ">" + ids;
-      if (pick.dataset.key === key) continue;
-      pick.dataset.key = key; pick.textContent = "…";
-      let lines = [];
-      try { lines = (await api(`api/lines?stop=${box.dataset.id}&next=${ids}`)).lines; } catch { pick.textContent = T.e_upstream; pick.dataset.key = ""; continue; }
-      if (pick.dataset.key !== key) continue;  // changed meanwhile
-      const chosen = new Set(JSON.parse(box.dataset.lines || "[]"));
-      pick.textContent = "";
-      pick.append(el("span", "hint", lines.length ? fill(T.lines, { next: names }) : fill(T.noLines, { next: names })));
-      for (const l of lines) {
-        const b = el("button", chosen.has(l.line) ? "on" : ""); b.type = "button";
-        b.append(badge(l.line, l.category), el("span", "", l.to.map(short).join(" / ")));
-        b.onclick = () => {
-          chosen.has(l.line) ? chosen.delete(l.line) : chosen.add(l.line);
-          b.classList.toggle("on"); box.dataset.lines = JSON.stringify([...chosen]);
-        };
-        pick.append(b);
-      }
-    }
+    const box = all[i], next = all[i + 1];
+    if (!next || !box.dataset.id || !next.dataset.id) { box.querySelector(".linepick").textContent = ""; continue; }
+    const targets = [next.dataset.id, ...nodeIds.filter(n => n !== box.dataset.id)];
+    const hint = fill(targets.length > 1 ? T.linesNodes : T.lines, { next: short(next.dataset.name) });
+    await linePicker(box, `api/lines?stop=${box.dataset.id}&next=${targets.join(",")}`, hint, fill(T.noLines, { next: short(next.dataset.name) }));
   }
 }
 
-function fillPoints(stops) {
-  const box = $("edStops"); box.textContent = "";
-  stops.forEach((s, i) => box.append(pointField(i === 0 ? "from" : i === stops.length - 1 ? "to" : "via", s)));
-  refreshLines();
+async function refreshNodeLines() {
+  $("addNode").hidden = edNodes().length >= 6;
+  for (const box of [...edNodes(), ...$("ndList").querySelectorAll(".stop")]) {
+    if (!box.dataset.id) { box.querySelector(".linepick").textContent = ""; continue; }
+    await linePicker(box, `api/lines?stop=${box.dataset.id}`, T.nodeLines, "");
+  }
+}
+
+async function linePicker(box, url, hint, noneHint) {
+  const pick = box.querySelector(".linepick");
+  if (pick.dataset.key === url) return;
+  pick.dataset.key = url; pick.textContent = "…";
+  let lines = [];
+  try { lines = (await api(url)).lines; } catch { pick.textContent = T.e_upstream; pick.dataset.key = ""; return; }
+  {
+    const chosen = new Set(JSON.parse(box.dataset.lines || "[]"));
+    pick.textContent = "";
+    pick.append(el("span", "hint", lines.length ? hint : noneHint));
+    for (const l of lines) {
+      const b = el("button", chosen.has(l.line) ? "on" : ""); b.type = "button";
+      b.append(badge(l.line, l.category), el("span", "", l.to.map(short).join(" / ")));
+      b.onclick = () => {
+        chosen.has(l.line) ? chosen.delete(l.line) : chosen.add(l.line);
+        b.classList.toggle("on"); box.dataset.lines = JSON.stringify([...chosen]);
+      };
+      pick.append(b);
+    }
+  }
 }
 
 function openEditor(j) {
@@ -454,30 +483,50 @@ function openEditor(j) {
   $("edName").value = j ? j.name : "";
   $("edWalk").value = j ? j.walk : 0;
   $("edTransfer").value = j ? j.transfer : 2;
+  const box = $("edStops"); box.textContent = "";
+  const stops = j ? j.stops : [null, null];
+  stops.forEach((s, i) => box.append(stopField(i === 0 ? "from" : i === stops.length - 1 ? "to" : "via", s, i > 0 && i < stops.length - 1)));
+  setEditorNodes(j ? j.nodes || [] : [], j ? j.common !== false : true, j ? !!j.auto : false);
   $("edDelete").hidden = !j;
-  fillPoints(j ? j.stops : [null, null]);
+  refreshLines();
 }
 
-function closeEditor() { $("editor").hidden = true; $("view").hidden = false; load(); }
+function setEditorNodes(nodes, common, auto) {
+  const nb = $("edNodes"); nb.textContent = "";
+  nodes.forEach(n => nb.append(stopField("node", n, true)));
+  $("edCommon").checked = common; $("edAuto").checked = auto;
+  $("edCommonTxt").textContent = fill(T.useCommon, { n: commonNodes.length });
+  $("edCommon").closest("label").hidden = !commonNodes.length;
+  $("addNode").hidden = nodes.length >= 6;
+  refreshNodeLines();
+}
+
+function closeEditor() { $("editor").hidden = true; $("nodesEd").hidden = true; $("view").hidden = false; load(); }
 
 function editorJourney() {
   return { name: $("edName").value.trim(), walk: +$("edWalk").value || 0, transfer: $("edTransfer").value === "" ? 2 : +$("edTransfer").value,
-           stops: edPoints().map(pt => {
-             const [main, ...alts] = boxesOf(pt).map(b => ({ id: b.dataset.id, name: b.dataset.name, lines: JSON.parse(b.dataset.lines || "[]") }));
-             return { ...main, alts };
-           }) };
+           stops: edStops().map(boxStop), nodes: edNodes().filter(b => b.dataset.id).map(boxStop),
+           common: $("edCommon").checked, auto: $("edAuto").checked };
 }
+
+$("addNode").textContent = T.addNode;
+$("addNode").onclick = () => {
+  if (edNodes().length >= 6) return;
+  $("edNodes").append(stopField("node", null, true));
+  $("addNode").hidden = edNodes().length >= 6;
+};
+$("edCommon").onchange = refreshLines;
 
 $("addVia").textContent = T.addVia;
 $("addVia").onclick = () => {
-  const all = edPoints(); if (all.length >= 5) return;
-  all[all.length - 1].before(pointField("via", null)); refreshLines();
+  const all = edStops(); if (all.length >= 5) return;
+  all[all.length - 1].before(stopField("via", null, true)); refreshLines();
 };
 $("edSave").textContent = T.save; $("edCancel").textContent = T.cancel; $("edReverse").textContent = T.reverse; $("edDelete").textContent = T.del;
 $("edCancel").onclick = () => { if (journeys.length) closeEditor(); };
 $("edSave").onclick = async () => {
   const j = editorJourney();
-  if (j.stops.some(s => !s.id || s.alts.some(a => !a.id))) { $("edErr").textContent = T.pickStops; $("edErr").hidden = false; return; }
+  if (j.stops.some(s => !s.id)) { $("edErr").textContent = T.pickStops; $("edErr").hidden = false; return; }
   try {
     const res = await api(editing ? `api/journeys/${editing}` : "api/journeys", j);
     current = res.id; store.set("current", current);
@@ -487,10 +536,34 @@ $("edSave").onclick = async () => {
 };
 $("edReverse").onclick = () => {
   const j = editorJourney();
-  const rev = j.stops.slice().reverse().map(s => s.id ? { ...s, lines: [], alts: s.alts.filter(a => a.id).map(a => ({ ...a, lines: [] })) } : null);
+  const rev = j.stops.slice().reverse().map(s => ({ ...s, lines: [] }));
   openEditor(null);
+  const box = $("edStops"); box.textContent = "";
+  rev.forEach((s, i) => box.append(stopField(i === 0 ? "from" : i === rev.length - 1 ? "to" : "via", s.id ? s : null, i > 0 && i < rev.length - 1)));
   $("edWalk").value = j.walk; $("edTransfer").value = j.transfer;
-  fillPoints(rev);
+  setEditorNodes(j.nodes.map(n => ({ ...n, lines: [] })), j.common, j.auto);
+  refreshLines();
+};
+
+// ---------------------------------------------------------------- common change nodes
+function openNodes() {
+  clearTimeout(timer);
+  $("view").hidden = true; $("editor").hidden = true; $("nodesEd").hidden = false; $("ndErr").hidden = true;
+  const list = $("ndList"); list.textContent = "";
+  commonNodes.forEach(n => list.append(stopField("node", n, true)));
+  if (!commonNodes.length) list.append(stopField("node", null, true));
+  refreshNodeLines();
+}
+$("ndAdd").textContent = T.addNode; $("ndSave").textContent = T.save; $("ndCancel").textContent = T.cancel;
+$("ndAdd").onclick = () => { if ($("ndList").children.length < 8) $("ndList").append(stopField("node", null, true)); };
+$("ndCancel").onclick = () => { $("nodesEd").hidden = true; $("view").hidden = false; renderChips(); load(); };
+$("ndSave").onclick = async () => {
+  const nodes = [...$("ndList").querySelectorAll(".stop")].filter(b => b.dataset.id).map(boxStop);
+  try {
+    commonNodes = (await api("api/nodes", { nodes })).nodes;
+    $("nodesEd").hidden = true; $("view").hidden = false;
+    renderChips(); load();
+  } catch (e) { $("ndErr").textContent = T["e_" + e.code] || T.e_net; $("ndErr").hidden = false; }
 };
 $("edDelete").onclick = async () => {
   if (!editing || !confirm(T.delAsk)) return;
@@ -498,7 +571,7 @@ $("edDelete").onclick = async () => {
   current = null; $("editor").hidden = true; $("view").hidden = false; loadJourneys();
 };
 
-document.addEventListener("visibilitychange", () => { if (!document.hidden && $("editor").hidden) load(); else clearTimeout(timer); });
+document.addEventListener("visibilitychange", () => { if (!document.hidden && !editorsOpen()) load(); else clearTimeout(timer); });
 $("foot").textContent = T.foot;
 loadJourneys();
 </script>

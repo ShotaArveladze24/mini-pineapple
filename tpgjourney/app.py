@@ -3,11 +3,16 @@ Pineapple Hub.
 
     python3 app.py <app folder> <port> [--dev]
 
-A journey is a list of stops: where you start, the stops where you change (0 to 3), and where you go. Each change
-point may have up to 2 alternative stations ("change at Bel-Air or at Rive"). For every station but the last it
-shows the next 4 departures of the lines you chose that go on to the next point of the journey, with platform,
-delay and arrival there; then it works out the connections through every route (one station per point), compares
-the routes and marks the best connection (earliest arrival, then the latest start).
+A journey is a list of stops: where you start, the stops where you change (0 to 3), and where you go. For every
+stop but the last it shows the next 4 departures of the lines you chose that go on to the next stop of the
+journey, with platform, delay and arrival at that next stop; then it works out the options through all the
+stops and marks the best one (earliest arrival, then the latest start).
+
+Change nodes: stops where a change may help. Each person keeps a list used by all their journeys, and a journey can
+add its own. The planner tries every journey stop to stop straight and through the nodes (one, or two in a row on a
+journey with no change stop of its own), and keeps a node only when a way through it is better: the best option is
+compared with the best way without nodes. 🤖 Automatic: the Swiss route planner's connections between the
+journey's stops are added to the options (off by default; on for a journey, or for one look).
 
 Data: the live timetable of the Swiss public transport open data platform (TPG included), through
 transport.opendata.ch (free, no key). TPG's own open-data portal has no live departures any more.
@@ -19,6 +24,7 @@ unless started with --dev. Standard library only.
 
 from __future__ import annotations
 
+import bisect
 import hmac
 import itertools
 import json
@@ -41,9 +47,12 @@ API = "https://transport.opendata.ch/v1"
 USER_AGENT = "PineappleHub-TPGJourney/1.0"
 STATION_ID = re.compile(r"\d{5,12}")
 MAX_STOPS = 5                 # start, up to 3 changes, end
-MAX_ALTS = 2                  # alternative stations at a change point (3 in all)
 SHOWN = 4                     # departures shown per stop
-BOARD_TTL = 25                # seconds a stop's departures are reused (all users)
+BOARD_TTL = 30                # seconds a stop's departures are reused (all users): live data changes every 30 s
+COMMON_NODES = 8              # change nodes each person keeps for all their journeys
+JOURNEY_NODES = 6             # change nodes of one journey
+USED_NODES = 10               # nodes one plan looks at
+MAX_ROUTES = 150              # sequences of stops and nodes one plan tries
 PAGE_SIZE = 100
 MAX_PAGES = 3
 HORIZON = timedelta(minutes=100)
@@ -52,6 +61,9 @@ BOARD_FIELDS = ["station/name", *("stationboard/" + f for f in (
     "number", "category", "to", "trip", "stop/departure", "stop/delay", "stop/platform", "stop/prognosis/departure",
     "stop/prognosis/platform", "passList/station/id", "passList/arrival", "passList/departure",
     "passList/prognosis/arrival", "passList/prognosis/departure"))]
+CONN_FIELDS = ["connections/from", "connections/to", "connections/sections/walk", "connections/sections/departure",
+               "connections/sections/arrival",
+               *("connections/sections/journey/" + f for f in ("number", "name", "category", "to"))]
 
 
 class UpstreamError(Exception):
@@ -160,6 +172,15 @@ class Source:
             return {"name": name, "deps": deps}
         return self._cached("b:" + sid, BOARD_TTL, make)
 
+    def connections(self, frm: str, to: str, vias: list[str], when: datetime, transfer: int) -> dict:
+        """The Swiss route planner's next connections (the 🤖 automatic calculation)."""
+        def make():
+            params = [("from", frm), ("to", to), ("date", when.strftime("%Y-%m-%d")), ("time", when.strftime("%H:%M")),
+                      ("limit", "5"), ("minTransferTime", str(transfer))] + [("via[]", v) for v in vias[:2]]
+            return self.fetch("connections", params + [("fields[]", f) for f in CONN_FIELDS])
+        key = f"c:{frm}>{to}|{','.join(vias[:2])}|{when:%Y%m%d%H%M}|{transfer}"
+        return self._cached(key, BOARD_TTL, make)
+
 
 def normalize(j: dict, sid: str) -> dict | None:
     """One departure, with the expected time (live when known) at this stop and at every later stop."""
@@ -199,27 +220,19 @@ def normalize(j: dict, sid: str) -> dict | None:
 
 # ------------------------------------------------------------------ planning
 
-def points_of(stops: list[dict]) -> list[list[dict]]:
-    """Each point of the journey as the stations you may use there: the start and the end are one station, a change
-    point is its station and its alternatives."""
-    last = len(stops) - 1
-    return [[s] + (list(s.get("alts") or []) if 0 < i < last else []) for i, s in enumerate(stops)]
-
-
-def leg_departures(board: dict, next_ids: list[str] | str, lines: list[str]) -> list[dict]:
-    """Departures that reach one of the next stations, of the chosen lines (all lines if none chosen)."""
-    nexts = [next_ids] if isinstance(next_ids, str) else list(next_ids)
+def leg_departures(board: dict, next_id: str, lines: list[str]) -> list[dict]:
+    """Departures that reach the next stop, of the lines taken at this stop (all lines if none chosen)."""
     wanted = {x.upper() for x in lines}
-    return [d for d in board["deps"] if any(n in d["later"] for n in nexts)
-            and (not wanted or d["line"].upper() in wanted)]
+    return [d for d in board["deps"] if next_id in d["later"] and (not wanted or d["line"].upper() in wanted)]
 
 
-def lines_towards(board: dict, next_ids: list[str] | str | None) -> list[dict]:
-    """The lines leaving this stop (towards one of the next stations when given), for choosing them."""
-    nexts = [next_ids] if isinstance(next_ids, str) else list(next_ids or [])
+def lines_towards(board: dict, next_ids) -> list[dict]:
+    """The lines leaving this stop (towards any of next_ids when given), for choosing them."""
+    if isinstance(next_ids, str):
+        next_ids = {next_ids}
     found: dict[str, dict] = {}
     for d in board["deps"]:
-        if nexts and not any(n in d["later"] for n in nexts):
+        if next_ids and not next_ids & d["later"].keys():
             continue
         item = found.setdefault(d["line"], {"line": d["line"], "category": d["category"], "to": []})
         if d["to"] not in item["to"] and len(item["to"]) < 3:
@@ -228,130 +241,259 @@ def lines_towards(board: dict, next_ids: list[str] | str | None) -> list[dict]:
                                                  else 0, x["line"]))
 
 
-def dep_out(d: dict, nexts: list[dict], now: datetime) -> dict:
-    """One departure for the page, with its arrival at the first of the next stations it reaches."""
-    reached = [(d["later"][n["id"]], n) for n in nexts if n["id"] in d["later"]]
-    nxt, where = min(reached, key=lambda x: x[0]["exp"]) if reached else ({}, {})
+def dep_out(d: dict, next_id: str, now: datetime) -> dict:
+    nxt = d["later"].get(next_id) or {}
     return {"line": d["line"], "category": d["category"], "to": d["to"], "platform": d["platform"],
             "platform_changed": d["platform_changed"], "sched": iso(d["sched"]), "exp": iso(d["exp"]),
             "delay": round((d["exp"] - d["sched"]).total_seconds() / 60),
             "in_min": max(0, int((d["exp"] - now).total_seconds() // 60)),
-            "arr_next": iso(nxt.get("exp")), "arr_next_sched": iso(nxt.get("sched")), "next_name": where.get("name", "")}
+            "arr_next": iso(nxt.get("exp")), "arr_next_sched": iso(nxt.get("sched"))}
 
 
-def route_ways(path: list[dict], boards: dict, now: datetime, walk: timedelta, transfer: timedelta,
-               cap: int) -> list[dict]:
-    """The connections through one route (one station per point), each with its steps."""
-    legs = [leg_departures(boards[path[i]["id"]], path[i + 1]["id"], path[i].get("lines") or [])
-            for i in range(len(path) - 1)]
-    via = [s["name"] for s in path[1:-1]]
-    ways = []
-    for first in [d for d in legs[0] if d["exp"] >= now + walk]:
-        chain, t, ok = [first], first["later"][path[1]["id"]]["exp"], True
-        for i in range(1, len(legs)):
+def minutes(delta: timedelta) -> int:
+    return round(delta.total_seconds() / 60)
+
+
+class Legs:
+    """The departures from one point to another (of the lines taken at the first), sorted by time, worked out once
+    per plan: (departures, their times, departures by trip)."""
+
+    def __init__(self, boards: dict, lines_at: dict):
+        self.boards, self.lines_at, self.cache = boards, lines_at, {}
+
+    def get(self, a: str, b: str) -> tuple:
+        key = (a, b)
+        if key not in self.cache:
+            board = self.boards.get(a)
+            deps = sorted(leg_departures(board, b, self.lines_at.get(a) or []), key=lambda d: d["exp"]) if board else []
+            by_trip: dict = {}
+            for d in deps:
+                if d["trip"]:
+                    by_trip.setdefault(d["trip"], d)
+            self.cache[key] = (deps, [d["exp"] for d in deps], by_trip)
+        return self.cache[key]
+
+    def any(self, a: str, b: str) -> bool:
+        return bool(self.get(a, b)[0])
+
+
+def gap_paths(a: str, b: str, nodes: list[str], legs: Legs, pairs: bool) -> list[list[str]]:
+    """The ways from one stop of the journey to the next: straight, or changing at one node (or two in a row). Only
+    those with a bus or tram on every piece: a node that does not help here is left out."""
+    paths = [[]] if legs.any(a, b) else []
+    starts = [n for n in nodes if legs.any(a, n)]
+    for n in starts:
+        if legs.any(n, b):
+            paths.append([n])
+    if pairs:
+        for n1 in starts:
+            for n2 in nodes:
+                if n2 != n1 and legs.any(n1, n2) and legs.any(n2, b):
+                    paths.append([n1, n2])
+    return paths
+
+
+def journey_routes(stop_ids: list[str], node_ids: list[str], legs: Legs) -> list[list[str]]:
+    """Every sequence of points to try: the journey's stops, with nodes slipped in between them (fewest first)."""
+    per_gap = [gap_paths(stop_ids[i], stop_ids[i + 1], node_ids, legs, pairs=len(stop_ids) == 2)
+               for i in range(len(stop_ids) - 1)]
+    if any(not p for p in per_gap):
+        return []
+    combos = sorted(itertools.product(*per_gap), key=lambda c: sum(len(p) for p in c))[:MAX_ROUTES]
+    routes = []
+    for combo in combos:
+        seq = [stop_ids[0]]
+        for i, extra in enumerate(combo):
+            seq += [*extra, stop_ids[i + 1]]
+        routes.append(seq)
+    return routes
+
+
+def rides(seq: list[str], legs: Legs, now: datetime, walk: timedelta, transfer: timedelta, limit: int) -> list:
+    """Chains of departures along seq, one per catchable first departure: at each point stay on the same bus when it
+    goes on, otherwise the first departure after the change time."""
+    out = []
+    for first in legs.get(seq[0], seq[1])[0]:
+        if first["exp"] < now + walk:
+            continue
+        chain, t = [first], first["later"][seq[1]]["exp"]
+        for i in range(1, len(seq) - 1):
+            deps, times, by_trip = legs.get(seq[i], seq[i + 1])
             prev = chain[-1]
-            same = next((d for d in legs[i] if prev["trip"] and d["trip"] == prev["trip"]), None)  # stays on board
-            nxt = same or next((d for d in legs[i] if d["exp"] >= t + transfer), None)
+            nxt = by_trip.get(prev["trip"]) if prev["trip"] else None
             if nxt is None:
-                ok = False
+                k = bisect.bisect_left(times, t + transfer)
+                nxt = deps[k] if k < len(deps) else None
+            if nxt is None:
+                chain = None
                 break
             chain.append(nxt)
-            t = nxt["later"][path[i + 1]["id"]]["exp"]
-        if not ok:
+            t = nxt["later"][seq[i + 1]]["exp"]
+        if chain:
+            out.append(chain)
+            if len(out) >= limit:
+                break
+    return out
+
+
+def way_of(chain: list, seq: list[str], names: dict, node_ids: set, walk: timedelta) -> dict:
+    steps: list[dict] = []
+    for i, d in enumerate(chain):
+        arr = d["later"][seq[i + 1]]
+        stay = bool(i and d["trip"] and d["trip"] == chain[i - 1]["trip"])
+        if stay and seq[i] in node_ids:  # same bus through a node: one step, the node is not a change
+            steps[-1].update(to_stop=names.get(seq[i + 1], ""), to_id=seq[i + 1], arr=iso(arr["exp"]))
             continue
-        steps = []
-        for i, d in enumerate(chain):
-            arr = d["later"][path[i + 1]["id"]]
-            wait = None
-            if i:
-                wait = round((d["exp"] - chain[i - 1]["later"][path[i]["id"]]["exp"]).total_seconds() / 60)
-            steps.append({"line": d["line"], "category": d["category"], "to": d["to"], "platform": d["platform"],
-                          "from": path[i]["name"], "to_stop": path[i + 1]["name"], "dep": iso(d["exp"]),
-                          "dep_sched": iso(d["sched"]), "arr": iso(arr["exp"]),
-                          "delay": round((d["exp"] - d["sched"]).total_seconds() / 60),
-                          "wait": wait, "stay_on": bool(i and d["trip"] and d["trip"] == chain[i - 1]["trip"])})
-        ways.append({"leave": iso(first["exp"] - walk), "dep": iso(first["exp"]), "arr": iso(t),
-                     "minutes": round((t - first["exp"]).total_seconds() / 60),
-                     "door_minutes": round((t - first["exp"] + walk).total_seconds() / 60), "via": via,
-                     "steps": steps, "_arr": t, "_dep": first["exp"]})
-        if len(ways) >= cap:
-            break
-    return ways
+        wait = minutes(d["exp"] - chain[i - 1]["later"][seq[i]]["exp"]) if i else None
+        steps.append({"line": d["line"], "category": d["category"], "to": d["to"], "platform": d["platform"],
+                      "from": names.get(seq[i], ""), "to_stop": names.get(seq[i + 1], ""), "from_id": seq[i],
+                      "to_id": seq[i + 1], "dep": iso(d["exp"]), "dep_sched": iso(d["sched"]), "arr": iso(arr["exp"]),
+                      "delay": minutes(d["exp"] - d["sched"]), "wait": wait, "stay_on": stay})
+    first, end = chain[0]["exp"], chain[-1]["later"][seq[-1]]["exp"]
+    return finish_way(steps, first, end, walk, [s["from"] for s in steps[1:] if s["from_id"] in node_ids], False)
 
 
-def _rank(w: dict):
-    """Best first: the earliest arrival, then the latest start (less waiting)."""
-    return (w["_arr"], -w["_dep"].timestamp())
+def finish_way(steps: list[dict], dep: datetime, arr: datetime, walk: timedelta, via: list[str], auto: bool) -> dict:
+    return {"leave": iso(dep - walk), "dep": iso(dep), "arr": iso(arr), "minutes": minutes(arr - dep),
+            "door_minutes": minutes(arr - dep + walk), "steps": steps, "via": via, "auto": auto,
+            "changes": max(0, sum(1 for s in steps if not s.get("walk") and not s.get("stay_on")) - 1),
+            "_dep": dep, "_arr": arr}
 
 
-def plan(stops: list[dict], boards: dict, now: datetime, walk_min: int = 0, transfer_min: int = 2,
-         options: int | None = None) -> dict:
-    """The next departures at each station, the connections through every route, and the best one.
+def _point_time(p: dict, kind: str) -> tuple[datetime | None, datetime | None]:
+    """(scheduled, expected) departure or arrival of a connection's stop."""
+    sched = parse_time(p.get(kind))
+    exp = parse_time((p.get("prognosis") or {}).get(kind))
+    if sched and not exp:
+        delay = p.get("delay")
+        exp = sched + timedelta(minutes=delay) if isinstance(delay, int) else sched
+    return sched, exp
 
-    stops: [{id, name, lines, alts: [{id, name, lines}]}] (alternatives only at change points);
-    boards: {station id: departures} for every station of every point but the last."""
-    points = points_of(stops)
-    walk = timedelta(minutes=walk_min)
-    transfer = timedelta(minutes=transfer_min)
+
+def auto_ways(data: dict | None, now: datetime, walk: timedelta) -> list[dict]:
+    """The connections of the Swiss route planner (the 🤖 automatic calculation), as ways."""
+    out = []
+    for c in (data or {}).get("connections") or []:
+        steps, prev_arr, ok = [], None, True
+        for s in c.get("sections") or []:
+            dep, arr = s.get("departure") or {}, s.get("arrival") or {}
+            d_sched, d_exp = _point_time(dep, "departure")
+            _, a_exp = _point_time(arr, "arrival")
+            frm, to = dep.get("station") or {}, arr.get("station") or {}
+            if s.get("journey"):
+                j = s["journey"]
+                if not (d_exp and a_exp):
+                    ok = False
+                    break
+                steps.append({"line": str(j.get("number") or j.get("name") or "?").strip()[:8],
+                              "category": str(j.get("category") or ""), "to": str(j.get("to") or ""),
+                              "platform": (dep.get("prognosis") or {}).get("platform") or dep.get("platform") or "",
+                              "from": frm.get("name") or "", "to_stop": to.get("name") or "",
+                              "from_id": str(frm.get("id") or ""), "to_id": str(to.get("id") or ""),
+                              "dep": iso(d_exp), "dep_sched": iso(d_sched), "arr": iso(a_exp),
+                              "delay": minutes(d_exp - d_sched) if d_sched else 0,
+                              "wait": minutes(d_exp - prev_arr) if prev_arr else None, "stay_on": False})
+                prev_arr = a_exp
+            elif s.get("walk") is not None:
+                w = (s.get("walk") or {}).get("duration")
+                secs = w if isinstance(w, int) else 0
+                if isinstance(w, str) and re.fullmatch(r"(\d+d)?\d\d:\d\d:\d\d", w):
+                    h, m, sec = (int(x) for x in w.split("d")[-1].split(":"))
+                    secs = h * 3600 + m * 60 + sec
+                start = d_exp or prev_arr
+                end = a_exp or (start + timedelta(seconds=secs) if start else None)
+                steps.append({"walk": True, "line": "", "category": "walk", "to": "", "platform": "",
+                              "from": frm.get("name") or "", "to_stop": to.get("name") or "",
+                              "from_id": str(frm.get("id") or ""), "to_id": str(to.get("id") or ""),
+                              "dep": iso(start), "arr": iso(end), "minutes": max(1, round(secs / 60)) if secs else
+                              (minutes(end - start) if start and end else None), "wait": None, "stay_on": False})
+                prev_arr = end or prev_arr
+        rides_ = [s for s in steps if not s.get("walk")]
+        if not ok or not rides_:
+            continue
+        first = datetime.fromisoformat(rides_[0]["dep"])
+        if steps[0].get("walk"):  # it starts on foot: you leave when the walk starts
+            w = steps[0]
+            first = datetime.fromisoformat(w["dep"]) if w.get("dep") else first - timedelta(minutes=w.get("minutes") or 0)
+            w["dep"] = iso(first)
+        end = datetime.fromisoformat(steps[-1]["arr"]) if steps[-1].get("arr") else datetime.fromisoformat(rides_[-1]["arr"])
+        if first < now + walk:  # gone, or gone before you reach the stop (as for the planned ways)
+            continue
+        out.append(finish_way(steps, first, end, walk, [], True))
+    return out
+
+
+def choose(ways: list[dict], options: int) -> list[dict]:
+    """Keep the ways worth taking: one that leaves later and arrives no later beats another (fewer changes first on a
+    tie), then the first few by departure."""
+    order = sorted(ways, key=lambda w: (w["_arr"].replace(second=0), -w["_dep"].timestamp(), w["changes"], w["auto"],
+                                        len(w["via"])))
+    kept, latest = [], None
+    for w in order:
+        if latest is None or w["_dep"] > latest:
+            kept.append(w)
+            latest = w["_dep"]
+    return sorted(kept, key=lambda w: w["_dep"])[:options]
+
+
+def plan(stops: list[dict], boards, now: datetime, walk_min: int = 0, transfer_min: int = 2, options: int = 4,
+         nodes: list[dict] | None = None, auto: dict | None = None) -> dict:
+    """The next departures at each stop, and the ways through the journey.
+
+    stops: [{id, name, lines}] (each one is passed); nodes: [{id, name, lines}] where a change may help (used only
+    when it does); boards: {stop id: departures} for every stop but the last and every node (a list in the order of
+    the stops works too); auto: the Swiss route planner's answer, when the automatic calculation is on."""
+    if isinstance(boards, list):
+        boards = {s["id"]: b for s, b in zip(stops, boards, strict=False)}
+    stop_ids = [s["id"] for s in stops]
+    nodes = [n for n in (nodes or []) if n["id"] not in stop_ids and n["id"] in boards]
+    node_ids = [n["id"] for n in nodes]
+    names = {x["id"]: x["name"] for x in [*nodes, *stops]}
+    legs = Legs(boards, {x["id"]: x.get("lines") or [] for x in [*nodes, *stops]})
+    walk, transfer = timedelta(minutes=walk_min), timedelta(minutes=transfer_min)
 
     shown = []
-    for i, point in enumerate(points[:-1]):
-        nexts = points[i + 1]
-        row = []
-        for s in point:
-            deps = leg_departures(boards[s["id"]], [n["id"] for n in nexts], s.get("lines") or [])
-            upcoming = [d for d in deps if d["exp"] >= now - timedelta(seconds=30)]
-            row.append({"id": s["id"], "name": s["name"], "towards": [n["name"] for n in nexts],
-                        "departures": [dep_out(d, nexts, now) | {"catchable": i > 0 or d["exp"] >= now + walk}
-                                       for d in upcoming[:SHOWN]]})
-        shown.append(row)
+    for i in range(len(stops) - 1):
+        deps = legs.get(stop_ids[i], stop_ids[i + 1])[0]
+        upcoming = [d for d in deps if d["exp"] >= now - timedelta(seconds=30)]
+        shown.append([dep_out(d, stop_ids[i + 1], now) | {"catchable": i > 0 or d["exp"] >= now + walk}
+                      for d in upcoming[:SHOWN]])
 
-    paths = list(itertools.product(*points))
-    if options is None:
-        options = 4 if len(paths) == 1 else 6
-    routes, ways = [], []
-    for path in paths:
-        found = route_ways(list(path), boards, now, walk, transfer, options * 3)
-        best = min(found, key=_rank) if found else None
-        routes.append({"via": [s["name"] for s in path[1:-1]], "count": len(found), "_best": best})
-        ways += found
+    ways = []
+    for seq in journey_routes(stop_ids, node_ids, legs):
+        for chain in rides(seq, legs, now, walk, transfer, options * 3):
+            ways.append(way_of(chain, seq, names, set(node_ids), walk))
+    planned = list(ways)
+    ways += auto_ways(auto, now, walk)
+    chosen = choose(ways, options)
+    best = min(chosen, key=lambda w: (w["_arr"], -w["_dep"].timestamp())) if chosen else None
+    fastest = min(chosen, key=lambda w: (w["minutes"], w["_arr"])) if chosen else None
+    # to compare with: a best way through nodes with the best one without nodes, a 🤖 one with the best planned one
+    plain = None
+    others = ([w for w in planned if not w["via"]] if best["via"] else planned if best["auto"] else []) if best else []
+    if others:
+        o = min(others, key=lambda w: (w["_arr"], -w["_dep"].timestamp()))
+        plain = {"dep": iso(o["_dep"]), "arr": iso(o["_arr"]), "minutes": o["minutes"], "via": o["via"],
+                 "later_by": minutes(o["_arr"] - best["_arr"])}
 
-    # the same arrival reached by leaving later is better (less waiting): keep the latest start per arrival
-    best_by_arr: dict = {}
-    for w in ways:
-        key = w["_arr"].replace(second=0)
-        if key not in best_by_arr or _rank(w) < _rank(best_by_arr[key]):
-            best_by_arr[key] = w
-    shown_ways = sorted(best_by_arr.values(), key=lambda w: w["_dep"])[:options]
-    best = min(ways, key=_rank) if ways else None
-    if best is not None and not any(w is best for w in shown_ways):
-        shown_ways = sorted(shown_ways[:-1] + [best], key=lambda w: w["_dep"])
-    fastest = min(shown_ways, key=lambda w: (w["minutes"], w["_arr"])) if shown_ways else None
-
-    out_routes = []
-    for r in sorted(routes, key=lambda r: (r["_best"] is None, _rank(r["_best"]) if r["_best"] else 0)):
-        b = r.pop("_best")
-        if b:
-            r |= {"leave": b["leave"], "dep": b["dep"], "arr": b["arr"], "minutes": b["minutes"],
-                  "lines": [{"line": s["line"], "category": s["category"]} for s in b["steps"]],
-                  "best": b is best}
-        else:
-            r |= {"leave": None, "dep": None, "arr": None, "minutes": None, "lines": [], "best": False}
-        out_routes.append(r)
-    if best is not None:  # how much later each route arrives than the best one
-        for r in out_routes:
-            if r["arr"]:
-                r["later_by"] = round((datetime.fromisoformat(r["arr"]) - best["_arr"]).total_seconds() / 60)
-
-    for w in shown_ways:
+    node_deps, seen = [], set()  # the next departures at the nodes the options change at
+    for w in chosen:
+        for s in w["steps"]:
+            pair = (s["from_id"], s["to_id"])
+            if s["from_id"] in node_ids and pair not in seen and len(seen) < 3:
+                seen.add(pair)
+                deps = [d for d in legs.get(*pair)[0] if d["exp"] >= now - timedelta(seconds=30)]
+                node_deps.append({"stop": {"id": pair[0], "name": names[pair[0]]},
+                                  "next": {"id": pair[1], "name": names.get(pair[1], "")},
+                                  "deps": [dep_out(d, pair[1], now) | {"catchable": True} for d in deps[:SHOWN]]})
+    for w in chosen:
         w["best"] = w is best
         w["fastest"] = w is fastest and fastest is not best
-    result = [{k: v for k, v in w.items() if not k.startswith("_")} for w in shown_ways]
-    return {"now": iso(now),
-            "stops": [{"id": s["id"], "name": s["name"], "lines": s.get("lines") or [],
-                       "alts": [{"id": a["id"], "name": a["name"], "lines": a.get("lines") or []}
-                                for a in pts[1:]]} for s, pts in zip(stops, points)],
-            "departures": shown, "options": result, "routes": out_routes if len(paths) > 1 else []}
+    out = [{k: v for k, v in w.items() if not k.startswith("_")} for w in chosen]
+    return {"now": iso(now), "stops": [{"id": s["id"], "name": s["name"], "lines": s.get("lines") or []}
+                                       for s in stops],
+            "nodes": [{"id": n["id"], "name": n["name"]} for n in nodes], "departures": shown,
+            "node_departures": node_deps, "options": out, "without_nodes": plain, "auto": auto is not None}
 
 
 # ------------------------------------------------------------------ saved journeys
@@ -365,6 +507,8 @@ class Store:
             CREATE TABLE IF NOT EXISTS journeys (id INTEGER PRIMARY KEY AUTOINCREMENT, user TEXT NOT NULL,
                 name TEXT NOT NULL, data TEXT NOT NULL, position INTEGER DEFAULT 0, updated_at TEXT);
             CREATE INDEX IF NOT EXISTS journeys_user ON journeys (user);
+            CREATE TABLE IF NOT EXISTS settings (user TEXT NOT NULL, key TEXT NOT NULL, value TEXT NOT NULL,
+                PRIMARY KEY (user, key));
             """)
 
     def conn(self) -> sqlite3.Connection:
@@ -375,15 +519,28 @@ class Store:
     def list(self, user: str) -> list[dict]:
         with self.conn() as c:
             rows = c.execute("SELECT * FROM journeys WHERE user = ? ORDER BY position, id", (user,)).fetchall()
-        return [{"id": r["id"], "name": r["name"], **json.loads(r["data"])} for r in rows]
+        return [journey_of(r) for r in rows]
 
     def get(self, user: str, jid: int) -> dict | None:
         with self.conn() as c:
             r = c.execute("SELECT * FROM journeys WHERE user = ? AND id = ?", (user, jid)).fetchone()
-        return {"id": r["id"], "name": r["name"], **json.loads(r["data"])} if r else None
+        return journey_of(r) if r else None
+
+    def nodes(self, user: str) -> list[dict]:
+        """The change nodes this person uses on all their journeys."""
+        with self.conn() as c:
+            r = c.execute("SELECT value FROM settings WHERE user = ? AND key = 'nodes'", (user,)).fetchone()
+        return json.loads(r["value"]) if r else []
+
+    def set_nodes(self, user: str, nodes: list[dict]) -> None:
+        with self.conn() as c:
+            c.execute("INSERT INTO settings (user, key, value) VALUES (?, 'nodes', ?) "
+                      "ON CONFLICT (user, key) DO UPDATE SET value = excluded.value",
+                      (user, json.dumps(nodes, ensure_ascii=False)))
 
     def save(self, user: str, j: dict, jid: int | None = None) -> int:
-        data = json.dumps({k: j[k] for k in ("stops", "walk", "transfer")}, ensure_ascii=False)
+        data = json.dumps({k: j[k] for k in ("stops", "walk", "transfer", "nodes", "common", "auto")},
+                          ensure_ascii=False)
         now = datetime.now().isoformat(timespec="seconds")
         with self.conn() as c:
             if jid:
@@ -403,7 +560,12 @@ class Store:
             c.execute("DELETE FROM journeys WHERE id = ? AND user = ?", (jid, user))
 
 
-def _clean_stop(s) -> dict:
+def journey_of(row) -> dict:
+    data = json.loads(row["data"])
+    return {"id": row["id"], "name": row["name"], "nodes": [], "common": True, "auto": False, **data}
+
+
+def clean_stop(s) -> dict:
     if not isinstance(s, dict) or not STATION_ID.fullmatch(str(s.get("id", ""))):
         raise ValueError("stops")
     lines = s.get("lines") or []
@@ -413,32 +575,44 @@ def _clean_stop(s) -> dict:
     return {"id": str(s["id"]), "name": str(s.get("name") or s["id"]).strip()[:100], "lines": lines}
 
 
+def clean_nodes(raw, limit: int) -> list[dict]:
+    """Change nodes from the page: real stop ids, each once, at most limit."""
+    if raw is None:
+        return []
+    if not isinstance(raw, list) or len(raw) > limit:
+        raise ValueError("nodes")
+    out: dict[str, dict] = {}
+    for n in raw:
+        node = clean_stop(n)
+        out.setdefault(node["id"], node)
+    return list(out.values())
+
+
+def plan_nodes(j: dict, common: list[dict]) -> list[dict]:
+    """The nodes one plan looks at: the journey's own, then (unless turned off for it) the person's common ones."""
+    found: dict[str, dict] = {}
+    for n in [*(j.get("nodes") or []), *(common if j.get("common", True) else [])]:
+        found.setdefault(n["id"], n)
+    stop_ids = {s["id"] for s in j["stops"]}
+    return [n for n in found.values() if n["id"] not in stop_ids][:USED_NODES]
+
+
 def clean_journey(body: dict) -> dict:
-    """A journey from the page, checked: 2 to 5 stops with real ids, short names, short line lists, and up to 2
-    alternative stations at each change point."""
+    """A journey from the page, checked: 2 to 5 stops with real ids, short names, short line lists."""
     raw = body.get("stops")
     if not isinstance(raw, list) or not 2 <= len(raw) <= MAX_STOPS:
         raise ValueError("stops")
-    stops = []
-    for i, s in enumerate(raw):
-        stop = _clean_stop(s)
-        alts = s.get("alts") or []
-        if not isinstance(alts, list) or len(alts) > MAX_ALTS or (alts and i in (0, len(raw) - 1)):
-            raise ValueError("alts")
-        stop["alts"] = [_clean_stop(a) for a in alts]
-        if len({stop["id"], *(a["id"] for a in stop["alts"])}) != 1 + len(stop["alts"]):
-            raise ValueError("same_stop")
-        stops.append(stop)
-    points = points_of(stops)
-    for i in range(len(points) - 1):
-        if {s["id"] for s in points[i]} & {s["id"] for s in points[i + 1]}:
-            raise ValueError("same_stop")
+    stops = [clean_stop(s) for s in raw]
+    if any(stops[i]["id"] == stops[i + 1]["id"] for i in range(len(stops) - 1)):
+        raise ValueError("same_stop")
+    nodes = clean_nodes(body.get("nodes"), JOURNEY_NODES)
     name = str(body.get("name") or "").strip()[:80] or f"{stops[0]['name']} → {stops[-1]['name']}"
     walk = int(body.get("walk") or 0)
     transfer = int(body.get("transfer") if body.get("transfer") is not None else 2)
     if not (0 <= walk <= 60 and 0 <= transfer <= 30):
         raise ValueError("minutes")
-    return {"name": name, "stops": stops, "walk": walk, "transfer": transfer}
+    return {"name": name, "stops": stops, "walk": walk, "transfer": transfer, "nodes": nodes,
+            "common": body.get("common", True) is not False, "auto": body.get("auto") is True}
 
 
 # ------------------------------------------------------------------ web
@@ -494,12 +668,35 @@ def make_handler(folder: Path, store: Store, source: Source, dev: bool, clock=No
                 raise ValueError("bad_request")  # noqa: TRY004 - answered as 400
             return data
 
-        def _plan(self, j: dict) -> dict:
+        def _plan(self, j: dict, user: str, auto_once: bool = False) -> dict:
             now = clock()
-            ids = list(dict.fromkeys(s["id"] for point in points_of(j["stops"])[:-1] for s in point))
-            with ThreadPoolExecutor(max_workers=min(6, len(ids))) as pool:  # several stations at once
-                boards = dict(zip(ids, pool.map(lambda sid: source.board(sid, now), ids)))
-            return plan(j["stops"], boards, now, j.get("walk", 0), j.get("transfer", 2))
+            nodes = plan_nodes(j, store.nodes(user))
+            walk, transfer = j.get("walk", 0), j.get("transfer", 2)
+            auto = bool(j.get("auto") or auto_once)
+            stop_ids = [s["id"] for s in j["stops"]]
+            wanted = list(dict.fromkeys([*stop_ids[:-1], *(n["id"] for n in nodes)]))
+            with ThreadPoolExecutor(max_workers=6) as pool:  # every stop at the same time
+                jobs = {sid: pool.submit(source.board, sid, now) for sid in wanted}
+                conn_job = pool.submit(source.connections, stop_ids[0], stop_ids[-1], stop_ids[1:-1],
+                                       now + timedelta(minutes=walk), transfer) if auto else None
+            boards = {}
+            for sid, job in jobs.items():
+                try:
+                    boards[sid] = job.result()
+                except UpstreamError:
+                    if sid in stop_ids:
+                        raise
+                    # a node that does not answer is left out of this plan
+            auto_data, auto_error = None, False
+            if conn_job:
+                try:
+                    auto_data = conn_job.result()
+                except UpstreamError:
+                    auto_error = True
+            result = plan(j["stops"], boards, now, walk, transfer, options=5 if nodes or auto else 4, nodes=nodes,
+                          auto=auto_data)
+            result.update(auto=auto, auto_saved=bool(j.get("auto")), auto_error=auto_error)
+            return result
 
         def do_HEAD(self) -> None:
             self.do_GET()
@@ -516,14 +713,14 @@ def make_handler(folder: Path, store: Store, source: Source, dev: bool, clock=No
                 if url.path in ("/", "/index.html"):
                     return self._send(200, PAGE_FILE.read_bytes(), "text/html; charset=utf-8")
                 if url.path == "/api/journeys":
-                    return self._json({"journeys": store.list(user)})
+                    return self._json({"journeys": store.list(user), "nodes": store.nodes(user)})
                 if url.path == "/api/stops":
                     text = (q.get("q") or "").strip()[:60]
                     return self._json({"stops": source.stops(text) if len(text) >= 2 else []})
                 if url.path == "/api/lines":
                     sid = q.get("stop", "")
-                    nxt = [x for x in q.get("next", "").split(",") if x][:MAX_ALTS + 1]  # one or more stations
-                    if not STATION_ID.fullmatch(sid) or not all(STATION_ID.fullmatch(x) for x in nxt):
+                    nxt = {x for x in (q.get("next") or "").split(",") if x}
+                    if not STATION_ID.fullmatch(sid) or len(nxt) > 20 or not all(STATION_ID.fullmatch(x) for x in nxt):
                         raise ValueError("stops")
                     board = source.board(sid, clock())
                     return self._json({"lines": lines_towards(board, nxt or None)})
@@ -532,7 +729,7 @@ def make_handler(folder: Path, store: Store, source: Source, dev: bool, clock=No
                     j = store.get(user, int(m.group(1)))
                     if not j:
                         return self._json({"error": "not_found"}, 404)
-                    return self._json(self._plan(j))
+                    return self._json(self._plan(j, user, auto_once=q.get("auto") == "1"))
             except ValueError as err:
                 return self._json({"error": str(err) if str(err).isidentifier() else "bad_request"}, 400)
             except UpstreamError as err:
@@ -554,7 +751,11 @@ def make_handler(folder: Path, store: Store, source: Source, dev: bool, clock=No
                     jid = store.save(user, clean_journey(body))
                     return self._json({"id": jid})
                 if url.path == "/api/plan":  # a journey not saved yet (preview while editing)
-                    return self._json(self._plan(clean_journey(body)))
+                    return self._json(self._plan(clean_journey(body), user))
+                if url.path == "/api/nodes":
+                    nodes = clean_nodes(body.get("nodes"), COMMON_NODES)
+                    store.set_nodes(user, nodes)
+                    return self._json({"nodes": nodes})
                 m = re.fullmatch(r"/api/journeys/(\d+)(/delete)?", url.path)
                 if m:
                     if m.group(2):
