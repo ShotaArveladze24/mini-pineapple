@@ -202,7 +202,9 @@ WhatsApp (`bash deploy/docscan/install.sh`, see
 Too Good To Go offers the tgtg scanner sent on Telegram (`bash deploy/tgtghistory/install.sh`, see
 [docs/TGTGHISTORY.md](docs/TGTGHISTORY.md)). In 🧰 Tools, **🎧 YT Audio** turns YouTube videos into small audio files on the Pi
 ([yt-dlp](https://github.com/yt-dlp/yt-dlp) + ffmpeg) and plays them in the browser, to save mobile data
-(`bash deploy/ytaudio/install.sh`, see [docs/YTAUDIO.md](docs/YTAUDIO.md)).
+(`bash deploy/ytaudio/install.sh`, see [docs/YTAUDIO.md](docs/YTAUDIO.md)). Also in 🧰 Tools, **🚌 TPG Journey** shows live TPG (Geneva) departures
+for your saved journeys, with platforms, and the best connection (`bash deploy/tpgjourney/install.sh`, see
+[docs/TPGJOURNEY.md](docs/TPGJOURNEY.md)).
 
 ## Running on a PC (for testing)
 

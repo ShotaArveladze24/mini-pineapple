@@ -263,5 +263,6 @@
   "A session ends when its person logs out, is removed or switched off, when the Admin password changes, or after the session time. If a phone was lost or a link shared by mistake, sign everybody out": "Una sessione finisce quando la persona esce, viene rimossa o disattivata, quando cambia la password dell'Admin, o dopo la durata della sessione. Se un telefono è stato perso o un link condiviso per errore, disconnetti tutti",
   "Sign out every other device": "Disconnetti tutti gli altri dispositivi",
   "Sign out every other device? Everybody, you included on your other devices, must log in again.": "Disconnettere tutti gli altri dispositivi? Tutti, anche tu sugli altri tuoi dispositivi, dovranno rientrare.",
-  "{n} logged-in sessions (phones and browsers, yours included).": "{n} sessioni attive (telefoni e browser, compresa la tua)."
+  "{n} logged-in sessions (phones and browsers, yours included).": "{n} sessioni attive (telefoni e browser, compresa la tua).",
+  "Geneva buses and trams: next departures on your journeys, and the best connection": "Bus e tram di Ginevra: prossime partenze dei tuoi percorsi e il collegamento migliore"
 }

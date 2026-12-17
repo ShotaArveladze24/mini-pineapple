@@ -1,0 +1,441 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<title>TPG Journey</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%9A%8C%3C/text%3E%3C/svg%3E">
+<style>
+  :root { --bg:#f3f5f8; --card:#fff; --ink:#1a1f29; --muted:#667085; --line:#e2e6ee; --accent:#e2001a; --accent-ink:#fff;
+          --chip:#eef1f6; --ok:#13804a; --late:#c2410c; --best:#fff6d6; --best-line:#e0a800; --bus:#0062a8; --tram:#7a1f8c; --other:#555;
+          --shadow:0 1px 2px rgba(0,0,0,.05); }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#12151b; --card:#1b1f27; --ink:#e8ebf1; --muted:#9aa3b2; --line:#2c323d; --accent:#ff4d5e; --accent-ink:#1b0306;
+            --chip:#252b35; --ok:#4fd08b; --late:#fb923c; --best:#2b2610; --best-line:#d9a400; --bus:#3d9be0; --tram:#c46ad6; --other:#999; --shadow:none; }
+  }
+  * { box-sizing:border-box; }
+  [hidden] { display:none !important; }
+  body { margin:0; font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; background:var(--bg); color:var(--ink); }
+  .wrap { max-width:760px; margin:0 auto; padding:0 14px; }
+  header { padding:12px 0 4px; }
+  h1 { margin:0; font-size:1.25rem; display:flex; align-items:center; gap:8px; justify-content:space-between; }
+  h2 { font-size:.78rem; text-transform:uppercase; letter-spacing:.05em; color:var(--muted); margin:18px 0 6px; }
+  input, select, button { font:inherit; color:var(--ink); background:var(--card); border:1px solid var(--line); border-radius:10px; padding:8px 10px; min-width:0; }
+  button { cursor:pointer; }
+  button.primary { background:var(--accent); color:var(--accent-ink); border-color:var(--accent); font-weight:650; }
+  button.small, .small { font-size:.82rem; padding:5px 9px; border-radius:8px; }
+  .chips { display:flex; gap:6px; overflow-x:auto; padding:8px 0 4px; scrollbar-width:none; }
+  .chips button { white-space:nowrap; border-radius:99px; }
+  .chips button.on { background:var(--ink); color:var(--bg); border-color:var(--ink); }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:12px; margin:8px 0; box-shadow:var(--shadow); }
+  .muted { color:var(--muted); }
+  .route { font-weight:650; overflow-wrap:anywhere; }
+  .meta { color:var(--muted); font-size:.82rem; display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
+  .badge { display:inline-grid; place-items:center; min-width:34px; height:26px; padding:0 6px; border-radius:7px; color:#fff; font-weight:800; font-size:.9rem; background:var(--other); flex:none; }
+  .badge.B { background:var(--bus); } .badge.T { background:var(--tram); }
+  .plat { display:inline-grid; place-items:center; min-width:26px; height:22px; padding:0 5px; border-radius:6px; border:1.5px solid currentColor; font-weight:700; font-size:.78rem; }
+  .plat.changed { color:var(--late); }
+  .best { background:var(--best); border-color:var(--best-line); }
+  .best .title { color:var(--best-line); font-weight:800; font-size:.8rem; text-transform:uppercase; letter-spacing:.05em; }
+  .big { font-size:1.6rem; font-weight:800; font-variant-numeric:tabular-nums; }
+  .steps { margin:8px 0 0; padding:0; list-style:none; }
+  .steps li { display:grid; grid-template-columns:auto 1fr; gap:4px 10px; padding:6px 0; border-top:1px dashed var(--line); }
+  .steps li:first-child { border-top:0; }
+  .steps .wait { grid-column:1 / -1; color:var(--muted); font-size:.8rem; padding-left:44px; }
+  .opt { display:grid; grid-template-columns:auto 1fr auto; gap:8px; align-items:center; padding:9px 0; border-top:1px solid var(--line); cursor:pointer; }
+  .opt:first-child { border-top:0; }
+  .opt .times { font-weight:700; font-variant-numeric:tabular-nums; }
+  .opt .lines { display:flex; gap:4px; flex-wrap:wrap; align-items:center; }
+  .opt .lines .badge { min-width:28px; height:22px; font-size:.8rem; }
+  .tag { font-size:.72rem; font-weight:700; padding:1px 6px; border-radius:6px; background:var(--chip); }
+  .tag.best { background:var(--best-line); color:#1a1300; }
+  .dep { display:grid; grid-template-columns:auto 1fr auto; gap:2px 10px; align-items:center; padding:8px 0; border-top:1px solid var(--line); }
+  .dep:first-of-type { border-top:0; }
+  .dep .to { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .dep .when { text-align:right; font-variant-numeric:tabular-nums; }
+  .dep .when b { font-size:1.05rem; }
+  .dep .sub { grid-column:2 / 4; color:var(--muted); font-size:.8rem; display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
+  .dep.gone { opacity:.45; }
+  .late { color:var(--late); font-weight:700; }
+  .ontime { color:var(--ok); }
+  s { color:var(--muted); font-weight:400; }
+  .empty { text-align:center; color:var(--muted); padding:28px 10px; }
+  .err { color:var(--late); font-size:.88rem; }
+  .bar { display:flex; justify-content:space-between; align-items:center; gap:8px; margin-top:6px; }
+  /* editor */
+  .stop { position:relative; margin:8px 0; }
+  .stop label { display:block; font-size:.78rem; color:var(--muted); font-weight:600; margin-bottom:3px; }
+  .stop .row { display:flex; gap:6px; }
+  .stop .row input { flex:1; }
+  .sugg { position:absolute; z-index:10; left:0; right:0; top:100%; background:var(--card); border:1px solid var(--line); border-radius:10px; box-shadow:0 6px 20px rgba(0,0,0,.15); max-height:260px; overflow:auto; }
+  .sugg button { display:block; width:100%; text-align:left; border:0; border-radius:0; border-top:1px solid var(--line); }
+  .sugg button:first-child { border-top:0; }
+  .linepick { display:flex; gap:6px; flex-wrap:wrap; margin-top:6px; }
+  .linepick button { display:flex; gap:6px; align-items:center; padding:4px 8px 4px 4px; border-radius:9px; font-size:.82rem; }
+  .linepick button.on { outline:2.5px solid var(--accent); outline-offset:-1px; }
+  .linepick .hint { font-size:.8rem; color:var(--muted); }
+  .grid2 { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+  .grid2 label { font-size:.78rem; color:var(--muted); font-weight:600; display:block; margin-bottom:3px; }
+  .grid2 input { width:100%; }
+  .actions { display:flex; gap:8px; flex-wrap:wrap; margin-top:12px; }
+  .foot { color:var(--muted); font-size:.75rem; text-align:center; margin:22px 0 80px; }
+  .foot a { color:inherit; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1><span>🚌 TPG Journey</span><span class="meta" id="updated"></span></h1>
+    <div class="chips" id="journeys"></div>
+  </header>
+
+  <main id="view"></main>
+
+  <section id="editor" hidden>
+    <div class="card">
+      <h2 style="margin-top:0" id="edTitle"></h2>
+      <div class="stop"><label for="edName" data-t="name"></label><div class="row"><input id="edName" maxlength="80" autocomplete="off"></div></div>
+      <div id="edStops"></div>
+      <button class="small" id="addVia" type="button"></button>
+      <div class="grid2" style="margin-top:10px">
+        <div><label for="edWalk" data-t="walk"></label><input id="edWalk" type="number" min="0" max="60" inputmode="numeric"></div>
+        <div><label for="edTransfer" data-t="transfer"></label><input id="edTransfer" type="number" min="0" max="30" inputmode="numeric"></div>
+      </div>
+      <div class="err" id="edErr" hidden></div>
+      <div class="actions">
+        <button class="primary" id="edSave" type="button"></button>
+        <button id="edCancel" type="button"></button>
+        <button id="edReverse" type="button"></button>
+        <button id="edDelete" type="button" style="margin-left:auto"></button>
+      </div>
+    </div>
+  </section>
+
+  <div class="foot" id="foot"></div>
+</div>
+
+<script>
+"use strict";
+const IT = (navigator.language || "it").toLowerCase().startsWith("it");
+const T = IT ? {
+  newJ: "＋ Nuovo percorso", edit: "✏️ Modifica", name: "Nome (facoltativo)", walk: "Minuti a piedi fino alla prima fermata", transfer: "Minuti minimi per cambiare",
+  from: "Partenza", via: "Cambio a", to: "Arrivo", addVia: "＋ Aggiungi una fermata di cambio", remove: "Togli",
+  save: "Salva", cancel: "Annulla", reverse: "⇄ Percorso di ritorno", del: "🗑 Elimina", delAsk: "Eliminare questo percorso?",
+  newTitle: "Nuovo percorso", editTitle: "Modifica percorso", search: "Cerca fermata…", lines: "Linee verso {next} (nessuna scelta = tutte):",
+  noLines: "Nessuna linea va da qui a {next} nei prossimi 100 minuti.", pickStops: "Scegli le fermate dall'elenco.",
+  best: "★ Opzione migliore", leave: "Esci alle {t}", walkTo: "{n} min a piedi", arrive: "arrivo", min: "min", inMin: "tra {n} min", now: "ora",
+  change: "cambio a {stop}: {n} min di attesa", stay: "resta a bordo a {stop}", options: "Opzioni", fastest: "più veloce",
+  depsAt: "Prossimi bus a {stop}", towards: "verso {stop}", platform: "Quai", arrAt: "{stop} {t}", tooSoon: "🚶 troppo presto",
+  late: "+{n}′", early: "{n}′", none: "Nessuna partenza delle linee scelte verso {stop} nei prossimi 100 minuti.",
+  noWay: "Nessun collegamento trovato nei prossimi 100 minuti con queste linee.", platChanged: "quai cambiato",
+  emptyAll: "Crea il tuo primo percorso: partenza, fermate di cambio e arrivo, con le linee che usi.",
+  updated: "aggiornato {t}", refresh: "↻", e_upstream: "Il servizio orari non risponde: riprovo tra poco.", e_net: "Il Pi non risponde.",
+  e_stops: "Scegli ogni fermata dall'elenco.", e_same_stop: "Due fermate di fila sono uguali.", e_minutes: "Minuti non validi.", e_too_many: "Troppi percorsi salvati.",
+  all: "tutte le linee", foot: "Orari in tempo reale TPG dalla piattaforma svizzera dei dati aperti (transport.opendata.ch). Aggiornati ogni 30 secondi.",
+} : {
+  newJ: "＋ New journey", edit: "✏️ Edit", name: "Name (optional)", walk: "Minutes walking to the first stop", transfer: "Minimum minutes to change",
+  from: "From", via: "Change at", to: "To", addVia: "＋ Add a stop where you change", remove: "Remove",
+  save: "Save", cancel: "Cancel", reverse: "⇄ Return journey", del: "🗑 Delete", delAsk: "Delete this journey?",
+  newTitle: "New journey", editTitle: "Edit journey", search: "Search a stop…", lines: "Lines towards {next} (none chosen = all):",
+  noLines: "No line goes from here to {next} in the next 100 minutes.", pickStops: "Pick the stops from the list.",
+  best: "★ Best option", leave: "Leave at {t}", walkTo: "{n} min walk", arrive: "arrive", min: "min", inMin: "in {n} min", now: "now",
+  change: "change at {stop}: {n} min wait", stay: "stay on board at {stop}", options: "Options", fastest: "fastest",
+  depsAt: "Next buses at {stop}", towards: "towards {stop}", platform: "Platform", arrAt: "{stop} {t}", tooSoon: "🚶 too soon",
+  late: "+{n}′", early: "{n}′", none: "No departure of the chosen lines towards {stop} in the next 100 minutes.",
+  noWay: "No connection found in the next 100 minutes with these lines.", platChanged: "platform changed",
+  emptyAll: "Create your first journey: start, the stops where you change, and destination, with the lines you use.",
+  updated: "updated {t}", refresh: "↻", e_upstream: "The timetable service is not answering: trying again shortly.", e_net: "The Pi does not answer.",
+  e_stops: "Pick every stop from the list.", e_same_stop: "Two stops in a row are the same.", e_minutes: "Invalid minutes.", e_too_many: "Too many saved journeys.",
+  all: "all lines", foot: "Live TPG times from the Swiss open data platform (transport.opendata.ch). Updated every 30 seconds.",
+};
+if (!IT) document.documentElement.lang = "en";
+document.querySelectorAll("[data-t]").forEach(e => { e.textContent = T[e.dataset.t]; });
+const $ = id => document.getElementById(id);
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+const fill = (s, v) => s.replace(/\{(\w+)\}/g, (_, k) => v[k]);
+const hm = iso => iso ? new Date(iso).toLocaleTimeString(IT ? "it-CH" : "en-GB", { hour: "2-digit", minute: "2-digit" }) : "–";
+const short = name => (name || "").replace(/^Genève,\s*/, "");
+const store = { get: (k, d) => { try { return JSON.parse(localStorage.getItem("tpgj." + k)) ?? d; } catch { return d; } },
+                set: (k, v) => { try { localStorage.setItem("tpgj." + k, JSON.stringify(v)); } catch {} } };
+
+async function api(path, body) {
+  const opts = body === undefined ? { cache: "no-store" } : { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) };
+  let r;
+  try { r = await fetch(path, opts); } catch { throw Object.assign(new Error("net"), { code: "net" }); }
+  let data = {};
+  try { data = await r.json(); } catch {}
+  if (!r.ok) throw Object.assign(new Error(data.error || "net"), { code: data.error || "net" });
+  return data;
+}
+
+function badge(line, category) { return el("span", "badge " + (category || ""), line); }
+function plat(p, changed) { const s = el("span", "plat" + (changed ? " changed" : ""), p || "?"); s.title = T.platform + (changed ? " · " + T.platChanged : ""); return s; }
+function delayText(n) { return n > 0 ? el("span", "late", fill(T.late, { n })) : n < 0 ? el("span", "ontime", fill(T.early, { n })) : null; }
+
+// ---------------------------------------------------------------- journeys list
+let journeys = [], current = store.get("current", null), timer = null, editing = null;
+
+function renderChips() {
+  const box = $("journeys"); box.textContent = "";
+  for (const j of journeys) {
+    const b = el("button", j.id === current ? "on" : "", j.name);
+    b.onclick = () => { current = j.id; store.set("current", current); renderChips(); load(); };
+    box.append(b);
+  }
+  const add = el("button", "", T.newJ); add.onclick = () => openEditor(null); box.append(add);
+  if (current) { const ed = el("button", "", T.edit); ed.onclick = () => openEditor(journeys.find(j => j.id === current)); box.append(ed); }
+}
+
+async function loadJourneys() {
+  try { journeys = (await api("api/journeys")).journeys; } catch (e) { $("view").textContent = T["e_" + e.code] || T.e_net; return; }
+  if (!journeys.some(j => j.id === current)) current = journeys[0] ? journeys[0].id : null;
+  store.set("current", current);
+  renderChips();
+  if (!journeys.length) { $("view").textContent = ""; $("view").append(el("div", "card empty", T.emptyAll)); openEditor(null); return; }
+  load();
+}
+
+// ---------------------------------------------------------------- plan view
+async function load() {
+  clearTimeout(timer);
+  if (!current || !$("editor").hidden) return;
+  const view = $("view");
+  try {
+    const p = await api(`api/journeys/${current}/plan`);
+    render(p);
+    $("updated").textContent = fill(T.updated, { t: new Date().toLocaleTimeString(IT ? "it-CH" : "en-GB") });
+  } catch (e) {
+    const msg = el("div", "card err", T["e_" + e.code] || T.e_net);
+    if (!view.querySelector(".card")) view.textContent = "";
+    view.querySelector(".err")?.remove();
+    view.prepend(msg);
+  }
+  if (!document.hidden) timer = setTimeout(load, 30000);
+}
+
+function stepsList(opt, stops) {
+  const ul = el("ul", "steps");
+  opt.steps.forEach((s, i) => {
+    if (i) {
+      const w = el("li"); const txt = el("div", "wait", s.stay_on ? fill(T.stay, { stop: short(s.from) }) : fill(T.change, { stop: short(s.from), n: s.wait }));
+      w.append(txt); ul.append(w);
+    }
+    const li = el("li");
+    li.append(badge(s.line, s.category));
+    const body = el("div");
+    const top = el("div", "route"); top.append(`${hm(s.dep)} ${short(s.from)} `);
+    const d = delayText(s.delay); if (d) top.append(d);
+    body.append(top);
+    const meta = el("div", "meta");
+    meta.append(plat(s.platform), `→ ${short(s.to)}`, el("span", "", `· ${short(s.to_stop)} ${hm(s.arr)}`));
+    body.append(meta);
+    li.append(body); ul.append(li);
+  });
+  return ul;
+}
+
+function render(p) {
+  const view = $("view"); view.textContent = "";
+  const stops = p.stops;
+  // route summary
+  const sum = el("div", "card");
+  sum.append(el("div", "route", stops.map(s => short(s.name)).join(" → ")));
+  const legs = el("div", "meta");
+  stops.slice(0, -1).forEach((s, i) => { legs.append(`${short(s.name)}: ${s.lines.length ? s.lines.join(", ") : T.all}`); if (i < stops.length - 2) legs.append(" · "); });
+  sum.append(legs);
+  view.append(sum);
+
+  // best option and the others
+  const best = p.options.find(o => o.best);
+  if (best) {
+    const c = el("div", "card best");
+    c.append(el("div", "title", T.best));
+    const row = el("div", "bar");
+    const left = el("div");
+    left.append(el("div", "big", `${hm(best.dep)} → ${hm(best.arr)}`));
+    const m = el("div", "meta");
+    m.append(`${best.minutes} ${T.min}`);
+    const walk = new Date(best.dep) - new Date(best.leave);
+    if (walk > 0) m.append(` · ${fill(T.leave, { t: hm(best.leave) })} (${fill(T.walkTo, { n: Math.round(walk / 60000) })})`);
+    left.append(m); row.append(left);
+    const mins = Math.max(0, Math.round((new Date(best.leave) - Date.now()) / 60000));
+    row.append(el("div", "big", mins ? fill(T.inMin, { n: mins }) : T.now));
+    c.append(row, stepsList(best, stops));
+    view.append(c);
+  } else {
+    view.append(el("div", "card empty", T.noWay));
+  }
+  if (p.options.length > 1) {
+    view.append(el("h2", "", T.options));
+    const c = el("div", "card");
+    for (const o of p.options) {
+      const row = el("div", "opt");
+      row.append(el("span", "times", `${hm(o.dep)} → ${hm(o.arr)}`));
+      const ls = el("span", "lines");
+      o.steps.forEach((s, i) => { if (i) ls.append(el("span", "muted", "›")); ls.append(badge(s.line, s.category)); });
+      if (o.best) ls.append(el("span", "tag best", "★"));
+      if (o.fastest) ls.append(el("span", "tag", T.fastest));
+      row.append(ls, el("span", "muted", `${o.minutes} ${T.min}`));
+      const detail = stepsList(o, stops); detail.hidden = true; detail.style.gridColumn = "1 / -1";
+      row.append(detail);
+      row.onclick = () => { detail.hidden = !detail.hidden; };
+      c.append(row);
+    }
+    view.append(c);
+  }
+
+  // next departures at each stop
+  p.departures.forEach((deps, i) => {
+    const here = stops[i], next = stops[i + 1];
+    view.append(el("h2", "", `${fill(T.depsAt, { stop: short(here.name) })} · ${fill(T.towards, { stop: short(next.name) })}`));
+    const c = el("div", "card");
+    if (!deps.length) c.append(el("div", "empty", fill(T.none, { stop: short(next.name) })));
+    for (const d of deps) {
+      const row = el("div", "dep" + (d.catchable ? "" : " gone"));
+      row.append(badge(d.line, d.category), el("span", "to", short(d.to)));
+      const when = el("span", "when");
+      const b = el("b", "", hm(d.exp)); when.append(b);
+      if (d.delay) { when.append(" "); when.append(el("s", "", hm(d.sched))); }
+      row.append(when);
+      const sub = el("div", "sub");
+      sub.append(plat(d.platform, d.platform_changed));
+      sub.append(d.in_min ? fill(T.inMin, { n: d.in_min }) : T.now);
+      const dl = delayText(d.delay); if (dl) sub.append(dl);
+      if (d.arr_next) sub.append(`→ ${fill(T.arrAt, { stop: short(next.name), t: hm(d.arr_next) })}`);
+      if (!d.catchable) sub.append(T.tooSoon);
+      row.append(sub);
+      c.append(row);
+    }
+    view.append(c);
+  });
+}
+
+// ---------------------------------------------------------------- editor
+const edStops = () => [...$("edStops").querySelectorAll(".stop")];
+
+function stopField(kind, value, canRemove) {
+  const box = el("div", "stop");
+  box.dataset.id = value ? value.id : ""; box.dataset.name = value ? value.name : "";
+  box.dataset.lines = JSON.stringify(value ? value.lines || [] : []);
+  const lab = el("label", "", T[kind]); box.append(lab);
+  const row = el("div", "row");
+  const input = el("input"); input.placeholder = T.search; input.autocomplete = "off"; input.value = value ? value.name : "";
+  row.append(input);
+  if (canRemove) { const rm = el("button", "small", T.remove); rm.type = "button"; rm.onclick = () => { box.remove(); refreshLines(); }; row.append(rm); }
+  box.append(row);
+  const sugg = el("div", "sugg"); sugg.hidden = true; box.append(sugg);
+  box.append(el("div", "linepick"));
+  let debounce;
+  input.oninput = () => {
+    box.dataset.id = ""; clearTimeout(debounce);
+    const q = input.value.trim();
+    if (q.length < 2) { sugg.hidden = true; return; }
+    debounce = setTimeout(async () => {
+      let list = [];
+      try { list = (await api("api/stops?q=" + encodeURIComponent(q))).stops; } catch {}
+      sugg.textContent = "";
+      for (const s of list) {
+        const b = el("button", "", s.name); b.type = "button";
+        b.onclick = () => { box.dataset.id = s.id; box.dataset.name = s.name; box.dataset.lines = "[]"; input.value = s.name; sugg.hidden = true; refreshLines(); };
+        sugg.append(b);
+      }
+      sugg.hidden = !list.length;
+    }, 250);
+  };
+  input.onblur = () => setTimeout(() => { sugg.hidden = true; }, 200);
+  return box;
+}
+
+function relabel() {
+  const all = edStops();
+  all.forEach((b, i) => { b.querySelector("label").textContent = i === 0 ? T.from : i === all.length - 1 ? T.to : T.via; });
+  $("addVia").hidden = all.length >= 5;
+}
+
+async function refreshLines() {
+  relabel();
+  const all = edStops();
+  for (let i = 0; i < all.length; i++) {
+    const box = all[i], pick = box.querySelector(".linepick"), next = all[i + 1];
+    if (!next || !box.dataset.id || !next.dataset.id) { pick.textContent = ""; continue; }
+    const key = box.dataset.id + ">" + next.dataset.id;
+    if (pick.dataset.key === key) continue;
+    pick.dataset.key = key; pick.textContent = "…";
+    let lines = [];
+    try { lines = (await api(`api/lines?stop=${box.dataset.id}&next=${next.dataset.id}`)).lines; } catch { pick.textContent = T.e_upstream; pick.dataset.key = ""; continue; }
+    const chosen = new Set(JSON.parse(box.dataset.lines || "[]"));
+    pick.textContent = "";
+    pick.append(el("span", "hint", lines.length ? fill(T.lines, { next: short(next.dataset.name) }) : fill(T.noLines, { next: short(next.dataset.name) })));
+    for (const l of lines) {
+      const b = el("button", chosen.has(l.line) ? "on" : ""); b.type = "button";
+      b.append(badge(l.line, l.category), el("span", "", l.to.map(short).join(" / ")));
+      b.onclick = () => {
+        chosen.has(l.line) ? chosen.delete(l.line) : chosen.add(l.line);
+        b.classList.toggle("on"); box.dataset.lines = JSON.stringify([...chosen]);
+      };
+      pick.append(b);
+    }
+  }
+}
+
+function openEditor(j) {
+  editing = j ? j.id : null;
+  clearTimeout(timer);
+  $("view").hidden = true; $("editor").hidden = false; $("edErr").hidden = true;
+  $("edTitle").textContent = j ? T.editTitle : T.newTitle;
+  $("edName").value = j ? j.name : "";
+  $("edWalk").value = j ? j.walk : 0;
+  $("edTransfer").value = j ? j.transfer : 2;
+  const box = $("edStops"); box.textContent = "";
+  const stops = j ? j.stops : [null, null];
+  stops.forEach((s, i) => box.append(stopField(i === 0 ? "from" : i === stops.length - 1 ? "to" : "via", s, i > 0 && i < stops.length - 1)));
+  $("edDelete").hidden = !j;
+  refreshLines();
+}
+
+function closeEditor() { $("editor").hidden = true; $("view").hidden = false; load(); }
+
+function editorJourney() {
+  return { name: $("edName").value.trim(), walk: +$("edWalk").value || 0, transfer: $("edTransfer").value === "" ? 2 : +$("edTransfer").value,
+           stops: edStops().map(b => ({ id: b.dataset.id, name: b.dataset.name, lines: JSON.parse(b.dataset.lines || "[]") })) };
+}
+
+$("addVia").textContent = T.addVia;
+$("addVia").onclick = () => {
+  const all = edStops(); if (all.length >= 5) return;
+  all[all.length - 1].before(stopField("via", null, true)); refreshLines();
+};
+$("edSave").textContent = T.save; $("edCancel").textContent = T.cancel; $("edReverse").textContent = T.reverse; $("edDelete").textContent = T.del;
+$("edCancel").onclick = () => { if (journeys.length) closeEditor(); };
+$("edSave").onclick = async () => {
+  const j = editorJourney();
+  if (j.stops.some(s => !s.id)) { $("edErr").textContent = T.pickStops; $("edErr").hidden = false; return; }
+  try {
+    const res = await api(editing ? `api/journeys/${editing}` : "api/journeys", j);
+    current = res.id; store.set("current", current);
+    $("editor").hidden = true; $("view").hidden = false;
+    await loadJourneys();
+  } catch (e) { $("edErr").textContent = T["e_" + e.code] || T.e_net; $("edErr").hidden = false; }
+};
+$("edReverse").onclick = () => {
+  const j = editorJourney();
+  const rev = j.stops.slice().reverse().map(s => ({ ...s, lines: [] }));
+  openEditor(null);
+  const box = $("edStops"); box.textContent = "";
+  rev.forEach((s, i) => box.append(stopField(i === 0 ? "from" : i === rev.length - 1 ? "to" : "via", s.id ? s : null, i > 0 && i < rev.length - 1)));
+  $("edWalk").value = j.walk; $("edTransfer").value = j.transfer;
+  refreshLines();
+};
+$("edDelete").onclick = async () => {
+  if (!editing || !confirm(T.delAsk)) return;
+  await api(`api/journeys/${editing}/delete`, {}).catch(() => {});
+  current = null; $("editor").hidden = true; $("view").hidden = false; loadJourneys();
+};
+
+document.addEventListener("visibilitychange", () => { if (!document.hidden && $("editor").hidden) load(); else clearTimeout(timer); });
+$("foot").textContent = T.foot;
+loadJourneys();
+</script>
+</body>
+</html>

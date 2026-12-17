@@ -625,6 +625,10 @@ LATER_APPS = [
     # save mobile data: deploy/ytaudio/install.sh. No Hub button of its own: floating button
     ("ytaudio", "YT Audio", "🎧", N_("YouTube as audio only: the Pi converts videos to small files you can play"),
      "http://127.0.0.1:8014", "yt-audio", "user:yt-audio", "TELEGRAM_BOT_TOKEN", "tools", 1),
+    # Ours: tpgjourney/ in this repo. Live TPG (Geneva) departures for saved journeys with changes, and the best way
+    # through them (transport.opendata.ch): deploy/tpgjourney/install.sh. No Hub button of its own: floating button
+    ("tpgjourney", "TPG Journey", "🚌", N_("Geneva buses and trams: next departures on your journeys, and the best connection"),
+     "http://127.0.0.1:8015", "tpg-journey", "user:tpg-journey", "TELEGRAM_BOT_TOKEN", "tools", 1),
 ]
 
 # Settings in each app's .env that list who its bot allowed before the hub (shown in Admin → Access)
