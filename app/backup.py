@@ -2,6 +2,8 @@
 
 * Data backup (every day): every table of the database, as gzipped JSON  -> data-YYYYMMDD-HHMMSS.json.gz
 * Media backup (every week): photos, thumbnails, documents, to-do attachments  -> media-YYYYMMDD-HHMMSS.zip
+* Clean-up: backups older than BACKUP_KEEP_DAYS (8) are deleted after every backup and on the backup schedule,
+  except the newest one of each kind. Files uploaded for a restore are never deleted automatically.
 
 Every record has a permanent unique id (uid). Restoring adds only the records and files that are missing:
 anything that already exists is kept as it is, never overwritten.
@@ -33,6 +35,7 @@ FORMAT = "mini-pineapple-backup"
 VERSION = 1
 NAME_RX = re.compile(r"^(data|media)-(\d{8}-\d{6})(?:-[\w-]+)?\.(json\.gz|zip)$")
 UPLOAD_RX = re.compile(r"^uploaded-\d{8}-\d{6}-[\w.-]+\.(json\.gz|zip)$")
+ARCHIVE_RX = re.compile(r"^mini-pineapple_(\d{8}_\d{6})\.tar\.gz$")  # deploy/backup.sh
 SKIP_KV = ("backup_",)  # backup bookkeeping stays out of the backups
 _lock = threading.Lock()
 
@@ -93,10 +96,11 @@ def status() -> dict:
     with SessionLocal() as s:
         error = svc.kv_get(s, "backup_error")
         restore = json.loads(svc.kv_get(s, "backup_restore") or "{}")
+        purge = json.loads(svc.kv_get(s, "backup_purge") or "{}")
     free = shutil.disk_usage(settings.backup_dir).free
     return {"last_data": last_backup("data"), "last_media": last_backup("media"), "error": error, "restore": restore,
             "free": free, "dir": str(settings.backup_dir), "hour": settings.backup_hour,
-            "keep_daily": settings.keep_daily_backups, "keep_weekly": settings.keep_weekly_backups}
+            "keep_days": settings.backup_keep_days, "purge": purge}
 
 
 def _set_kv(key: str, value: str) -> None:
@@ -131,9 +135,9 @@ def make_data_backup(note: str = "") -> Path:
         with gzip.open(tmp, "wt", encoding="utf-8") as f:
             json.dump(data, f, ensure_ascii=False, separators=(",", ":"))
         path = tmp.replace(settings.backup_dir / name)
-        _prune("data", settings.keep_daily_backups)
         log.info("Data backup written: %s (%d KB)", name, path.stat().st_size // 1024)
-        return path
+    purge_old()  # after every completed backup
+    return path
 
 
 def _media_files():
@@ -161,19 +165,57 @@ def make_media_backup() -> Path:
             for f, arc in files:
                 z.write(f, arc)
         path = tmp.replace(settings.backup_dir / name)
-        _prune("media", settings.keep_weekly_backups)
         log.info("Media backup written: %s (%d files, %d MB)", name, len(files), path.stat().st_size // 2**20)
-        return path
+    purge_old()  # after every completed backup
+    return path
 
 
-def _prune(kind: str, keep: int) -> None:
-    """Keep the newest `keep` automatic backups of this kind (uploaded files are never removed automatically)."""
-    auto = [b for b in list_backups() if b["kind"] == kind and not b["uploaded"]]
-    for b in auto[max(keep, 1):]:
-        (settings.backup_dir / b["name"]).unlink(missing_ok=True)
-    for part in settings.backup_dir.glob("*.part"):  # leftovers of an interrupted backup
-        if part.stat().st_mtime < (datetime.now() - timedelta(hours=6)).timestamp():
-            part.unlink(missing_ok=True)
+def _archives() -> list[dict]:
+    """The full archives of deploy/backup.sh (database + photos, .tar.gz), newest first."""
+    out = []
+    for d in {settings.archive_dir, settings.backup_dir}:
+        for f in d.glob("mini-pineapple_*.tar.gz") if d.exists() else []:
+            m = ARCHIVE_RX.match(f.name)
+            if m and f.is_file():
+                out.append({"path": f, "when": datetime.strptime(m[1], "%Y%m%d_%H%M%S")})
+    return sorted(out, key=lambda a: a["when"], reverse=True)
+
+
+def purge_old(current: datetime | None = None) -> list[str]:
+    """Deletes the backups older than BACKUP_KEEP_DAYS days: the app's data and media backups and the archives of
+    deploy/backup.sh. The newest of each kind always stays (so a long pause in backups never leaves none), and files
+    uploaded for a restore are never deleted automatically. Returns the names deleted."""
+    current = current or svc.now()
+    cutoff = current - timedelta(days=settings.backup_keep_days)
+    removed: list[str] = []
+    with _lock:
+        for kind in ("data", "media"):
+            auto = [b for b in list_backups() if b["kind"] == kind and not b["uploaded"]]
+            for b in auto[1:]:
+                if b["when"] < cutoff:
+                    (settings.backup_dir / b["name"]).unlink(missing_ok=True)
+                    removed.append(b["name"])
+        for a in _archives()[1:]:
+            if a["when"] < cutoff:
+                a["path"].unlink(missing_ok=True)
+                removed.append(a["path"].name)
+        for part in settings.backup_dir.glob("*.part"):  # leftovers of an interrupted backup
+            if part.stat().st_mtime < (datetime.now() - timedelta(hours=6)).timestamp():
+                part.unlink(missing_ok=True)
+    info = {"checked": current.isoformat(timespec="seconds"), "days": settings.backup_keep_days}
+    try:
+        with SessionLocal() as s:
+            before = json.loads(svc.kv_get(s, "backup_purge") or "{}")
+            info["last_at"], info["last_removed"] = before.get("last_at"), before.get("last_removed", 0)
+            if removed:
+                info["last_at"], info["last_removed"] = info["checked"], len(removed)
+            svc.kv_set(s, "backup_purge", json.dumps(info))
+    except Exception:  # the clean-up itself is done; only its note failed
+        log.exception("Could not record the backup clean-up")
+    if removed:
+        log.info("Backup clean-up: deleted %d older than %d days: %s", len(removed), settings.backup_keep_days,
+                 ", ".join(removed))
+    return removed
 
 
 def run_due(current: datetime | None = None) -> list[str]:
@@ -194,6 +236,10 @@ def run_due(current: datetime | None = None) -> list[str]:
     except Exception as exc:
         log.exception("Backup failed")
         _set_kv("backup_error", f"{current:%d/%m/%Y %H:%M} · {exc}")
+    try:
+        purge_old(current)  # the scheduled clean-up, also when no backup was due
+    except OSError:
+        log.exception("Backup clean-up failed")
     return done
 
 

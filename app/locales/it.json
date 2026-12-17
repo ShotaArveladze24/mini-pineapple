@@ -742,7 +742,6 @@
   "Upload a backup": "Carica un backup",
   "For example a backup downloaded from this app on another Raspberry Pi. It is checked and listed above; then click Restore": "Per esempio un backup scaricato da questa app su un altro Raspberry Pi. Viene controllato e mostrato sopra; poi clicca Ripristina",
   "Backup file": "File di backup",
-  "Every day at {hour}:00 the app saves all its data (care, diary, calendar, to-do list, settings…), and every week the photos, videos and documents files. It keeps the last {daily} daily and {weekly} weekly backups.": "Ogni giorno alle {hour}:00 l'app salva tutti i suoi dati (cura, diario, calendario, cose da fare, impostazioni…), e ogni settimana i file di foto, video e documenti. Conserva gli ultimi {daily} backup giornalieri e {weekly} settimanali.",
   "Restoring only adds what is missing: anything that already exists is kept as it is, never overwritten.": "Il ripristino aggiunge solo ciò che manca: tutto ciò che esiste già resta com'è, senza essere sovrascritto.",
   "Last data backup": "Ultimo backup dei dati",
   "Last media backup": "Ultimo backup dei file",
@@ -998,5 +997,8 @@
   "Delete the selected photos?": "Eliminare le foto selezionate?",
   "Selected": "Selezionate",
   "Delete this photo": "Elimina questa foto",
-  "Delete this video": "Elimina questo video"
+  "Delete this video": "Elimina questo video",
+  "Every day at {hour}:00 the app saves all its data (care, diary, calendar, to-do list, settings…), and every week the photos, videos and documents files.": "Ogni giorno alle {hour}:00 l'app salva tutti i suoi dati (cura, diario, calendario, cose da fare, impostazioni…), e ogni settimana i file di foto, video e documenti.",
+  "Backups older than {days} days are deleted automatically, after every backup and several times a day. The newest data backup and the newest media backup always stay, and files you upload are never deleted automatically.": "I backup più vecchi di {days} giorni vengono eliminati in automatico, dopo ogni backup e più volte al giorno. Il backup dei dati e quello dei media più recenti restano sempre, e i file che carichi non vengono mai eliminati in automatico.",
+  "Last clean-up: {when}, {n} deleted.": "Ultima pulizia: {when}, {n} eliminati."
 }

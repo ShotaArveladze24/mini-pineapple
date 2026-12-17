@@ -742,7 +742,6 @@
   "Upload a backup": "Subir una copia",
   "For example a backup downloaded from this app on another Raspberry Pi. It is checked and listed above; then click Restore": "Por ejemplo, una copia descargada de esta app en otra Raspberry Pi. Se comprueba y aparece arriba; luego pulsa Restaurar",
   "Backup file": "Archivo de copia",
-  "Every day at {hour}:00 the app saves all its data (care, diary, calendar, to-do list, settings…), and every week the photos, videos and documents files. It keeps the last {daily} daily and {weekly} weekly backups.": "Cada día a las {hour}:00 la app guarda todos sus datos (cuidados, diario, calendario, tareas, ajustes…), y cada semana los archivos de fotos, vídeos y documentos. Conserva las últimas {daily} copias diarias y {weekly} semanales.",
   "Restoring only adds what is missing: anything that already exists is kept as it is, never overwritten.": "Restaurar solo añade lo que falta: lo que ya existe se queda como está, nunca se sobrescribe.",
   "Last data backup": "Última copia de los datos",
   "Last media backup": "Última copia de los archivos",
@@ -998,5 +997,8 @@
   "Delete the selected photos?": "¿Borrar las fotos seleccionadas?",
   "Selected": "Seleccionadas",
   "Delete this photo": "Borrar esta foto",
-  "Delete this video": "Borrar este vídeo"
+  "Delete this video": "Borrar este vídeo",
+  "Every day at {hour}:00 the app saves all its data (care, diary, calendar, to-do list, settings…), and every week the photos, videos and documents files.": "Cada día a las {hour}:00 la app guarda todos sus datos (cuidados, diario, calendario, tareas, ajustes…), y cada semana los archivos de fotos, vídeos y documentos.",
+  "Backups older than {days} days are deleted automatically, after every backup and several times a day. The newest data backup and the newest media backup always stay, and files you upload are never deleted automatically.": "Las copias de más de {days} días se eliminan automáticamente, después de cada copia y varias veces al día. La copia de datos y la de medios más recientes se conservan siempre, y los archivos que subes nunca se eliminan automáticamente.",
+  "Last clean-up: {when}, {n} deleted.": "Última limpieza: {when}, {n} eliminadas."
 }

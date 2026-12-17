@@ -5,8 +5,10 @@
 <h1>💾 Backups</h1>
 
 <div class="card">
-  <p style="margin-top:0">{{ _('Every day at {hour}:00 the app saves all its data (care, diary, calendar, to-do list, settings…), and every week the photos, videos and documents files. It keeps the last {daily} daily and {weekly} weekly backups.',
-       hour='%02d'|format(st.hour), daily=st.keep_daily, weekly=st.keep_weekly) }}</p>
+  <p style="margin-top:0">{{ _('Every day at {hour}:00 the app saves all its data (care, diary, calendar, to-do list, settings…), and every week the photos, videos and documents files.',
+       hour='%02d'|format(st.hour)) }}</p>
+  <p class="small">🧹 {{ _('Backups older than {days} days are deleted automatically, after every backup and several times a day. The newest data backup and the newest media backup always stay, and files you upload are never deleted automatically.', days=st.keep_days) }}
+  {% if st.purge.last_at %}<br><span class="muted">{{ _('Last clean-up: {when}, {n} deleted.', when=st.purge.last_at.replace('T', ' ')[:16], n=st.purge.last_removed) }}</span>{% endif %}</p>
   <p class="small muted">{{ _('Restoring only adds what is missing: anything that already exists is kept as it is, never overwritten.') }}</p>
   <div class="stats small">
     <div>🗃 {{ _('Last data backup') }}: <b>{{ st.last_data|fmt('%a %d/%m %H:%M') if st.last_data else '—' }}</b></div>

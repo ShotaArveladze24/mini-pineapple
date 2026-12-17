@@ -50,8 +50,11 @@ class Settings:
         backup_dir = os.getenv("BACKUP_DIR", "").strip()
         self.backup_dir = Path(backup_dir) if backup_dir else self.data_dir / "backups"
         self.backup_hour = int(os.getenv("BACKUP_HOUR", "3") or 3)
-        self.keep_daily_backups = int(os.getenv("KEEP_DAILY_BACKUPS", "14") or 14)
-        self.keep_weekly_backups = int(os.getenv("KEEP_WEEKLY_BACKUPS", "4") or 4)
+        # Backups older than this many days are deleted (after every backup and on the backup schedule); the newest
+        # backup of each kind is always kept
+        self.backup_keep_days = max(1, int(os.getenv("BACKUP_KEEP_DAYS", "8") or 8))
+        # Full archives written by deploy/backup.sh (also cleaned up by age)
+        self.archive_dir = Path(os.getenv("ARCHIVE_DIR", "").strip() or BASE_DIR / "backups")
         for d in (self.data_dir, self.photo_dir, self.thumb_dir, self.doc_dir, self.todo_dir, self.receipt_dir, self.backup_dir):
             d.mkdir(parents=True, exist_ok=True)
 

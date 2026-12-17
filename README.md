@@ -75,12 +75,14 @@ account rules broken). It needs the https address, e.g. the Tailscale one. On a 
 drag into WhatsApp Web. Every week at the family digest time the parents get a Telegram message with the link (switch
 it off on that page).
 
-**Backups:** every day at 03:00 the app writes all its data to `data/backups/data-….json.gz` (14 kept), and every week
-the photos, documents and attachments to `media-….zip` (4 kept). Settings → Backups lists them, makes one now, downloads,
+**Backups:** every day at 03:00 the app writes all its data to `data/backups/data-….json.gz`, and every week
+the photos, documents and attachments to `media-….zip`. Backups older than 8 days (`BACKUP_KEEP_DAYS`) are deleted after
+every backup and on the backup schedule, also the `backups/mini-pineapple_….tar.gz` archives of `deploy/backup.sh`; the
+newest of each kind always stays, and uploaded files are never deleted automatically. Settings → Backups lists them, makes one now, downloads,
 uploads and restores. Every record has a permanent unique id, so a restore **only adds what is missing**: existing records
 and files are never overwritten (a data backup of the current state is made first). The backups live on the same memory
 card: download one now and then, or point `BACKUP_DIR` in `.env` to a USB drive. Optional `.env` settings: `BACKUP_DIR`,
-`BACKUP_HOUR`, `KEEP_DAILY_BACKUPS`, `KEEP_WEEKLY_BACKUPS`.
+`BACKUP_HOUR`, `BACKUP_KEEP_DAYS` (8), `ARCHIVE_DIR` (where `deploy/backup.sh` writes, default `backups/`).
 
 > Medical features are planning aids, not medical advice. Dosing values must come from your pediatrician or the package leaflet.
 > The vaccination plan follows the Swiss Vaccination Plan 2026 (FOPH/BAG & EKIF). Percentiles use the WHO Child Growth Standards.
@@ -159,7 +161,7 @@ Useful commands:
 systemctl status mini-pineapple        # is it running? enabled at boot?
 journalctl -u mini-pineapple -f        # live logs
 sudo systemctl restart mini-pineapple  # after editing .env or updating the code
-bash deploy/backup.sh                  # backup DB + photos to ./backups
+bash deploy/backup.sh                  # backup DB + photos to ./backups (deletes those older than 8 days)
 ```
 
 **Daily backup:** add `0 3 * * * bash /home/pi/mini-pineapple/deploy/backup.sh` with `crontab -e`, and copy `backups/` to another disk or cloud now and then. An SD card is not a safe place for your only copy of baby photos.
