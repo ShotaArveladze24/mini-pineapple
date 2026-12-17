@@ -4,13 +4,14 @@ import asyncio
 import re
 import secrets
 import sys
+import time
 from typing import Annotated
 
 import httpx
 from fastapi import APIRouter, Form, HTTPException, Request
 
 from hub import core
-from hub.core import db
+from hub.core import db, settings
 from hub.i18n import t
 
 router = APIRouter(prefix="/hub/admin")
@@ -644,7 +645,20 @@ def settings_page(request: Request):
     with db() as conn:
         apps = core.list_apps(conn)
         values = {k: core.get_setting(conn, k) for k in ("login_app", "admin_telegram_id", "admin_name")}
-    return page(request, "admin_settings.html", apps=apps, values=values)
+        cutoff = time.time() - settings.session_days * 86400
+        sessions = conn.execute("SELECT COUNT(*) FROM sessions WHERE created_at >= ?", (cutoff,)).fetchone()[0]
+    return page(request, "admin_settings.html", apps=apps, values=values, sessions=sessions)
+
+
+@router.post("/sessions/end-others")
+def end_other_sessions(request: Request, csrf: Annotated[str, Form()] = ""):
+    """Signs out every device but this one (e.g. after a phone was lost or a link was shared by mistake)."""
+    admin_form(request, csrf)
+    with db() as conn:
+        ended = conn.execute("DELETE FROM sessions WHERE sid != ?", (request.session.get("sid", ""),)).rowcount
+        core.log_activity(conn, "admin", f"Signed out every other device ({ended})")
+    flash(request, t("Signed out {n} other devices. People log in again with a new code.", n=ended))
+    return go("/hub/admin/settings")
 
 
 @router.post("/settings")

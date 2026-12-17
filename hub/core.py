@@ -38,8 +38,14 @@ class HubSettings:
         data_dir = get("HUB_DATA_DIR")
         self.data_dir = Path(data_dir) if data_dir else BASE_DIR / "data" / "hub"
         self.data_dir.mkdir(parents=True, exist_ok=True)
+        try:
+            self.data_dir.chmod(0o700)  # the database holds every app's link key
+        except OSError:
+            pass
         self.db_path = self.data_dir / "hub.db"
-        self.cookie_secure = _truthy(get("HUB_COOKIE_SECURE") or get("COOKIE_SECURE", "false"))
+        # The hub is reached over HTTPS (Tailscale Funnel), so its cookies are sent only over HTTPS. Set
+        # HUB_COOKIE_SECURE=false only to test it over plain http on another computer than this one.
+        self.cookie_secure = _truthy(get("HUB_COOKIE_SECURE", "true"))
         self.session_days = int(get("HUB_SESSION_DAYS", "30") or 30)
         # The .env files the Admin menu may edit must be inside this folder (the Pi user's home).
         self.apps_root = Path(get("HUB_APPS_ROOT") or Path.home()).resolve()
@@ -102,6 +108,15 @@ CREATE TABLE IF NOT EXISTS codes (
     sent_at REAL NOT NULL
 );
 CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS sessions (
+    sid TEXT PRIMARY KEY,
+    user_id INTEGER REFERENCES users(id) ON DELETE CASCADE,
+    admin INTEGER NOT NULL DEFAULT 0,
+    admin_key TEXT NOT NULL DEFAULT '',
+    created_at REAL NOT NULL,
+    seen_at REAL NOT NULL,
+    ip TEXT NOT NULL DEFAULT ''
+);
 CREATE TABLE IF NOT EXISTS activity (
     id INTEGER PRIMARY KEY,
     at TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
@@ -132,6 +147,12 @@ def init_db() -> None:
     with db() as conn:
         conn.executescript(SCHEMA)
         conn.execute("PRAGMA journal_mode = WAL")
+    for suffix in ("", "-wal", "-shm"):  # private: it holds the link keys of the apps
+        try:
+            Path(str(settings.db_path) + suffix).chmod(0o600)
+        except OSError:
+            pass
+    with db() as conn:
         columns = {r["name"] for r in conn.execute("PRAGMA table_info(apps)")}
         if "in_other" not in columns:  # added later: hubs created before keep their data
             conn.execute("ALTER TABLE apps ADD COLUMN in_other INTEGER NOT NULL DEFAULT 0")
@@ -173,6 +194,7 @@ def save_icon(slug: str, data: bytes) -> str:
         raise IconError(t("The picture is too large (max 8 MB)."))
     from PIL import Image, ImageOps
 
+    Image.MAX_IMAGE_PIXELS = 40_000_000  # a small file that unpacks into a huge picture is refused
     try:
         image = Image.open(io.BytesIO(data))
         image.load()
@@ -452,6 +474,11 @@ class Throttle:
     def __init__(self, limit: int, window: int) -> None:
         self.limit, self.window, self.events = limit, window, {}
 
+    def _prune(self) -> None:
+        if len(self.events) > 5000:  # many different keys (addresses): forget the old ones
+            now = time.time()
+            self.events = {k: v for k, v in self.events.items() if v and now - v[-1] < self.window}
+
     def blocked(self, key: str) -> bool:
         now = time.time()
         recent = [t for t in self.events.get(key, []) if now - t < self.window]
@@ -459,10 +486,55 @@ class Throttle:
         return len(recent) >= self.limit
 
     def hit(self, key: str) -> None:
+        self._prune()
         self.events.setdefault(key, []).append(time.time())
 
     def clear(self, key: str) -> None:
         self.events.pop(key, None)
+
+
+# ------------------------------------------------------------------ sessions
+# The session cookie holds only a random session id; the session itself is in the database, so logging out,
+# removing a person or changing the Admin password ends it at once (a copied cookie stops working too).
+
+SEEN_EVERY = 600  # how often "last seen" is written
+
+
+def admin_key() -> str:
+    """Changes when the Admin password changes: Admin sessions made with the old password end."""
+    return hmac.new(settings.secret_key.encode(), b"admin:" + (settings.admin_password or "").encode(),
+                    hashlib.sha256).hexdigest()[:24]
+
+
+def create_session(conn, user_id: int | None = None, admin: bool = False, ip: str = "") -> str:
+    sid = secrets.token_urlsafe(32)
+    now = time.time()
+    conn.execute("INSERT INTO sessions (sid, user_id, admin, admin_key, created_at, seen_at, ip) VALUES (?, ?, ?, ?, ?, ?, ?)",
+                 (sid, user_id, int(admin), admin_key() if admin else "", now, now, ip[:64]))
+    conn.execute("DELETE FROM sessions WHERE created_at < ?", (now - settings.session_days * 86400,))
+    return sid
+
+
+def get_session(conn, sid: str):
+    """The session row if it is still valid (not ended, not expired, Admin password unchanged)."""
+    if not sid or not isinstance(sid, str):
+        return None
+    row = conn.execute("SELECT * FROM sessions WHERE sid = ?", (sid,)).fetchone()
+    if not row:
+        return None
+    now = time.time()
+    if now - row["created_at"] > settings.session_days * 86400 or (
+            row["admin"] and not hmac.compare_digest(row["admin_key"], admin_key())):
+        conn.execute("DELETE FROM sessions WHERE sid = ?", (sid,))
+        return None
+    if now - row["seen_at"] > SEEN_EVERY:
+        conn.execute("UPDATE sessions SET seen_at = ? WHERE sid = ?", (now, sid))
+    return row
+
+
+def end_session(conn, sid: str) -> None:
+    if sid:
+        conn.execute("DELETE FROM sessions WHERE sid = ?", (sid,))
 
 
 # ------------------------------------------------------------------ first start

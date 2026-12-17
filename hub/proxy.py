@@ -12,6 +12,15 @@ HOP_BY_HOP = {
     b"transfer-encoding", b"upgrade",
 }
 HUB_COOKIES = ("hub_session",)
+# Cookies the hub itself sets: an app answer may not set or replace them (e.g. to swap someone's hub session)
+HUB_OWN_COOKIES = {"hub_session", "hub_tid", "hub_lang"}
+# Answer headers an app may not send through the hub: they would act on the whole address, hub included
+BLOCKED_FROM_APPS = {b"clear-site-data", b"service-worker-allowed"}
+
+
+def _sets_hub_cookie(value: bytes) -> bool:
+    name = value.decode("latin-1").split("=", 1)[0].strip().lower()
+    return name in HUB_OWN_COOKIES or name.lstrip("_").startswith(("host-hub_", "secure-hub_"))
 
 
 # All the apps share the hub's address, so a service worker installed by one app (scope "/") would sit in front of
@@ -102,7 +111,9 @@ async def forward(request: Request, client: httpx.AsyncClient, app, identity: di
     out_headers = []
     for key, value in r.headers.raw:
         k = key.lower()
-        if k in HOP_BY_HOP:
+        if k in HOP_BY_HOP or k in BLOCKED_FROM_APPS:
+            continue
+        if k == b"set-cookie" and _sets_hub_cookie(value):
             continue
         if k == b"location":
             loc = value.decode("latin-1")

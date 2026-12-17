@@ -52,11 +52,40 @@ phone ──https──▶ Tailscale Funnel ──▶ Hub 127.0.0.1:8100 ──�
   not disturb the app that owns the bot.
 - **The Admin** logs in with the password `HUB_ADMIN_PASSWORD` from this repo's `.env`. When
   it is not set, `APP_PASSWORD` is used, the password Mini Pineapple had until now.
-  Wrong passwords are limited to 5 every 15 minutes per address.
+  Wrong passwords are limited to 5 every 15 minutes per address, and 30 an hour from all
+  addresses together. Wrong codes are also limited to 15 an hour per Telegram ID, from any address.
 - The hub's pages (login, app list, Admin menu) and its Telegram messages are in **English,
   Italian or Spanish**. They follow the browser's language until someone picks one at the
   bottom of the page; the choice is remembered in that browser. Texts live in
   `hub/locales/it.json` and `es.json`; check them with `.venv/bin/python -m hub.i18n_check`.
+
+## Security
+
+- **Sessions are kept on the Pi.** The `hub_session` cookie holds only a random id (signed, `HttpOnly`,
+  `SameSite=Lax`, `Secure`). A session ends when its person logs out, is removed or switched off, when the Admin
+  password changes, or after `HUB_SESSION_DAYS` (30). A copied cookie stops working at the same moment. Admin →
+  Login → **Sign out every other device** ends every session but your own.
+- **All the apps share the hub's address**, so a script in any app page runs as if it were on the hub. To keep
+  that from reaching the hub, the hub uses the request headers that browsers add to say how a page or file was
+  asked for (Fetch Metadata):
+  - Hub pages (`/hub/...`, Admin menu included) answer only when the browser opens them as a page: not to scripts,
+    hidden frames or pictures. So an app page cannot read the Admin menu, send its forms, or switch the person to
+    another app in a hidden frame and read that app.
+  - The hub's forms are accepted only from the hub's own pages.
+  - `/hub/static`, `/hub/icon`, `/hub/healthz` and `/hub/api` (for the apps' bots) stay loadable.
+  - Hub pages also send `Cross-Origin-Opener-Policy: same-origin`, so a window an app opens on a hub page cannot
+    reach into it.
+  - What is left: a malicious app page could still open another app in a new window when the person taps
+    something. Only add apps you trust; each app checks the hub's secret and refuses visitors that skip the hub.
+- An app's answers cannot set or replace the hub's cookies (`hub_session`, `hub_tid`, `hub_lang`), and cannot
+  send `Clear-Site-Data` or `Service-Worker-Allowed`. Service-worker scripts are answered with one that removes
+  itself.
+- Other headers on hub pages: `X-Frame-Options: DENY`, a `Content-Security-Policy` (no framing, forms only to the
+  hub, no plugins), `nosniff`, `no-store`. Every HTTPS answer also sends HSTS.
+- `data/hub` (the database with every app's link key, and the signing key) is private to the Pi user (700/600).
+- `HUB_COOKIE_SECURE` is `true` by default (the hub is reached over HTTPS). Set it to `false` only to test over
+  plain http on another computer. Browsers accept secure cookies on `http://localhost`.
+- Tests: `.venv/bin/python hub/tests/test_security.py`.
 
 ## Admin menu (`/hub/admin`, in the Tools folder)
 

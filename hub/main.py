@@ -46,8 +46,10 @@ templates.env.globals.update(_=i18n.tm, _t=i18n.tm, _js=i18n.js, lang=i18n.get_l
                              SHORT_LANG=i18n.SHORT)
 
 admin_throttle = core.Throttle(limit=5, window=15 * 60)    # wrong Admin passwords per IP
+admin_all_throttle = core.Throttle(limit=30, window=60 * 60)  # wrong Admin passwords from everywhere together
 code_throttle = core.Throttle(limit=10, window=15 * 60)    # code requests per IP
 verify_throttle = core.Throttle(limit=20, window=15 * 60)  # code attempts per IP
+person_throttle = core.Throttle(limit=15, window=60 * 60)  # wrong codes per Telegram ID, from any address
 
 
 @asynccontextmanager
@@ -91,17 +93,29 @@ def check_csrf(request: Request, sent: str) -> None:
         raise HTTPException(403, t("Your session expired. Reload the page and try again."))
 
 
+def start_session(request: Request, user_id: int | None = None, admin: bool = False) -> None:
+    """A new session after a login: a fresh random id (the old cookie content is dropped)."""
+    nxt = request.session.get("next", "")
+    with db() as conn:
+        core.end_session(conn, request.session.get("sid", ""))
+        sid = core.create_session(conn, user_id=user_id, admin=admin, ip=client_ip(request))
+    request.session.clear()
+    request.session.update(sid=sid, next=nxt)
+
+
 def identity(request: Request) -> dict | None:
     """Who is logged in, re-read from the database on every request (so changes apply at once)."""
     with db() as conn:
-        if request.session.get("admin"):
+        sess = core.get_session(conn, request.session.get("sid", ""))
+        if sess is None:
+            return None
+        if sess["admin"]:
             tid = core.get_setting(conn, "admin_telegram_id")
             return {"admin": True, "uid": None, "telegram_id": int(tid) if tid.isdigit() else 0,
                     "name": core.get_setting(conn, "admin_name", "Admin") or "Admin",
                     "apps": {a["slug"] for a in core.list_apps(conn, enabled_only=True)},
                     "current": core.get_setting(conn, "admin_app") or None}
-        uid = request.session.get("uid")
-        user = core.get_user(conn, uid) if uid else None
+        user = core.get_user(conn, sess["user_id"]) if sess["user_id"] else None
         if not user or not user["active"]:
             return None
         return {"admin": False, "uid": user["id"], "telegram_id": user["telegram_id"], "name": user["name"],
@@ -216,7 +230,7 @@ def verify(request: Request, code: Annotated[str, Form()] = "", csrf: Annotated[
     if not tid:
         return go("/hub/login")
     ip = client_ip(request)
-    if verify_throttle.blocked(ip):
+    if verify_throttle.blocked(ip) or person_throttle.blocked(str(tid)):
         flash(request, t("Too many attempts. Try again in 15 minutes."), "error")
         return go("/hub/login/verify")
     with db() as conn:
@@ -229,11 +243,10 @@ def verify(request: Request, code: Annotated[str, Form()] = "", csrf: Annotated[
             core.log_activity(conn, f"telegram:{tid}", f"{user['name'] or tid} logged in")
     if not ok:
         verify_throttle.hit(ip)
+        person_throttle.hit(str(tid))
         flash(request, t("That code is not right or has expired. Check Telegram, or ask for a new code."), "error")
         return go("/hub/login/verify")
-    nxt = request.session.get("next", "")
-    request.session.clear()
-    request.session.update(uid=user["id"], next=nxt)
+    start_session(request, user_id=user["id"])
     return after_login(request)
 
 
@@ -241,18 +254,17 @@ def verify(request: Request, code: Annotated[str, Form()] = "", csrf: Annotated[
 async def login_admin(request: Request, password: Annotated[str, Form()] = "", csrf: Annotated[str, Form()] = ""):
     check_csrf(request, csrf)
     ip = client_ip(request)
-    if admin_throttle.blocked(ip):
+    if admin_throttle.blocked(ip) or admin_all_throttle.blocked("all"):
         flash(request, t("Too many attempts. Try again in 15 minutes."), "error")
         return go("/hub/login?admin=1")
     if settings.admin_password and secrets.compare_digest(password.encode(), settings.admin_password.encode()):
         admin_throttle.clear(ip)
-        nxt = request.session.get("next", "")
-        request.session.clear()
-        request.session.update(admin=True, next=nxt)
+        start_session(request, admin=True)
         with db() as conn:
             core.log_activity(conn, "admin", f"Admin logged in (from {ip})")
         return after_login(request)
     admin_throttle.hit(ip)
+    admin_all_throttle.hit("all")
     await asyncio.sleep(1)
     flash(request, t("Wrong password."), "error")
     return go("/hub/login?admin=1")
@@ -260,6 +272,8 @@ async def login_admin(request: Request, password: Annotated[str, Form()] = "", c
 
 @app.get("/hub/logout")
 def logout(request: Request):
+    with db() as conn:
+        core.end_session(conn, request.session.get("sid", ""))
     request.session.clear()
     return go("/hub/login")
 
@@ -408,18 +422,59 @@ app.add_middleware(
 )
 
 
+# Hub addresses that pages and scripts may load (pictures, styles, the apps' bots): everything else under /hub is
+# a page, opened only by the person themselves (a link, a typed address, a form)
+LOADABLE = ("/hub/static/", "/hub/icon/", "/hub/healthz", "/hub/api/")
+
+
+def is_hub_path(path: str) -> bool:
+    return path == "/hub" or path.startswith("/hub/")
+
+
+def unwanted_hub_request(request: Request) -> bool:
+    """All the apps share the hub's address, so a script in any app page could otherwise read the hub's pages (the
+    Admin menu too), send its forms, or switch the person to another app in a hidden frame and read that app.
+    Browsers say how a request was made (Fetch Metadata): hub pages answer only when the browser is opening them
+    as a page, and the hub's forms only when they come from the hub's own pages. Browsers that do not say it
+    (old ones, scripts outside a browser) are let through: the login and the CSRF token still protect them."""
+    path = request.url.path
+    if not is_hub_path(path) or path.startswith(LOADABLE):
+        return False
+    site = request.headers.get("sec-fetch-site")
+    mode = request.headers.get("sec-fetch-mode")
+    dest = request.headers.get("sec-fetch-dest")
+    if site is None and mode is None and dest is None:
+        return False
+    if mode is not None and mode != "navigate":
+        return True
+    if dest is not None and dest != "document":
+        return True
+    return request.method not in ("GET", "HEAD") and site not in (None, "same-origin")
+
+
+HUB_CSP = "frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'"
+
+
 @app.middleware("http")
 async def hardening(request: Request, call_next):
+    if unwanted_hub_request(request):
+        return Response("Blocked: open this page directly.", status_code=403, media_type="text/plain",
+                        headers={"Cache-Control": "no-store", "X-Content-Type-Options": "nosniff"})
     token = i18n.use(i18n.pick(request.cookies.get("hub_lang"), request.headers.get("accept-language")))
     try:
         response = await call_next(request)
     finally:
         i18n.reset(token)
-    if request.url.path.startswith("/hub"):
+    if is_hub_path(request.url.path):
         response.headers.setdefault("X-Frame-Options", "DENY")
         response.headers.setdefault("X-Content-Type-Options", "nosniff")
         response.headers.setdefault("Referrer-Policy", "same-origin")
         response.headers.setdefault("Cache-Control", "no-store")
+        response.headers.setdefault("Content-Security-Policy", HUB_CSP)
+        # Hub pages get their own browsing group: a window an app page opens on a hub page cannot reach into it
+        response.headers.setdefault("Cross-Origin-Opener-Policy", "same-origin")
+    if request.url.scheme == "https":
+        response.headers.setdefault("Strict-Transport-Security", "max-age=31536000")
     return response
 
 

@@ -20,4 +20,16 @@
   <p class="hint">Passed to the apps when you use them as Admin, so what you do is recorded as yours. The Admin password is <code>HUB_ADMIN_PASSWORD</code> in the hub's .env (by default the same as <code>APP_PASSWORD</code>).</p>
   <p style="margin-top:.75rem"><button class="btn primary">Save</button></p>
 </form>
+<form class="card" method="post" action="/hub/admin/sessions/end-others" data-confirm="{{ _('Sign out every other device? Everybody, you included on your other devices, must log in again.') }}">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <h2 style="margin-top:0">Devices logged in</h2>
+  <p>{{ _('{n} logged-in sessions (phones and browsers, yours included).', n=sessions) }}</p>
+  <p class="hint">A session ends when its person logs out, is removed or switched off, when the Admin password changes, or after the session time. If a phone was lost or a link shared by mistake, sign everybody out:</p>
+  <p><button class="btn danger">Sign out every other device</button></p>
+</form>
+<script>
+document.querySelectorAll("form[data-confirm]").forEach(function (f) {
+  f.addEventListener("submit", function (e) { if (!confirm(f.dataset.confirm)) e.preventDefault(); });
+});
+</script>
 {% endblock %}

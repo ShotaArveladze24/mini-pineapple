@@ -257,5 +257,11 @@
   "Pomodoro timer: focused work sessions and short breaks": "Timer Pomodoro: sessioni di lavoro concentrate e brevi pause",
   "Notes and knowledge base: notebooks, rich notes, whiteboards, mind maps": "Note e base di conoscenza: quaderni, note ricche, lavagne, mappe mentali",
   "Too Good To Go: the offers the scanner sent on Telegram, with links": "Too Good To Go: le offerte che lo scanner ha inviato su Telegram, con i link",
-  "YouTube as audio only: the Pi converts videos to small files you can play": "YouTube solo audio: il Pi trasforma i video in piccoli file da ascoltare"
+  "YouTube as audio only: the Pi converts videos to small files you can play": "YouTube solo audio: il Pi trasforma i video in piccoli file da ascoltare",
+  "Signed out {n} other devices. People log in again with a new code.": "Disconnessi {n} altri dispositivi. Le persone rientrano con un nuovo codice.",
+  "Devices logged in": "Dispositivi collegati",
+  "A session ends when its person logs out, is removed or switched off, when the Admin password changes, or after the session time. If a phone was lost or a link shared by mistake, sign everybody out": "Una sessione finisce quando la persona esce, viene rimossa o disattivata, quando cambia la password dell'Admin, o dopo la durata della sessione. Se un telefono è stato perso o un link condiviso per errore, disconnetti tutti",
+  "Sign out every other device": "Disconnetti tutti gli altri dispositivi",
+  "Sign out every other device? Everybody, you included on your other devices, must log in again.": "Disconnettere tutti gli altri dispositivi? Tutti, anche tu sugli altri tuoi dispositivi, dovranno rientrare.",
+  "{n} logged-in sessions (phones and browsers, yours included).": "{n} sessioni attive (telefoni e browser, compresa la tua)."
 }
