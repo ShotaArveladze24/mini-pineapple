@@ -672,6 +672,25 @@ def register_later_apps() -> None:
             log_activity(conn, "hub", f"Registered app {name}; {added} person(s) from its bot's settings")
 
 
+def relocate_moved_apps() -> None:
+    """Follow apps whose folder was moved: when an app's folder is gone and a folder of the same name is next to
+    the hub (all the apps moved together, e.g. into ~/Webapp_PNC), use that one. Without it the hub cannot read
+    the apps' .env files, so the login bot has no token and no login code is sent."""
+    with db() as conn:
+        for app in conn.execute("SELECT slug, name, folder FROM apps WHERE folder != ''").fetchall():
+            old = Path(app["folder"])
+            if old.is_dir():
+                continue
+            new = BASE_DIR.parent / old.name
+            if not new.is_dir() or new.resolve() == old.resolve():
+                continue
+            root = settings.apps_root
+            if new.resolve() != root and root not in new.resolve().parents:
+                continue
+            conn.execute("UPDATE apps SET folder = ? WHERE slug = ?", (str(new), app["slug"]))
+            log_activity(conn, "hub", f"App {app['name']} moved: its folder is now {new}")
+
+
 def env_allowed_ids(conn, slug: str) -> set[int]:
     """Telegram IDs listed in the app's own .env (who its bot allowed before the hub)."""
     app = get_app(conn, slug)

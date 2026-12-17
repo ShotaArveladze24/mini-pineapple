@@ -56,6 +56,7 @@ person_throttle = core.Throttle(limit=15, window=60 * 60)  # wrong codes per Tel
 async def lifespan(app: FastAPI):
     core.init_db()
     core.seed_apps()
+    core.relocate_moved_apps()
     core.register_later_apps()
     if not settings.admin_password:
         log.warning("No Admin password: set HUB_ADMIN_PASSWORD (or APP_PASSWORD) in .env")

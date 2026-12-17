@@ -171,8 +171,37 @@ def test_private_files():
     assert (Path(core.settings.db_path).stat().st_mode & 0o077) == 0
 
 
+def test_relocate_moved_apps():
+    """Apps moved together into another folder (e.g. ~/Webapp_PNC) are found again, so the login bot has its token."""
+    moved = DATA / "Webapp_PNC"
+    (moved / "hub-code").mkdir(parents=True)
+    (moved / "gamma").mkdir()
+    (moved / "gamma" / ".env").write_text("TELEGRAM_BOT_TOKEN=123:abc\n")
+    (DATA / "delta").mkdir()
+    with core.db() as conn:
+        conn.execute("INSERT INTO apps (slug, name, upstream, secret, folder, token_key) VALUES "
+                     "('gamma', 'Gamma', 'http://127.0.0.1:9', 's3', ?, 'TELEGRAM_BOT_TOKEN')", (str(DATA / "gamma"),))
+        conn.execute("INSERT INTO apps (slug, name, upstream, secret, folder) VALUES "
+                     "('delta', 'Delta', 'http://127.0.0.1:9', 's4', ?)", (str(DATA / "delta"),))
+        conn.execute("INSERT INTO apps (slug, name, upstream, secret, folder) VALUES "
+                     "('omega', 'Omega', 'http://127.0.0.1:9', 's5', ?)", (str(DATA / "omega"),))
+    old_base = core.BASE_DIR
+    core.BASE_DIR = moved / "hub-code"
+    try:
+        core.relocate_moved_apps()
+    finally:
+        core.BASE_DIR = old_base
+    with core.db() as conn:
+        gamma, delta, omega = (core.get_app(conn, s) for s in ("gamma", "delta", "omega"))
+    assert gamma["folder"] == str(moved / "gamma"), gamma["folder"]
+    assert core.read_env(gamma["folder"], "TELEGRAM_BOT_TOKEN") == "123:abc"
+    assert delta["folder"] == str(DATA / "delta")  # still there: left alone
+    assert omega["folder"] == str(DATA / "omega")  # nowhere to go: left alone
+
+
 if __name__ == "__main__":
     test_sessions()
     test_fetch_metadata_and_headers()
     test_private_files()
+    test_relocate_moved_apps()
     print("ALL OK")
