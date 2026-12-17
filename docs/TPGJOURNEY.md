@@ -13,6 +13,9 @@ A journey is the stop where you start, the stops where you change (0 to 3) and w
   minutes). Tap the ones you use; none chosen means all of them.
 - **Minutes walking to the first stop**: departures you cannot reach in time are greyed and never proposed.
 - **Minimum minutes to change** (2 by default): the time you need between getting off and the next departure.
+- **＋ Alternative stop to change at** (under each stop where you change): up to 2 other stops where you could change
+  instead, for example *change at Bel-Air **or** at Rive*. Each alternative has its own lines. The lines of the stop
+  before are then those that reach **any** of the alternatives.
 - **⇄ Return journey** starts a new journey with the same stops reversed (pick its lines again, they differ).
 
 Each person has their own journeys (up to 30). The chips at the top switch between them, and **✏️ Edit** changes or
@@ -24,15 +27,18 @@ deletes the one shown.
   same time, it picks the one that leaves later, so you wait less. It shows when to leave home (with the walk),
   every line with its platform and time, the wait at each change, and the arrival time. If the vehicle you are on
   goes on as the next line of the journey, it says **stay on board**.
-- **Options**: up to 4 connections in departure order. ★ marks the best and *fastest* the shortest trip; tap one
+- **Routes compared** (only when a change point has alternatives): every way through the alternatives (*via Bel-Air*,
+  *via Rive*, …), each with its best connection, its lines and trip time. ★ marks the route of the best option; the
+  others show how many minutes later they arrive, or *no connection*.
+- **Options**: up to 4 connections (6 when there are alternatives, from every route, each saying which way it goes) in departure order. ★ marks the best and *fastest* the shortest trip; tap one
   for its details.
-- **Next buses at each stop** (all but the last): the next 4 departures of the chosen lines that go to the next
-  stop, with:
+- **Next buses at each stop** (all but the last, alternatives included): the next 4 departures of the chosen lines
+  that go to the next stop (or one of its alternatives), with:
   - line and destination;
   - **platform** (the letter on the stop, e.g. "I" or "E"; orange when it changed);
   - expected time, with the timetable time crossed out and **+n′** when late;
   - minutes until it leaves;
-  - when it arrives at the next stop.
+  - when it arrives at the next stop (the first of the alternatives it reaches).
 
 The page refreshes every 30 seconds while it is open. It is in Italian or English, following the phone's language.
 

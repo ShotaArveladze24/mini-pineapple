@@ -75,6 +75,17 @@
   .linepick button { display:flex; gap:6px; align-items:center; padding:4px 8px 4px 4px; border-radius:9px; font-size:.82rem; }
   .linepick button.on { outline:2.5px solid var(--accent); outline-offset:-1px; }
   .linepick .hint { font-size:.8rem; color:var(--muted); }
+  .point.via { border-left:3px solid var(--line); padding-left:10px; margin:10px 0; }
+  .point .stop + .stop label { color:var(--accent); }
+  .point .addalt { margin:2px 0 4px; }
+  .rt { display:grid; grid-template-columns:1fr auto; gap:2px 10px; align-items:center; padding:9px 0; border-top:1px solid var(--line); }
+  .rt:first-child { border-top:0; }
+  .rt .via { font-weight:650; overflow-wrap:anywhere; }
+  .rt .times { font-weight:700; font-variant-numeric:tabular-nums; text-align:right; }
+  .rt .sub { grid-column:1 / -1; display:flex; gap:4px; flex-wrap:wrap; align-items:center; color:var(--muted); font-size:.8rem; }
+  .rt .sub .badge { min-width:28px; height:22px; font-size:.8rem; }
+  .rt.none { opacity:.55; }
+  .viatxt { font-size:.78rem; color:var(--muted); }
   .grid2 { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
   .grid2 label { font-size:.78rem; color:var(--muted); font-weight:600; display:block; margin-bottom:3px; }
   .grid2 input { width:100%; }
@@ -120,7 +131,9 @@
 const IT = (navigator.language || "it").toLowerCase().startsWith("it");
 const T = IT ? {
   newJ: "＋ Nuovo percorso", edit: "✏️ Modifica", name: "Nome (facoltativo)", walk: "Minuti a piedi fino alla prima fermata", transfer: "Minuti minimi per cambiare",
-  from: "Partenza", via: "Cambio a", to: "Arrivo", addVia: "＋ Aggiungi una fermata di cambio", remove: "Togli",
+  from: "Partenza", via: "Cambio a", to: "Arrivo", orVia: "Oppure cambio a", addAlt: "＋ Fermata di cambio alternativa",
+  routes: "Percorsi a confronto", viaStop: "via {stop}", noConn: "nessun collegamento", laterBy: "+{n} min", bestTag: "★ migliore",
+  e_alts: "Al massimo 2 alternative per ogni fermata di cambio.", addVia: "＋ Aggiungi una fermata di cambio", remove: "Togli",
   save: "Salva", cancel: "Annulla", reverse: "⇄ Percorso di ritorno", del: "🗑 Elimina", delAsk: "Eliminare questo percorso?",
   newTitle: "Nuovo percorso", editTitle: "Modifica percorso", search: "Cerca fermata…", lines: "Linee verso {next} (nessuna scelta = tutte):",
   noLines: "Nessuna linea va da qui a {next} nei prossimi 100 minuti.", pickStops: "Scegli le fermate dall'elenco.",
@@ -135,7 +148,9 @@ const T = IT ? {
   all: "tutte le linee", foot: "Orari in tempo reale TPG dalla piattaforma svizzera dei dati aperti (transport.opendata.ch). Aggiornati ogni 30 secondi.",
 } : {
   newJ: "＋ New journey", edit: "✏️ Edit", name: "Name (optional)", walk: "Minutes walking to the first stop", transfer: "Minimum minutes to change",
-  from: "From", via: "Change at", to: "To", addVia: "＋ Add a stop where you change", remove: "Remove",
+  from: "From", via: "Change at", to: "To", orVia: "Or change at", addAlt: "＋ Alternative stop to change at",
+  routes: "Routes compared", viaStop: "via {stop}", noConn: "no connection", laterBy: "+{n} min", bestTag: "★ best",
+  e_alts: "At most 2 alternatives for each stop where you change.", addVia: "＋ Add a stop where you change", remove: "Remove",
   save: "Save", cancel: "Cancel", reverse: "⇄ Return journey", del: "🗑 Delete", delAsk: "Delete this journey?",
   newTitle: "New journey", editTitle: "Edit journey", search: "Search a stop…", lines: "Lines towards {next} (none chosen = all):",
   noLines: "No line goes from here to {next} in the next 100 minutes.", pickStops: "Pick the stops from the list.",
@@ -240,9 +255,12 @@ function render(p) {
   const stops = p.stops;
   // route summary
   const sum = el("div", "card");
-  sum.append(el("div", "route", stops.map(s => short(s.name)).join(" → ")));
+  const pointNames = s => [s, ...(s.alts || [])].map(x => short(x.name)).join(" / ");
+  const hasAlts = stops.some(s => (s.alts || []).length);
+  sum.append(el("div", "route", stops.map(pointNames).join(" → ")));
   const legs = el("div", "meta");
-  stops.slice(0, -1).forEach((s, i) => { legs.append(`${short(s.name)}: ${s.lines.length ? s.lines.join(", ") : T.all}`); if (i < stops.length - 2) legs.append(" · "); });
+  const stations = stops.slice(0, -1).flatMap(s => [s, ...(s.alts || [])]);
+  stations.forEach((s, i) => { legs.append(`${short(s.name)}: ${s.lines.length ? s.lines.join(", ") : T.all}`); if (i < stations.length - 1) legs.append(" · "); });
   sum.append(legs);
   view.append(sum);
 
@@ -258,6 +276,7 @@ function render(p) {
     m.append(`${best.minutes} ${T.min}`);
     const walk = new Date(best.dep) - new Date(best.leave);
     if (walk > 0) m.append(` · ${fill(T.leave, { t: hm(best.leave) })} (${fill(T.walkTo, { n: Math.round(walk / 60000) })})`);
+    if (hasAlts && best.via.length) m.append(` · ${fill(T.viaStop, { stop: best.via.map(short).join(" › ") })}`);
     left.append(m); row.append(left);
     const mins = Math.max(0, Math.round((new Date(best.leave) - Date.now()) / 60000));
     row.append(el("div", "big", mins ? fill(T.inMin, { n: mins }) : T.now));
@@ -265,6 +284,23 @@ function render(p) {
     view.append(c);
   } else {
     view.append(el("div", "card empty", T.noWay));
+  }
+  if ((p.routes || []).length) {
+    view.append(el("h2", "", T.routes));
+    const c = el("div", "card");
+    for (const r of p.routes) {
+      const row = el("div", "rt" + (r.arr ? "" : " none"));
+      row.append(el("span", "via", fill(T.viaStop, { stop: r.via.map(short).join(" › ") })));
+      row.append(el("span", "times", r.arr ? `${hm(r.dep)} → ${hm(r.arr)}` : T.noConn));
+      const sub = el("div", "sub");
+      r.lines.forEach((l, i) => { if (i) sub.append(el("span", "", "›")); sub.append(badge(l.line, l.category)); });
+      if (r.arr) sub.append(` ${r.minutes} ${T.min}`);
+      if (r.best) sub.append(el("span", "tag best", T.bestTag));
+      else if (r.later_by != null) sub.append(el("span", "tag", fill(T.laterBy, { n: r.later_by })));
+      row.append(sub);
+      c.append(row);
+    }
+    view.append(c);
   }
   if (p.options.length > 1) {
     view.append(el("h2", "", T.options));
@@ -276,6 +312,7 @@ function render(p) {
       o.steps.forEach((s, i) => { if (i) ls.append(el("span", "muted", "›")); ls.append(badge(s.line, s.category)); });
       if (o.best) ls.append(el("span", "tag best", "★"));
       if (o.fastest) ls.append(el("span", "tag", T.fastest));
+      if (hasAlts && o.via.length) ls.append(el("span", "viatxt", fill(T.viaStop, { stop: o.via.map(short).join(" › ") })));
       row.append(ls, el("span", "muted", `${o.minutes} ${T.min}`));
       const detail = stepsList(o, stops); detail.hidden = true; detail.style.gridColumn = "1 / -1";
       row.append(detail);
@@ -285,13 +322,13 @@ function render(p) {
     view.append(c);
   }
 
-  // next departures at each stop
-  p.departures.forEach((deps, i) => {
-    const here = stops[i], next = stops[i + 1];
-    view.append(el("h2", "", `${fill(T.depsAt, { stop: short(here.name) })} · ${fill(T.towards, { stop: short(next.name) })}`));
+  // next departures at each station (a change point with alternatives has several)
+  p.departures.forEach(row => row.forEach(st => {
+    const towards = st.towards.map(short).join(" / ");
+    view.append(el("h2", "", `${fill(T.depsAt, { stop: short(st.name) })} · ${fill(T.towards, { stop: towards })}`));
     const c = el("div", "card");
-    if (!deps.length) c.append(el("div", "empty", fill(T.none, { stop: short(next.name) })));
-    for (const d of deps) {
+    if (!st.departures.length) c.append(el("div", "empty", fill(T.none, { stop: towards })));
+    for (const d of st.departures) {
       const row = el("div", "dep" + (d.catchable ? "" : " gone"));
       row.append(badge(d.line, d.category), el("span", "to", short(d.to)));
       const when = el("span", "when");
@@ -300,21 +337,22 @@ function render(p) {
       row.append(when);
       const sub = el("div", "sub");
       sub.append(plat(d.platform, d.platform_changed));
-      sub.append(d.in_min ? fill(T.inMin, { n: d.in_min }) : T.now);
+      sub.append(el("span", "", d.in_min ? fill(T.inMin, { n: d.in_min }) : T.now));
       const dl = delayText(d.delay); if (dl) sub.append(dl);
-      if (d.arr_next) sub.append(`→ ${fill(T.arrAt, { stop: short(next.name), t: hm(d.arr_next) })}`);
-      if (!d.catchable) sub.append(T.tooSoon);
+      if (d.arr_next) sub.append(el("span", "", `→ ${fill(T.arrAt, { stop: short(d.next_name), t: hm(d.arr_next) })}`));
+      if (!d.catchable) sub.append(el("span", "", T.tooSoon));
       row.append(sub);
       c.append(row);
     }
     view.append(c);
-  });
+  }));
 }
 
 // ---------------------------------------------------------------- editor
-const edStops = () => [...$("edStops").querySelectorAll(".stop")];
+const edPoints = () => [...$("edStops").querySelectorAll(".point")];
+const boxesOf = pt => [...pt.querySelectorAll(":scope > .stop")];
 
-function stopField(kind, value, canRemove) {
+function stopField(kind, value, onRemove) {
   const box = el("div", "stop");
   box.dataset.id = value ? value.id : ""; box.dataset.name = value ? value.name : "";
   box.dataset.lines = JSON.stringify(value ? value.lines || [] : []);
@@ -322,7 +360,7 @@ function stopField(kind, value, canRemove) {
   const row = el("div", "row");
   const input = el("input"); input.placeholder = T.search; input.autocomplete = "off"; input.value = value ? value.name : "";
   row.append(input);
-  if (canRemove) { const rm = el("button", "small", T.remove); rm.type = "button"; rm.onclick = () => { box.remove(); refreshLines(); }; row.append(rm); }
+  if (onRemove) { const rm = el("button", "small", T.remove); rm.type = "button"; rm.onclick = () => { onRemove(box); refreshLines(); }; row.append(rm); }
   box.append(row);
   const sugg = el("div", "sugg"); sugg.hidden = true; box.append(sugg);
   box.append(el("div", "linepick"));
@@ -347,36 +385,65 @@ function stopField(kind, value, canRemove) {
   return box;
 }
 
+// A point of the journey: one station, or (where you change) a station and up to 2 alternatives
+function pointField(kind, value) {
+  const pt = el("div", "point" + (kind === "via" ? " via" : ""));
+  // removing the main station of a change point keeps its alternatives (the next one takes its place)
+  pt.append(stopField(kind, value, kind === "via" ? box => (boxesOf(pt).length > 1 ? box.remove() : pt.remove()) : null));
+  const add = el("button", "small addalt", T.addAlt); add.type = "button";
+  const addAlt = v => add.before(stopField("orVia", v, b => b.remove()));
+  add.onclick = () => { addAlt(null); refreshLines(); };
+  pt.append(add);
+  for (const a of (value && value.alts) || []) addAlt(a);
+  return pt;
+}
+
 function relabel() {
-  const all = edStops();
-  all.forEach((b, i) => { b.querySelector("label").textContent = i === 0 ? T.from : i === all.length - 1 ? T.to : T.via; });
+  const all = edPoints();
+  all.forEach((pt, i) => {
+    const middle = i > 0 && i < all.length - 1;
+    pt.classList.toggle("via", middle);
+    boxesOf(pt).forEach((b, k) => { b.querySelector("label").textContent = k ? T.orVia : i === 0 ? T.from : i === all.length - 1 ? T.to : T.via; });
+    pt.querySelector(".addalt").hidden = !middle || boxesOf(pt).length >= 3;
+  });
   $("addVia").hidden = all.length >= 5;
 }
 
 async function refreshLines() {
   relabel();
-  const all = edStops();
+  const all = edPoints();
   for (let i = 0; i < all.length; i++) {
-    const box = all[i], pick = box.querySelector(".linepick"), next = all[i + 1];
-    if (!next || !box.dataset.id || !next.dataset.id) { pick.textContent = ""; continue; }
-    const key = box.dataset.id + ">" + next.dataset.id;
-    if (pick.dataset.key === key) continue;
-    pick.dataset.key = key; pick.textContent = "…";
-    let lines = [];
-    try { lines = (await api(`api/lines?stop=${box.dataset.id}&next=${next.dataset.id}`)).lines; } catch { pick.textContent = T.e_upstream; pick.dataset.key = ""; continue; }
-    const chosen = new Set(JSON.parse(box.dataset.lines || "[]"));
-    pick.textContent = "";
-    pick.append(el("span", "hint", lines.length ? fill(T.lines, { next: short(next.dataset.name) }) : fill(T.noLines, { next: short(next.dataset.name) })));
-    for (const l of lines) {
-      const b = el("button", chosen.has(l.line) ? "on" : ""); b.type = "button";
-      b.append(badge(l.line, l.category), el("span", "", l.to.map(short).join(" / ")));
-      b.onclick = () => {
-        chosen.has(l.line) ? chosen.delete(l.line) : chosen.add(l.line);
-        b.classList.toggle("on"); box.dataset.lines = JSON.stringify([...chosen]);
-      };
-      pick.append(b);
+    const nexts = all[i + 1] ? boxesOf(all[i + 1]).filter(b => b.dataset.id) : [];
+    for (const box of boxesOf(all[i])) {
+      const pick = box.querySelector(".linepick");
+      if (!nexts.length || !box.dataset.id) { pick.textContent = ""; pick.dataset.key = ""; continue; }
+      const ids = nexts.map(b => b.dataset.id).join(","), names = nexts.map(b => short(b.dataset.name)).join(" / ");
+      const key = box.dataset.id + ">" + ids;
+      if (pick.dataset.key === key) continue;
+      pick.dataset.key = key; pick.textContent = "…";
+      let lines = [];
+      try { lines = (await api(`api/lines?stop=${box.dataset.id}&next=${ids}`)).lines; } catch { pick.textContent = T.e_upstream; pick.dataset.key = ""; continue; }
+      if (pick.dataset.key !== key) continue;  // changed meanwhile
+      const chosen = new Set(JSON.parse(box.dataset.lines || "[]"));
+      pick.textContent = "";
+      pick.append(el("span", "hint", lines.length ? fill(T.lines, { next: names }) : fill(T.noLines, { next: names })));
+      for (const l of lines) {
+        const b = el("button", chosen.has(l.line) ? "on" : ""); b.type = "button";
+        b.append(badge(l.line, l.category), el("span", "", l.to.map(short).join(" / ")));
+        b.onclick = () => {
+          chosen.has(l.line) ? chosen.delete(l.line) : chosen.add(l.line);
+          b.classList.toggle("on"); box.dataset.lines = JSON.stringify([...chosen]);
+        };
+        pick.append(b);
+      }
     }
   }
+}
+
+function fillPoints(stops) {
+  const box = $("edStops"); box.textContent = "";
+  stops.forEach((s, i) => box.append(pointField(i === 0 ? "from" : i === stops.length - 1 ? "to" : "via", s)));
+  refreshLines();
 }
 
 function openEditor(j) {
@@ -387,30 +454,30 @@ function openEditor(j) {
   $("edName").value = j ? j.name : "";
   $("edWalk").value = j ? j.walk : 0;
   $("edTransfer").value = j ? j.transfer : 2;
-  const box = $("edStops"); box.textContent = "";
-  const stops = j ? j.stops : [null, null];
-  stops.forEach((s, i) => box.append(stopField(i === 0 ? "from" : i === stops.length - 1 ? "to" : "via", s, i > 0 && i < stops.length - 1)));
   $("edDelete").hidden = !j;
-  refreshLines();
+  fillPoints(j ? j.stops : [null, null]);
 }
 
 function closeEditor() { $("editor").hidden = true; $("view").hidden = false; load(); }
 
 function editorJourney() {
   return { name: $("edName").value.trim(), walk: +$("edWalk").value || 0, transfer: $("edTransfer").value === "" ? 2 : +$("edTransfer").value,
-           stops: edStops().map(b => ({ id: b.dataset.id, name: b.dataset.name, lines: JSON.parse(b.dataset.lines || "[]") })) };
+           stops: edPoints().map(pt => {
+             const [main, ...alts] = boxesOf(pt).map(b => ({ id: b.dataset.id, name: b.dataset.name, lines: JSON.parse(b.dataset.lines || "[]") }));
+             return { ...main, alts };
+           }) };
 }
 
 $("addVia").textContent = T.addVia;
 $("addVia").onclick = () => {
-  const all = edStops(); if (all.length >= 5) return;
-  all[all.length - 1].before(stopField("via", null, true)); refreshLines();
+  const all = edPoints(); if (all.length >= 5) return;
+  all[all.length - 1].before(pointField("via", null)); refreshLines();
 };
 $("edSave").textContent = T.save; $("edCancel").textContent = T.cancel; $("edReverse").textContent = T.reverse; $("edDelete").textContent = T.del;
 $("edCancel").onclick = () => { if (journeys.length) closeEditor(); };
 $("edSave").onclick = async () => {
   const j = editorJourney();
-  if (j.stops.some(s => !s.id)) { $("edErr").textContent = T.pickStops; $("edErr").hidden = false; return; }
+  if (j.stops.some(s => !s.id || s.alts.some(a => !a.id))) { $("edErr").textContent = T.pickStops; $("edErr").hidden = false; return; }
   try {
     const res = await api(editing ? `api/journeys/${editing}` : "api/journeys", j);
     current = res.id; store.set("current", current);
@@ -420,12 +487,10 @@ $("edSave").onclick = async () => {
 };
 $("edReverse").onclick = () => {
   const j = editorJourney();
-  const rev = j.stops.slice().reverse().map(s => ({ ...s, lines: [] }));
+  const rev = j.stops.slice().reverse().map(s => s.id ? { ...s, lines: [], alts: s.alts.filter(a => a.id).map(a => ({ ...a, lines: [] })) } : null);
   openEditor(null);
-  const box = $("edStops"); box.textContent = "";
-  rev.forEach((s, i) => box.append(stopField(i === 0 ? "from" : i === rev.length - 1 ? "to" : "via", s.id ? s : null, i > 0 && i < rev.length - 1)));
   $("edWalk").value = j.walk; $("edTransfer").value = j.transfer;
-  refreshLines();
+  fillPoints(rev);
 };
 $("edDelete").onclick = async () => {
   if (!editing || !confirm(T.delAsk)) return;

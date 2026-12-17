@@ -42,6 +42,7 @@ BOARDS = {
     C: [journey(f"t20-{k}", "20", "B", "Bravo", [(C, 4 + 10 * k), (B, 12 + 10 * k)], "F") for k in range(8)]
        + [journey(f"t10-{k}", "10", "B", "Bravo", [(C, 10 + 10 * k), (B, 25 + 10 * k)], "G",
                   delay=1 if k == 1 else 0) for k in range(6)],
+    X: [journey(f"t30-{k}", "30", "B", "Bravo", [(X, 10 + 5 * k), (B, 14 + 5 * k)], "H") for k in range(12)],
 }
 calls = []
 
@@ -66,17 +67,19 @@ def test_plan():
     src = app.Source(fake_fetch)
     stops = [{"id": A, "name": NAMES[A], "lines": ["10", "12"]}, {"id": C, "name": NAMES[C], "lines": ["20"]},
              {"id": B, "name": NAMES[B], "lines": []}]
-    boards = [src.board(A, NOW), src.board(C, NOW)]
+    boards = {A: src.board(A, NOW), C: src.board(C, NOW)}
     p = app.plan(stops, boards, NOW, walk_min=5, transfer_min=2)
+    assert p["routes"] == []                                      # one route only: nothing to compare
 
     # At A: only the chosen lines that go on to Bel-Air (line 5 goes elsewhere), the next 4, with platforms
-    a = p["departures"][0]
+    a = p["departures"][0][0]["departures"]
     assert [(d["line"], mins(d["exp"])) for d in a] == [("10", 3), ("12", 6), ("10", 14), ("10", 23)], a
     assert a[0]["platform"] == "C" and a[0]["catchable"] is False and a[1]["catchable"] is True  # 5 min walk
     assert a[1]["platform"] == "B" and a[1]["platform_changed"] is True     # live platform change
     assert a[2]["delay"] == 1 and mins(a[2]["sched"]) == 13 and mins(a[2]["arr_next"]) == 21
     # At Bel-Air: line 20 only
-    assert [d["line"] for d in p["departures"][1]] == ["20"] * 4 and p["departures"][1][0]["platform"] == "F"
+    c = p["departures"][1][0]["departures"]
+    assert [d["line"] for d in c] == ["20"] * 4 and c[0]["platform"] == "F" and c[0]["next_name"] == NAMES[B]
 
     # Ways: tram 12 at +6 reaches Bel-Air at +12 → line 20 at +14 → Bravo +22: the best
     opts = p["options"]
@@ -96,9 +99,48 @@ def test_plan():
     assert first["steps"][1]["stay_on"] is True and mins(first["arr"]) == 25
 
     # Lines leaving A towards Bel-Air, for choosing them
-    lines = app.lines_towards(boards[0], C)
+    lines = app.lines_towards(boards[A], C)
     assert [(x["line"], x["category"]) for x in lines] == [("10", "B"), ("12", "T")]
-    assert [x["line"] for x in app.lines_towards(boards[0], None)] == ["5", "10", "12"]
+    assert [x["line"] for x in app.lines_towards(boards[A], None)] == ["5", "10", "12"]
+    assert [x["line"] for x in app.lines_towards(boards[A], [C, X])] == ["5", "10", "12"]
+
+
+def test_alternatives():
+    """Change at Bel-Air (lines 10, 12 then 20) or at Xeres (line 5 then 30): every route is compared."""
+    src = app.Source(fake_fetch)
+    stops = [{"id": A, "name": NAMES[A], "lines": ["5", "10", "12"]},
+             {"id": C, "name": NAMES[C], "lines": ["20"], "alts": [{"id": X, "name": NAMES[X], "lines": []}]},
+             {"id": B, "name": NAMES[B], "lines": []}]
+    boards = {sid: src.board(sid, NOW) for sid in (A, C, X)}
+
+    # Walking 5 min: Bel-Air wins (tram 12 at +6 → 20 at +14 → +22); Xeres: 5 at +8 → Xeres +16 → 30 at +20 → +24
+    p = app.plan(stops, boards, NOW, walk_min=5, transfer_min=2)
+    r = p["routes"]
+    assert [x["via"] for x in r] == [[NAMES[C]], [NAMES[X]]], r
+    assert r[0]["best"] and mins(r[0]["arr"]) == 22 and r[0]["later_by"] == 0
+    assert not r[1]["best"] and mins(r[1]["arr"]) == 24 and r[1]["later_by"] == 2
+    assert [x["line"] for x in r[1]["lines"]] == ["5", "30"]
+    best = [o for o in p["options"] if o["best"]][0]
+    assert best["via"] == [NAMES[C]] and mins(best["arr"]) == 22
+    assert {tuple(o["via"]) for o in p["options"]} == {(NAMES[C],), (NAMES[X],)}  # both routes among the options
+    # departures at both stations of the change point, towards the end
+    assert [s["name"] for s in p["departures"][1]] == [NAMES[C], NAMES[X]]
+    assert p["departures"][1][1]["departures"][0]["line"] == "30"
+    # at the start: lines towards either Bel-Air or Xeres, each with where it gets first
+    a = p["departures"][0][0]["departures"]
+    assert ("5", NAMES[X]) in [(d["line"], d["next_name"]) for d in a]
+    assert p["stops"][1]["alts"] == [{"id": X, "name": NAMES[X], "lines": []}]
+
+    # Leaving straight away: 5 at +1 → Xeres +9 → 30 at +15 → +19 beats Bel-Air (+22)
+    p = app.plan(stops, boards, NOW, walk_min=0, transfer_min=2)
+    assert p["routes"][0]["via"] == [NAMES[X]] and mins(p["routes"][0]["arr"]) == 19
+    assert [o for o in p["options"] if o["best"]][0]["via"] == [NAMES[X]]
+    assert p["routes"][1]["later_by"] == 3
+
+    # A route with no connection (no line from Xeres when only line 99 is chosen) is listed last, without times
+    stops[1]["alts"][0]["lines"] = ["99"]
+    p = app.plan(stops, boards, NOW, walk_min=0, transfer_min=2)
+    assert p["routes"][-1]["via"] == [NAMES[X]] and p["routes"][-1]["arr"] is None and p["routes"][-1]["count"] == 0
 
 
 def test_cache():
@@ -178,6 +220,21 @@ def test_web():
         assert call(base + "/api/journeys", {**j, "walk": 500})[1]["error"] == "minutes"
         bad = {**j, "stops": [{"id": "1; drop", "name": "x"}, j["stops"][2]]}
         assert call(base + "/api/journeys", bad)[1]["error"] == "stops"
+        # alternatives: only at change points, at most 2, never the same station twice
+        alt = {"id": X, "name": NAMES[X], "lines": ["30"]}
+        withalt = {**j, "stops": [j["stops"][0], {**j["stops"][1], "alts": [alt]}, j["stops"][2]]}
+        status, res = call(base + "/api/journeys", withalt)
+        assert status == 200
+        saved = [x for x in call(base + "/api/journeys")[1]["journeys"] if x["id"] == res["id"]][0]
+        assert saved["stops"][1]["alts"] == [alt] and saved["stops"][0]["alts"] == []
+        status, p = call(base + f"/api/journeys/{res['id']}/plan")
+        assert status == 200 and len(p["routes"]) == 2 and len(p["departures"][1]) == 2
+        assert [x["line"] for x in call(base + f"/api/lines?stop={A}&next={C},{X}")[1]["lines"]] == ["5", "10", "12"]
+        call(base + f"/api/journeys/{res['id']}/delete", {})
+        assert call(base + "/api/journeys", {**j, "stops": [{**j["stops"][0], "alts": [alt]}, j["stops"][2]]})[1]["error"] == "alts"
+        assert call(base + "/api/journeys", {**withalt, "stops": [j["stops"][0], {**j["stops"][1], "alts": [alt] * 3}, j["stops"][2]]})[1]["error"] == "alts"
+        assert call(base + "/api/journeys", {**withalt, "stops": [j["stops"][0], {**j["stops"][1], "alts": [{**j["stops"][1]}]}, j["stops"][2]]})[1]["error"] == "same_stop"
+        assert call(base + "/api/journeys", {**withalt, "stops": [j["stops"][0], {**j["stops"][1], "alts": [{"id": A, "name": "A"}]}, j["stops"][2]]})[1]["error"] == "same_stop"
         call(base + f"/api/journeys/{jid}/delete", {})
         assert call(base + "/api/journeys")[1]["journeys"] == []
     finally:
@@ -186,6 +243,7 @@ def test_web():
 
 if __name__ == "__main__":
     test_plan()
+    test_alternatives()
     test_cache()
     test_web()
     print("ALL OK")
