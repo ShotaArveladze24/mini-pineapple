@@ -43,6 +43,7 @@ BOARDS = {
     C: [journey(f"t20-{k}", "20", "B", "Bravo", [(C, 4 + 10 * k), (B, 12 + 10 * k)], "F") for k in range(8)]
        + [journey(f"t10-{k}", "10", "B", "Bravo", [(C, 10 + 10 * k), (B, 25 + 10 * k)], "G",
                   delay=1 if k == 1 else 0) for k in range(6)],
+    X: [journey(f"t40-{k}", "40", "B", "Bravo", [(X, 5 + 10 * k), (B, 15 + 10 * k)], "J") for k in range(8)],
     N: [journey(f"t30-{k}", "30", "B", "Bravo", [(N, 11 + 15 * k), (B, 17 + 15 * k)], "H") for k in range(4)],
 }
 
@@ -65,6 +66,12 @@ calls = []
 def fake_fetch(path, params):
     calls.append((path, dict(params)))
     q = dict(params)
+    if path == "locations" and "x" in q:  # stops around a place
+        return {"stations": [{"id": C, "name": NAMES[C], "coordinate": {"type": "WGS84", "x": 46.2042, "y": 6.1432},
+                              "distance": 40, "icon": "bus"},
+                             {"id": None, "name": "Rue X", "coordinate": {"x": 46.2, "y": 6.1}},
+                             {"id": B, "name": NAMES[B], "coordinate": {"type": "WGS84", "x": 46.2061, "y": 6.1459},
+                              "distance": 310, "icon": "tram"}]}
     if path == "locations":
         return {"stations": [{"id": sid, "name": n} for sid, n in NAMES.items() if q["query"].lower() in n.lower()]
                 + [{"id": None, "name": "Somewhere"}]}
@@ -178,6 +185,45 @@ def test_nodes_and_auto():
     assert [n["id"] for n in app.plan_nodes({**j, "common": False}, common)] == [N]
 
 
+def test_second_start_and_end():
+    """Leave from Alpha (line 10) or from Xeres (2 min more on foot, line 40); arrive at Bravo, or at Bel-Air and
+    walk 6 minutes: the four ways are planned and compared."""
+    src = app.Source(fake_fetch)
+    boards = {sid: src.board(sid, NOW) for sid in (A, X)}
+    stops = [{"id": A, "name": NAMES[A], "lines": ["10"], "alt": {"id": X, "name": NAMES[X], "lines": [], "walk": 2}},
+             {"id": B, "name": NAMES[B], "lines": [], "alt": {"id": C, "name": NAMES[C], "lines": [], "walk": 6}}]
+    p = app.plan(stops, boards, NOW, walk_min=0, transfer_min=2, options=6)
+    e = {(x["from"], x["to"]): x for x in p["ends"]}
+    assert len(e) == 4
+    assert mins(e[NAMES[A], NAMES[B]]["arr"]) == 25                       # 10 at +3
+    ac = e[NAMES[A], NAMES[C]]                                           # 10 at +3 → Bel-Air +10, then 6 min on foot
+    assert mins(ac["arr"]) == 10 and mins(ac["door_arr"]) == 16 and ac["to_alt"] and ac["walk_after"] == 6
+    xb = e[NAMES[X], NAMES[B]]                                           # 2 min walk, 40 at +5 → Bravo +15: best
+    assert xb["best"] and mins(xb["arr"]) == 15 and mins(xb["leave"]) == 3 and xb["from_alt"] and xb["later_by"] == 0
+    assert ac["later_by"] == 1 and e[NAMES[A], NAMES[B]]["later_by"] == 10
+    assert e[NAMES[X], NAMES[C]]["arr"] is None                          # line 40 never reaches Bel-Air
+    assert p["ends"][0] is xb and p["ends"][-1]["arr"] is None           # best first, no connection last
+    best = [o for o in p["options"] if o["best"]][0]
+    assert best["from_stop"] == NAMES[X] and best["from_alt"] and mins(best["door_arr"]) == 15
+    # departures at Xeres (towards both arrivals) and at Alpha towards Bel-Air
+    ed = {(d["stop"]["id"], d["next"]["id"]): d for d in p["end_departures"]}
+    assert set(ed) == {(X, B), (X, C), (A, C)} and ed[X, B]["deps"][0]["line"] == "40" and ed[X, C]["deps"] == []
+    assert ed[X, B]["deps"][0]["catchable"] is True                      # +5, 2 min walk
+    assert p["stops"][0]["alt"]["walk"] == 2 and p["stops"][1]["alt"]["id"] == C
+
+    # walking 6 minutes to Xeres misses the 40 at +5: the next one, at +15, arrives at +25
+    stops[0]["alt"]["walk"] = 6
+    p = app.plan(stops, boards, NOW, walk_min=0, transfer_min=2, options=6)
+    xb = [x for x in p["ends"] if x["from"] == NAMES[X] and x["to"] == NAMES[B]][0]
+    assert mins(xb["dep"]) == 15 and mins(xb["arr"]) == 25 and not xb["best"]
+    assert [x for x in p["ends"] if x["best"]][0]["to"] == NAMES[C]     # Alpha → Bel-Air, at the door at +16
+
+    # without alternatives nothing is compared
+    p = app.plan([{"id": A, "name": NAMES[A], "lines": ["10"]}, {"id": B, "name": NAMES[B], "lines": []}],
+                 boards, NOW)
+    assert p["ends"] == [] and p["end_departures"] == []
+
+
 def test_cache():
     calls.clear()
     src = app.Source(fake_fetch)
@@ -255,6 +301,33 @@ def test_web():
         assert call(base + "/api/journeys", {**j, "walk": 500})[1]["error"] == "minutes"
         bad = {**j, "stops": [{"id": "1; drop", "name": "x"}, j["stops"][2]]}
         assert call(base + "/api/journeys", bad)[1]["error"] == "stops"
+        # a second departure and arrival stop
+        two = {**j, "stops": [{**j["stops"][0], "alt": {"id": X, "name": NAMES[X], "lines": ["40"], "walk": 2}},
+                              j["stops"][1], {**j["stops"][2], "walk": 3, "alt": {"id": N, "name": NAMES[N]}}]}
+        status, res = call(base + "/api/journeys", two)
+        assert status == 200, res
+        saved = [x for x in call(base + "/api/journeys")[1]["journeys"] if x["id"] == res["id"]][0]
+        assert saved["stops"][0]["alt"] == {"id": X, "name": NAMES[X], "lines": ["40"], "walk": 2}
+        assert saved["stops"][2]["walk"] == 3 and saved["stops"][2]["alt"]["walk"] == 0
+        status, p = call(base + f"/api/journeys/{res['id']}/plan")
+        assert status == 200 and len(p["ends"]) == 4 and any(c["from_alt"] for c in p["ends"])
+        call(base + f"/api/journeys/{res['id']}/delete", {})
+        bad = lambda **k: {**j, "stops": [{**j["stops"][0], **k}, j["stops"][1], j["stops"][2]]}  # noqa: E731
+        assert call(base + "/api/journeys", bad(alt={"id": A, "name": "A"}))[1]["error"] == "same_stop"
+        assert call(base + "/api/journeys", bad(alt={"id": C, "name": "C"}))[1]["error"] == "same_stop"
+        assert call(base + "/api/journeys", bad(alt={"id": X, "name": "X", "walk": 99}))[1]["error"] == "minutes"
+        assert call(base + "/api/journeys", bad(alt={"id": "x1", "name": "X"}))[1]["error"] == "stops"
+        # the compass: stops around a place, and one stop's next departures
+        near = call(base + "/api/nearby?lat=46.20419&lon=6.14321")[1]["stops"]
+        assert [x["id"] for x in near] == [C, B] and near[0]["lat"] == 46.2042 and near[0]["icon"] == "bus"
+        sent = [c[1] for c in calls if c[0] == "locations" and "x" in c[1]][-1]
+        assert (sent["x"], sent["y"]) == ("46.204", "6.143")                   # rounded before it leaves the Pi
+        assert call(base + "/api/nearby?lat=500&lon=6")[0] == 400
+        assert call(base + "/api/nearby?lat=a&lon=6")[0] == 400
+        b = call(base + f"/api/board?stop={C}")[1]
+        assert b["name"] == NAMES[C] and len(b["departures"]) == 8 and b["departures"][0]["line"] == "20"
+        assert call(base + "/api/board?stop=../x")[0] == 400
+
         call(base + f"/api/journeys/{jid}/delete", {})
         assert call(base + "/api/journeys")[1]["journeys"] == []
 
@@ -292,6 +365,7 @@ def test_web():
 if __name__ == "__main__":
     test_plan()
     test_nodes_and_auto()
+    test_second_start_and_end()
     test_cache()
     test_web()
     print("ALL OK")

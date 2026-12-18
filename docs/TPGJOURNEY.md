@@ -48,6 +48,38 @@ When the best option is 🤖, the page compares it with the best of your own way
 Each person has their own journeys (up to 30). The chips at the top switch between them, and **✏️ Edit** changes or
 deletes the one shown.
 
+## A second departure or arrival stop
+
+Under **Partenza** and **Arrivo** in the editor, **＋ Second departure stop** / **＋ Second arrival stop** add one more
+stop you could leave from or arrive at (for example a stop a little further from home on another line):
+
+- a second departure stop has its own **minutes walking to it** (the journey's minutes are for the first one);
+- a second arrival stop has its own **minutes walking from it to where you go**, and so does the first arrival stop.
+
+Every combination (up to 4: each departure stop with each arrival stop) is planned through the journey's change
+stops and nodes. They are compared on when you must **leave home** and when you **get where you go** (walks
+included): **Departure and arrival stops compared** lists each with its best connection, ★ on the best and
+*+n min* on the others; the options say *from …* / *to …* when they use the second stop, and the next buses are
+shown at the second departure stop and towards the second arrival stop too. 🤖 Automatic calculation uses the first
+two stops only. **⇄ Return journey** keeps the second stops (swapped).
+
+## 🧭 Nearby stop (the compass)
+
+**🧭 Nearby stop** at the top finds the closest stops from the phone's location. Tap **📍 Find the closest stop**:
+the phone asks for the location (and, on iPhone, the compass). It then shows:
+
+- a compass whose arrow points to the stop (hold the phone flat), with the **distance** and the **minutes on foot**
+  (about 80 m a minute) and the location's accuracy. Without a compass (some phones, computers) the arrow is drawn
+  from north, with N at the top;
+- the stops around you, nearest first, each with its own small arrow and distance: tap one to point the compass
+  at it;
+- the next 8 departures of the chosen stop, all lines;
+- **Use as departure** / **Use as arrival**: a new journey from (or to) that stop, with the walk filled in.
+
+The location stays on the phone: the Pi asks transport.opendata.ch for the stops around a point rounded to about
+100 m, and only again after you move about 100 m; distance and direction are worked out on the phone. GPS and
+compass stop when you leave the compass.
+
 ## What it shows
 
 - **★ Best option**: the connection through all the stops that arrives first. If two connections arrive at the

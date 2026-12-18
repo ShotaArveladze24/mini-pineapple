@@ -56,6 +56,31 @@
   .check input { margin-top:3px; }
   .hint2 { color:var(--muted); font-size:.82rem; margin:2px 0 4px; }
   .linkbtn { margin-top:8px; }
+  .endalt { margin:6px 0 0 10px; padding-left:10px; border-left:3px solid var(--line); }
+  .endalt > .stop > label:first-child { color:var(--accent); }
+  .stop label.minirow { display:flex; font-weight:400; font-size:.82rem; color:var(--muted); margin:6px 0 0; }
+  .minirow { display:flex; align-items:center; gap:8px; margin-top:6px; font-size:.82rem; color:var(--muted); }
+  .minirow input { width:72px; padding:5px 8px; }
+  .tag.end { background:var(--chip); font-weight:600; }
+  /* compass */
+  .dial { position:relative; width:min(72vw, 280px); aspect-ratio:1; margin:10px auto 6px; border-radius:50%;
+          border:2px solid var(--line); background:radial-gradient(circle, var(--card) 55%, var(--chip) 100%); }
+  .dial .rose, .dial .needle { position:absolute; inset:0; transition:transform .25s ease-out; }
+  .dial .rose span { position:absolute; left:50%; top:6px; transform:translateX(-50%); font-weight:800; color:var(--accent); }
+  .dial .rose span.s { top:auto; bottom:6px; color:var(--muted); }
+  .dial .rose span.e { left:auto; right:8px; top:50%; transform:translateY(-50%); color:var(--muted); }
+  .dial .rose span.w { left:8px; top:50%; transform:translateY(-50%); color:var(--muted); }
+  .dial .needle::before { content:""; position:absolute; left:50%; top:13%; transform:translateX(-50%);
+          border:18px solid transparent; border-bottom:52px solid var(--accent); border-top:0; }
+  .dial .needle::after { content:""; position:absolute; left:50%; top:calc(13% + 50px); width:6px; height:25%; transform:translateX(-50%); background:var(--accent); border-radius:3px; }
+  .dial .center { position:absolute; inset:34% 18% auto; text-align:center; pointer-events:none; }
+  .dial .center b { display:block; font-size:2rem; font-variant-numeric:tabular-nums; line-height:1.1; }
+  .cp-name { text-align:center; font-weight:750; font-size:1.1rem; }
+  .near { display:grid; grid-template-columns:28px 1fr auto; gap:8px; align-items:center; padding:9px 0; border-top:1px solid var(--line); cursor:pointer; }
+  .near:first-child { border-top:0; }
+  .near.on { font-weight:750; }
+  .near .arrow { display:inline-block; font-size:1.1rem; transition:transform .25s ease-out; }
+  .near .dist { font-variant-numeric:tabular-nums; color:var(--muted); }
   .dep { display:grid; grid-template-columns:auto 1fr auto; gap:2px 10px; align-items:center; padding:8px 0; border-top:1px solid var(--line); }
   .dep:first-of-type { border-top:0; }
   .dep .to { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
@@ -74,7 +99,7 @@
   .stop label { display:block; font-size:.78rem; color:var(--muted); font-weight:600; margin-bottom:3px; }
   .stop .row { display:flex; gap:6px; }
   .stop .row input { flex:1; }
-  .sugg { position:absolute; z-index:10; left:0; right:0; top:100%; background:var(--card); border:1px solid var(--line); border-radius:10px; box-shadow:0 6px 20px rgba(0,0,0,.15); max-height:260px; overflow:auto; }
+  .sugg { position:absolute; z-index:10; left:0; right:0; margin-top:2px; background:var(--card); border:1px solid var(--line); border-radius:10px; box-shadow:0 6px 20px rgba(0,0,0,.15); max-height:260px; overflow:auto; }
   .sugg button { display:block; width:100%; text-align:left; border:0; border-radius:0; border-top:1px solid var(--line); }
   .sugg button:first-child { border-top:0; }
   .linepick { display:flex; gap:6px; flex-wrap:wrap; margin-top:6px; }
@@ -138,6 +163,30 @@
     </div>
   </section>
 
+  <section id="compass" hidden>
+    <div class="card">
+      <h2 style="margin-top:0" data-t="cpTitle"></h2>
+      <div class="hint2" id="cpStatus"></div>
+      <button class="primary" id="cpStart" type="button"></button>
+      <div id="cpMain" hidden>
+        <div class="dial" id="cpDial">
+          <div class="rose" id="cpRose"><span>N</span><span class="e">E</span><span class="s">S</span><span class="w">O</span></div>
+          <div class="needle" id="cpNeedle"></div>
+          <div class="center"><b id="cpDist"></b><span class="muted" id="cpWalk"></span></div>
+        </div>
+        <div class="cp-name" id="cpName"></div>
+        <div class="meta" style="justify-content:center" id="cpMeta"></div>
+        <div class="actions" style="justify-content:center">
+          <button class="small" id="cpUseFrom" type="button"></button>
+          <button class="small" id="cpUseTo" type="button"></button>
+        </div>
+      </div>
+    </div>
+    <div id="cpListWrap" hidden><h2 data-t="cpNear"></h2><div class="card" id="cpList"></div></div>
+    <div id="cpDepsWrap" hidden><h2 id="cpDepsTitle"></h2><div class="card" id="cpDeps"></div></div>
+    <div class="actions"><button id="cpClose" type="button"></button></div>
+  </section>
+
   <div class="foot" id="foot"></div>
 </div>
 
@@ -167,6 +216,16 @@ const T = IT ? {
   withoutNodes: "Senza nodi: {dep} → {arr} (+{n} min)", withLines: "Con le tue linee: {dep} → {arr} (+{n} min)",
   nodeLines: "Linee che prendi qui (nessuna scelta = tutte):", linesNodes: "Linee che prendi qui, verso {next} o i nodi (nessuna scelta = tutte):",
   walkStep: "a piedi fino a {stop}", e_nodes: "Troppi nodi.", e_lines: "Troppe linee.",
+  addFromAlt: "＋ Seconda fermata di partenza", addToAlt: "＋ Seconda fermata di arrivo", fromAlt: "Oppure parti da", toAlt: "Oppure arriva a",
+  altWalkFrom: "minuti a piedi fino a questa fermata", altWalkTo: "minuti a piedi da questa fermata alla meta", endWalk: "minuti a piedi dall'arrivo alla meta",
+  endsTitle: "Partenze e arrivi a confronto", noConn: "nessun collegamento", laterBy: "+{n} min", bestTag: "★ migliore",
+  fromTag: "da {stop}", toTag: "a {stop}", doorAt: "alla meta {t}", walkAfter: "+{n} min a piedi",
+  compass: "🧭 Fermata vicina", cpTitle: "🧭 Fermata più vicina", cpNear: "Fermate qui intorno", cpStart: "📍 Trova la fermata più vicina",
+  cpAsk: "Il telefono chiederà di usare la posizione e la bussola.", cpLocating: "Cerco la tua posizione…",
+  cpNoGeo: "Posizione non disponibile: permetti l'accesso alla posizione per questa pagina.", cpNoCompass: "Bussola non disponibile: la freccia indica la direzione rispetto al nord (N in alto).",
+  cpTurn: "Tieni il telefono in piano: la freccia indica la fermata.", cpAcc: "precisione ±{n} m", cpWalkMin: "≈ {n} min a piedi",
+  cpNone: "Nessuna fermata trovata qui intorno.", cpDeps: "Prossime partenze a {stop}", cpUseFrom: "Usa come partenza", cpUseTo: "Usa come arrivo",
+  close: "Chiudi", e_place: "Posizione non valida.",
   all: "tutte le linee", foot: "Orari in tempo reale TPG dalla piattaforma svizzera dei dati aperti (transport.opendata.ch). Aggiornati ogni 30 secondi.",
 } : {
   newJ: "＋ New journey", edit: "✏️ Edit", name: "Name (optional)", walk: "Minutes walking to the first stop", transfer: "Minimum minutes to change",
@@ -191,9 +250,20 @@ const T = IT ? {
   withoutNodes: "Without nodes: {dep} → {arr} (+{n} min)", withLines: "With your lines: {dep} → {arr} (+{n} min)",
   nodeLines: "Lines you take here (none chosen = all):", linesNodes: "Lines you take here, towards {next} or the nodes (none chosen = all):",
   walkStep: "walk to {stop}", e_nodes: "Too many nodes.", e_lines: "Too many lines.",
+  addFromAlt: "＋ Second departure stop", addToAlt: "＋ Second arrival stop", fromAlt: "Or leave from", toAlt: "Or arrive at",
+  altWalkFrom: "minutes walking to this stop", altWalkTo: "minutes walking from this stop to where you go", endWalk: "minutes walking from the arrival stop to where you go",
+  endsTitle: "Departure and arrival stops compared", noConn: "no connection", laterBy: "+{n} min", bestTag: "★ best",
+  fromTag: "from {stop}", toTag: "to {stop}", doorAt: "there at {t}", walkAfter: "+{n} min walk",
+  compass: "🧭 Nearby stop", cpTitle: "🧭 Closest stop", cpNear: "Stops around you", cpStart: "📍 Find the closest stop",
+  cpAsk: "The phone will ask to use your location and the compass.", cpLocating: "Finding where you are…",
+  cpNoGeo: "Location not available: allow this page to use your location.", cpNoCompass: "No compass: the arrow shows the direction from north (N at the top).",
+  cpTurn: "Hold the phone flat: the arrow points to the stop.", cpAcc: "accuracy ±{n} m", cpWalkMin: "≈ {n} min walk",
+  cpNone: "No stop found around you.", cpDeps: "Next departures at {stop}", cpUseFrom: "Use as departure", cpUseTo: "Use as arrival",
+  close: "Close", e_place: "Invalid place.",
   all: "all lines", foot: "Live TPG times from the Swiss open data platform (transport.opendata.ch). Updated every 30 seconds.",
 };
 if (!IT) document.documentElement.lang = "en";
+if (IT) document.querySelector("#cpRose .w").textContent = "O"; else document.querySelector("#cpRose .w").textContent = "W";
 document.querySelectorAll("[data-t]").forEach(e => { e.textContent = T[e.dataset.t]; });
 const $ = id => document.getElementById(id);
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
@@ -219,18 +289,20 @@ function delayText(n) { return n > 0 ? el("span", "late", fill(T.late, { n })) :
 
 // ---------------------------------------------------------------- journeys list
 let journeys = [], current = store.get("current", null), timer = null, editing = null, commonNodes = [], autoOnce = false;
-const editorsOpen = () => !$("editor").hidden || !$("nodesEd").hidden;
+const editorsOpen = () => !$("editor").hidden || !$("nodesEd").hidden || !$("compass").hidden;
 
 function renderChips() {
   const box = $("journeys"); box.textContent = "";
   for (const j of journeys) {
     const b = el("button", j.id === current ? "on" : "", j.name);
-    b.onclick = () => { if (current !== j.id) autoOnce = false; current = j.id; store.set("current", current); renderChips(); load(); };
+    b.onclick = () => { if (!$("compass").hidden) { stopCompass(); $("view").hidden = false; }
+      if (current !== j.id) autoOnce = false; current = j.id; store.set("current", current); renderChips(); load(); };
     box.append(b);
   }
   const add = el("button", "", T.newJ); add.onclick = () => openEditor(null); box.append(add);
   if (current) { const ed = el("button", "", T.edit); ed.onclick = () => openEditor(journeys.find(j => j.id === current)); box.append(ed); }
   const nd = el("button", "", T.nodesBtn + (commonNodes.length ? ` (${commonNodes.length})` : "")); nd.onclick = openNodes; box.append(nd);
+  const cp = el("button", $("compass").hidden ? "" : "on", T.compass); cp.onclick = openCompass; box.append(cp);
 }
 
 async function loadJourneys() {
@@ -292,7 +364,7 @@ function render(p) {
   const stops = p.stops;
   // route summary
   const sum = el("div", "card");
-  sum.append(el("div", "route", stops.map(s => short(s.name)).join(" → ")));
+  sum.append(el("div", "route", stops.map(s => short(s.name) + (s.alt ? " / " + short(s.alt.name) : "")).join(" → ")));
   const legs = el("div", "meta");
   stops.slice(0, -1).forEach((s, i) => { legs.append(`${short(s.name)}: ${s.lines.length ? s.lines.join(", ") : T.all}`); if (i < stops.length - 2) legs.append(" · "); });
   sum.append(legs);
@@ -322,6 +394,7 @@ function render(p) {
     const how = el("div", "meta");
     if (best.via && best.via.length) how.append(el("span", "tag via", "📍 " + fill(T.viaNodes, { stops: best.via.map(short).join(", ") })));
     if (best.auto) how.append(el("span", "tag", T.autoTag));
+    endTags(best, how);
     if (how.childNodes.length) left.append(how);
     if (p.without_nodes) {
       const w = p.without_nodes;
@@ -337,6 +410,24 @@ function render(p) {
   } else {
     view.append(el("div", "card empty", T.noWay));
   }
+  // each departure stop with each arrival stop, when there is a second one
+  if ((p.ends || []).length) {
+    view.append(el("h2", "", T.endsTitle));
+    const c = el("div", "card");
+    for (const r of p.ends) {
+      const row = el("div", "opt" + (r.arr ? "" : " muted")); row.style.cursor = "default";
+      row.append(el("span", "times", r.arr ? `${hm(r.dep)} → ${hm(r.arr)}` : "–"));
+      const ls = el("span", "lines");
+      ls.append(el("span", "", `${short(r.from)} → ${short(r.to)}`));
+      r.lines.forEach((l, i) => { ls.append(el("span", "muted", i ? "›" : "·")); ls.append(badge(l.line, l.category)); });
+      if (r.arr && r.walk_after) ls.append(el("span", "tag", "🚶 " + fill(T.doorAt, { t: hm(r.door_arr) })));
+      if (r.best) ls.append(el("span", "tag best", T.bestTag));
+      else if (r.arr) ls.append(el("span", "tag", fill(T.laterBy, { n: r.later_by })));
+      row.append(ls, el("span", "muted", r.arr ? `${r.minutes} ${T.min}` : T.noConn));
+      c.append(row);
+    }
+    view.append(c);
+  }
   if (p.options.length > 1) {
     view.append(el("h2", "", T.options));
     const c = el("div", "card");
@@ -347,6 +438,7 @@ function render(p) {
       o.steps.forEach((s, i) => { if (i) ls.append(el("span", "muted", "›")); ls.append(badge(s.line, s.category)); });
       if (o.via && o.via.length) ls.append(el("span", "tag via", "📍 " + o.via.map(short).join(", ")));
       if (o.auto) ls.append(el("span", "tag", "🤖"));
+      endTags(o, ls);
       if (o.best) ls.append(el("span", "tag best", "★"));
       if (o.fastest) ls.append(el("span", "tag", T.fastest));
       row.append(ls, el("span", "muted", `${o.minutes} ${T.min}`));
@@ -360,6 +452,7 @@ function render(p) {
 
   // next departures at each stop, then at the nodes the options change at
   const panels = p.departures.map((deps, i) => ({ here: stops[i], next: stops[i + 1], deps }))
+    .concat((p.end_departures || []).map(n => ({ here: n.stop, next: n.next, deps: n.deps })))
     .concat((p.node_departures || []).map(n => ({ here: n.stop, next: n.next, deps: n.deps, node: true })));
   panels.forEach(({ here, next, deps, node }) => {
     view.append(el("h2", "", `${node ? "📍 " : ""}${fill(T.depsAt, { stop: short(here.name) })} · ${fill(T.towards, { stop: short(next.name) })}`));
@@ -374,10 +467,10 @@ function render(p) {
       row.append(when);
       const sub = el("div", "sub");
       sub.append(plat(d.platform, d.platform_changed));
-      sub.append(d.in_min ? fill(T.inMin, { n: d.in_min }) : T.now);
+      sub.append(el("span", "", d.in_min ? fill(T.inMin, { n: d.in_min }) : T.now));
       const dl = delayText(d.delay); if (dl) sub.append(dl);
-      if (d.arr_next) sub.append(`→ ${fill(T.arrAt, { stop: short(next.name), t: hm(d.arr_next) })}`);
-      if (!d.catchable) sub.append(T.tooSoon);
+      if (d.arr_next) sub.append(el("span", "", `→ ${fill(T.arrAt, { stop: short(next.name), t: hm(d.arr_next) })}`));
+      if (!d.catchable) sub.append(el("span", "", T.tooSoon));
       row.append(sub);
       c.append(row);
     }
@@ -385,8 +478,16 @@ function render(p) {
   });
 }
 
+// "from Xeres" / "to Bel-Air" on a way that uses a second departure or arrival stop
+function endTags(w, box) {
+  if (w.from_alt) box.append(el("span", "tag end", fill(T.fromTag, { stop: short(w.from_stop) })));
+  if (w.to_alt) box.append(el("span", "tag end", fill(T.toTag, { stop: short(w.to_end) })));
+  if (w.walk_after) box.append(el("span", "tag", `🚶 ${fill(T.doorAt, { t: hm(w.door_arr) })}`));
+}
+
 // ---------------------------------------------------------------- editor
-const edStops = () => [...$("edStops").querySelectorAll(".stop")];
+const edStops = () => [...$("edStops").querySelectorAll(":scope > .stop")];
+const altOf = b => b.querySelector(":scope > .endalt > .stop");
 
 function stopField(kind, value, canRemove) {  // kind: from / via / to (journey stops) or node
   const box = el("div", "stop");
@@ -396,7 +497,7 @@ function stopField(kind, value, canRemove) {  // kind: from / via / to (journey 
   const row = el("div", "row");
   const input = el("input"); input.placeholder = T.search; input.autocomplete = "off"; input.value = value ? value.name : "";
   row.append(input);
-  if (canRemove) { const rm = el("button", "small", T.remove); rm.type = "button"; rm.onclick = () => { box.remove(); refreshLines(); refreshNodeLines(); }; row.append(rm); }
+  if (canRemove) { const rm = el("button", "small", T.remove); rm.type = "button"; rm.onclick = () => { box.remove(); if (typeof canRemove === "function") canRemove(); refreshLines(); refreshNodeLines(); }; row.append(rm); }
   box.append(row);
   const sugg = el("div", "sugg"); sugg.hidden = true; box.append(sugg);
   box.append(el("div", "linepick"));
@@ -421,6 +522,36 @@ function stopField(kind, value, canRemove) {  // kind: from / via / to (journey 
   return box;
 }
 
+// under the departure (or arrival) stop: a second stop, with its own walking minutes
+function endControls(box, which, alt, walk) {
+  const wrap = el("div", "endalt");
+  const add = el("button", "small", which === "from" ? T.addFromAlt : T.addToAlt); add.type = "button";
+  const minutesRow = (label, value, cls) => {
+    const r = el("label", "minirow"); const i = el("input", cls); i.type = "number"; i.min = 0; i.max = 60; i.setAttribute("inputmode", "numeric");
+    i.value = value; r.append(i, el("span", "", label)); return r;
+  };
+  const endWalk = which === "to" ? minutesRow(T.endWalk, walk || 0, "endwalk") : null;
+  const show = a => {
+    const ab = stopField(which === "from" ? "fromAlt" : "toAlt", a, () => { add.hidden = false; if (endWalk) { endWalk.hidden = true; endWalk.querySelector("input").value = 0; } });
+    ab.querySelector(".linepick").before(minutesRow(which === "from" ? T.altWalkFrom : T.altWalkTo,
+      a && a.walk != null ? a.walk : which === "from" ? (+$("edWalk").value || 0) : 0, "altwalk"));
+    add.before(ab); add.hidden = true; if (endWalk) endWalk.hidden = false;
+  };
+  add.onclick = () => { show(null); refreshLines(); };
+  if (endWalk) { endWalk.hidden = !alt; box.querySelector(".linepick").after(endWalk); }
+  wrap.append(add);
+  box.append(wrap);
+  if (alt) show(alt);
+}
+
+function stopOf(b, i, n) {
+  const s = boxStop(b), a = altOf(b);
+  if (a) s.alt = { ...boxStop(a), walk: +a.querySelector(".altwalk").value || 0 };
+  const w = i === n - 1 && b.querySelector(":scope > .minirow > input.endwalk");
+  if (w && a) s.walk = +w.value || 0;
+  return s;
+}
+
 function relabel() {
   const all = edStops();
   all.forEach((b, i) => { b.querySelector("label").textContent = i === 0 ? T.from : i === all.length - 1 ? T.to : T.via; });
@@ -438,10 +569,16 @@ async function refreshLines() {
   const all = edStops(), nodeIds = editorNodeIds();
   for (let i = 0; i < all.length; i++) {
     const box = all[i], next = all[i + 1];
-    if (!next || !box.dataset.id || !next.dataset.id) { box.querySelector(".linepick").textContent = ""; continue; }
-    const targets = [next.dataset.id, ...nodeIds.filter(n => n !== box.dataset.id)];
-    const hint = fill(targets.length > 1 ? T.linesNodes : T.lines, { next: short(next.dataset.name) });
-    await linePicker(box, `api/lines?stop=${box.dataset.id}&next=${targets.join(",")}`, hint, fill(T.noLines, { next: short(next.dataset.name) }));
+    const nextAlt = next && i + 1 === all.length - 1 && altOf(next) && altOf(next).dataset.id ? altOf(next) : null;
+    const lastAlt = !next && altOf(box); if (lastAlt) lastAlt.querySelector(".linepick").textContent = "";
+    const nextIds = next ? [next.dataset.id, ...(nextAlt ? [nextAlt.dataset.id] : [])] : [];
+    const nextName = next ? [next, ...(nextAlt ? [nextAlt] : [])].map(b => short(b.dataset.name)).join(" / ") : "";
+    for (const src of [box, ...(i === 0 && altOf(box) ? [altOf(box)] : [])]) {
+      if (!next || !src.dataset.id || !next.dataset.id) { src.querySelector(".linepick").textContent = ""; src.querySelector(".linepick").dataset.key = ""; continue; }
+      const targets = [...nextIds, ...nodeIds.filter(n => n !== src.dataset.id)];
+      const hint = fill(targets.length > nextIds.length ? T.linesNodes : T.lines, { next: nextName });
+      await linePicker(src, `api/lines?stop=${src.dataset.id}&next=${targets.join(",")}`, hint, fill(T.noLines, { next: nextName }));
+    }
   }
 }
 
@@ -476,6 +613,7 @@ async function linePicker(box, url, hint, noneHint) {
 }
 
 function openEditor(j) {
+  stopCompass(); $("nodesEd").hidden = true;
   editing = j ? j.id : null;
   clearTimeout(timer);
   $("view").hidden = true; $("editor").hidden = false; $("edErr").hidden = true;
@@ -483,12 +621,20 @@ function openEditor(j) {
   $("edName").value = j ? j.name : "";
   $("edWalk").value = j ? j.walk : 0;
   $("edTransfer").value = j ? j.transfer : 2;
-  const box = $("edStops"); box.textContent = "";
-  const stops = j ? j.stops : [null, null];
-  stops.forEach((s, i) => box.append(stopField(i === 0 ? "from" : i === stops.length - 1 ? "to" : "via", s, i > 0 && i < stops.length - 1)));
+  fillStops(j ? j.stops : [null, null]);
   setEditorNodes(j ? j.nodes || [] : [], j ? j.common !== false : true, j ? !!j.auto : false);
   $("edDelete").hidden = !j;
   refreshLines();
+}
+
+function fillStops(stops) {
+  const box = $("edStops"); box.textContent = "";
+  stops.forEach((s, i) => {
+    const last = i === stops.length - 1;
+    const b = stopField(i === 0 ? "from" : last ? "to" : "via", s && s.id ? s : null, i > 0 && !last);
+    if (i === 0 || last) endControls(b, i === 0 ? "from" : "to", s && s.alt, s && s.walk);
+    box.append(b);
+  });
 }
 
 function setEditorNodes(nodes, common, auto) {
@@ -505,7 +651,7 @@ function closeEditor() { $("editor").hidden = true; $("nodesEd").hidden = true; 
 
 function editorJourney() {
   return { name: $("edName").value.trim(), walk: +$("edWalk").value || 0, transfer: $("edTransfer").value === "" ? 2 : +$("edTransfer").value,
-           stops: edStops().map(boxStop), nodes: edNodes().filter(b => b.dataset.id).map(boxStop),
+           stops: edStops().map((b, i, all) => stopOf(b, i, all.length)), nodes: edNodes().filter(b => b.dataset.id).map(boxStop),
            common: $("edCommon").checked, auto: $("edAuto").checked };
 }
 
@@ -526,7 +672,7 @@ $("edSave").textContent = T.save; $("edCancel").textContent = T.cancel; $("edRev
 $("edCancel").onclick = () => { if (journeys.length) closeEditor(); };
 $("edSave").onclick = async () => {
   const j = editorJourney();
-  if (j.stops.some(s => !s.id)) { $("edErr").textContent = T.pickStops; $("edErr").hidden = false; return; }
+  if (j.stops.some(s => !s.id || (s.alt && !s.alt.id))) { $("edErr").textContent = T.pickStops; $("edErr").hidden = false; return; }
   try {
     const res = await api(editing ? `api/journeys/${editing}` : "api/journeys", j);
     current = res.id; store.set("current", current);
@@ -536,18 +682,18 @@ $("edSave").onclick = async () => {
 };
 $("edReverse").onclick = () => {
   const j = editorJourney();
-  const rev = j.stops.slice().reverse().map(s => ({ ...s, lines: [] }));
+  const rev = j.stops.slice().reverse().map((s, i, all) => ({ id: s.id, name: s.name, lines: [],
+    ...(s.alt ? { alt: { ...s.alt, lines: [], walk: i === 0 ? j.walk : 0 } } : {}) }));
   openEditor(null);
-  const box = $("edStops"); box.textContent = "";
-  rev.forEach((s, i) => box.append(stopField(i === 0 ? "from" : i === rev.length - 1 ? "to" : "via", s.id ? s : null, i > 0 && i < rev.length - 1)));
   $("edWalk").value = j.walk; $("edTransfer").value = j.transfer;
+  fillStops(rev);
   setEditorNodes(j.nodes.map(n => ({ ...n, lines: [] })), j.common, j.auto);
   refreshLines();
 };
 
 // ---------------------------------------------------------------- common change nodes
 function openNodes() {
-  clearTimeout(timer);
+  clearTimeout(timer); stopCompass();
   $("view").hidden = true; $("editor").hidden = true; $("nodesEd").hidden = false; $("ndErr").hidden = true;
   const list = $("ndList"); list.textContent = "";
   commonNodes.forEach(n => list.append(stopField("node", n, true)));
@@ -570,6 +716,147 @@ $("edDelete").onclick = async () => {
   await api(`api/journeys/${editing}/delete`, {}).catch(() => {});
   current = null; $("editor").hidden = true; $("view").hidden = false; loadJourneys();
 };
+
+// ---------------------------------------------------------------- compass: the closest stop
+const cp = { heading: null, pos: null, stops: [], sel: null, watch: null, fetchedAt: null, depsTimer: null, compassSeen: false };
+const toRad = d => d * Math.PI / 180;
+function distance(a, b) {  // metres
+  const R = 6371000, dLat = toRad(b.lat - a.lat), dLon = toRad(b.lon - a.lon);
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(a.lat)) * Math.cos(toRad(b.lat)) * Math.sin(dLon / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(h));
+}
+function bearing(a, b) {  // degrees from north
+  const y = Math.sin(toRad(b.lon - a.lon)) * Math.cos(toRad(b.lat));
+  const x = Math.cos(toRad(a.lat)) * Math.sin(toRad(b.lat)) - Math.sin(toRad(a.lat)) * Math.cos(toRad(b.lat)) * Math.cos(toRad(b.lon - a.lon));
+  return (Math.atan2(y, x) * 180 / Math.PI + 360) % 360;
+}
+const fmtDist = m => m < 1000 ? `${Math.round(m / 5) * 5} m` : `${(m / 1000).toFixed(m < 10000 ? 1 : 0)} km`;
+const walkMin = m => Math.max(1, Math.ceil(m / 80));  // about 4.8 km/h
+function rotate(e, deg) {  // turn the short way round, so the arrow never spins a full circle
+  const prev = +(e.dataset.rot || 0);
+  const next = prev + ((((deg - prev) % 360) + 540) % 360 - 180);
+  e.dataset.rot = next; e.style.transform = `rotate(${next}deg)`;
+}
+
+function onOrientation(ev) {
+  let h = null;
+  if (typeof ev.webkitCompassHeading === "number") h = ev.webkitCompassHeading;           // iPhone
+  else if (ev.absolute && typeof ev.alpha === "number") h = 360 - ev.alpha;                // Android
+  if (h == null) return;
+  cp.heading = (h + ((screen.orientation && screen.orientation.angle) || 0) + 360) % 360;
+  cp.compassSeen = true;
+  drawCompass();
+}
+
+function openCompass() {
+  clearTimeout(timer);
+  $("view").hidden = true; $("editor").hidden = true; $("nodesEd").hidden = true; $("compass").hidden = false;
+  renderChips();
+  $("cpStatus").textContent = cp.watch == null ? T.cpAsk : "";
+  $("cpStart").hidden = cp.watch != null;
+  drawCompass();
+}
+
+function stopCompass() {  // GPS and compass off when the compass is not shown (battery)
+  if (cp.watch != null) navigator.geolocation.clearWatch(cp.watch);
+  cp.watch = null; clearTimeout(cp.depsTimer);
+  window.removeEventListener("deviceorientationabsolute", onOrientation);
+  window.removeEventListener("deviceorientation", onOrientation);
+  $("compass").hidden = true;
+}
+function closeCompass() { stopCompass(); $("view").hidden = false; renderChips(); load(); }
+
+async function startCompass() {
+  // iPhone: the compass needs permission, asked straight from the tap
+  if (typeof DeviceOrientationEvent !== "undefined" && typeof DeviceOrientationEvent.requestPermission === "function") {
+    try { await DeviceOrientationEvent.requestPermission(); } catch {}
+  }
+  window.addEventListener("deviceorientationabsolute", onOrientation);
+  window.addEventListener("deviceorientation", onOrientation);
+  if (!navigator.geolocation) { $("cpStatus").textContent = T.cpNoGeo; return; }
+  $("cpStart").hidden = true; $("cpStatus").textContent = T.cpLocating;
+  cp.watch = navigator.geolocation.watchPosition(onPosition, () => {
+    $("cpStatus").textContent = T.cpNoGeo; $("cpStart").hidden = false;
+    if (cp.watch != null) navigator.geolocation.clearWatch(cp.watch); cp.watch = null;
+  }, { enableHighAccuracy: true, maximumAge: 5000, timeout: 30000 });
+}
+
+async function onPosition(p) {
+  cp.pos = { lat: p.coords.latitude, lon: p.coords.longitude, acc: p.coords.accuracy };
+  if (!cp.fetchedAt || distance(cp.fetchedAt, cp.pos) > 100) {  // ask again only after ~100 m
+    cp.fetchedAt = cp.pos;
+    try { cp.stops = (await api(`api/nearby?lat=${cp.pos.lat.toFixed(5)}&lon=${cp.pos.lon.toFixed(5)}`)).stops; }
+    catch (e) { cp.fetchedAt = null; $("cpStatus").textContent = T["e_" + e.code] || T.e_net; return; }
+  }
+  drawCompass();
+}
+
+function drawCompass() {
+  const pos = cp.pos;
+  $("cpMain").hidden = !pos || !cp.stops.length;
+  $("cpListWrap").hidden = !pos || !cp.stops.length;
+  if (!pos) return;
+  if (!cp.stops.length) { $("cpStatus").textContent = T.cpNone; return; }
+  const list = cp.stops.map(s => ({ ...s, d: distance(pos, s), b: bearing(pos, s) })).sort((a, b) => a.d - b.d);
+  if (!cp.sel || !list.some(s => s.id === cp.sel)) selectStop(list[0].id, false);
+  const sel = list.find(s => s.id === cp.sel);
+  const h = cp.heading;
+  $("cpStatus").textContent = cp.compassSeen ? T.cpTurn : T.cpNoCompass;
+  rotate($("cpRose"), h == null ? 0 : -h);
+  rotate($("cpNeedle"), h == null ? sel.b : sel.b - h);
+  $("cpDist").textContent = fmtDist(sel.d);
+  $("cpWalk").textContent = fill(T.cpWalkMin, { n: walkMin(sel.d) });
+  $("cpName").textContent = short(sel.name);
+  $("cpMeta").textContent = fill(T.cpAcc, { n: Math.round(pos.acc || 0) });
+  const box = $("cpList"); box.textContent = "";
+  for (const s of list) {
+    const row = el("div", "near" + (s.id === cp.sel ? " on" : ""));
+    const arrow = el("span", "arrow", "↑"); rotate(arrow, h == null ? s.b : s.b - h);
+    row.append(arrow, el("span", "", short(s.name)), el("span", "dist", `${fmtDist(s.d)} · ${walkMin(s.d)} ${T.min}`));
+    row.onclick = () => { selectStop(s.id, true); drawCompass(); };
+    box.append(row);
+  }
+}
+
+async function selectStop(id, scroll) {
+  cp.sel = id; clearTimeout(cp.depsTimer);
+  const s = cp.stops.find(x => x.id === id);
+  $("cpDepsTitle").textContent = fill(T.cpDeps, { stop: short(s.name) });
+  if (scroll) window.scrollTo({ top: 0, behavior: "smooth" });
+  let data;
+  try { data = await api(`api/board?stop=${id}`); } catch (e) { data = null; }
+  if (cp.sel !== id || $("compass").hidden) return;
+  const c = $("cpDeps"); c.textContent = ""; $("cpDepsWrap").hidden = false;
+  if (!data) c.append(el("div", "err", T.e_upstream));
+  else if (!data.departures.length) c.append(el("div", "empty", "–"));
+  else for (const d of data.departures) {
+    const row = el("div", "dep");
+    row.append(badge(d.line, d.category), el("span", "to", short(d.to)));
+    const when = el("span", "when"); when.append(el("b", "", hm(d.exp)));
+    if (d.delay) { when.append(" "); when.append(el("s", "", hm(d.sched))); }
+    row.append(when);
+    const sub = el("div", "sub");
+    sub.append(plat(d.platform, d.platform_changed), el("span", "", d.in_min ? fill(T.inMin, { n: d.in_min }) : T.now));
+    const dl = delayText(d.delay); if (dl) sub.append(dl);
+    row.append(sub); c.append(row);
+  }
+  cp.depsTimer = setTimeout(() => { if (!$("compass").hidden && cp.sel === id) selectStop(id, false); }, 30000);
+}
+
+function useStop(which) {  // a new journey starting (or ending) at the stop shown
+  const s = cp.stops.find(x => x.id === cp.sel); if (!s) return;
+  const pos = cp.pos, walk = pos ? walkMin(distance(pos, s)) : 0;
+  openEditor(null);
+  const stop = { id: s.id, name: s.name, lines: [] };
+  fillStops(which === "from" ? [stop, null] : [null, stop]);
+  if (which === "from") $("edWalk").value = Math.min(60, walk);
+  refreshLines();
+}
+
+$("cpStart").textContent = T.cpStart; $("cpStart").onclick = startCompass;
+$("cpClose").textContent = T.close; $("cpClose").onclick = closeCompass;
+$("cpUseFrom").textContent = T.cpUseFrom; $("cpUseFrom").onclick = () => useStop("from");
+$("cpUseTo").textContent = T.cpUseTo; $("cpUseTo").onclick = () => useStop("to");
 
 document.addEventListener("visibilitychange", () => { if (!document.hidden && !editorsOpen()) load(); else clearTimeout(timer); });
 $("foot").textContent = T.foot;
