@@ -81,6 +81,19 @@
   .near.on { font-weight:750; }
   .near .arrow { display:inline-block; font-size:1.1rem; transition:transform .25s ease-out; }
   .near .dist { font-variant-numeric:tabular-nums; color:var(--muted); }
+  .seg { display:flex; gap:0; margin:4px 0 6px; }
+  .seg button { flex:1; border-radius:0; }
+  .seg button:first-child { border-radius:10px 0 0 10px; } .seg button:last-child { border-radius:0 10px 10px 0; border-left:0; }
+  .seg button.on { background:var(--ink); color:var(--bg); border-color:var(--ink); }
+  .meters { text-align:center; padding:14px 0 4px; }
+  .meters .num { font-size:clamp(3.6rem, 22vw, 6rem); font-weight:850; line-height:1; font-variant-numeric:tabular-nums; letter-spacing:-.02em; }
+  .meters .unit { font-size:1.4rem; font-weight:700; color:var(--muted); margin-left:4px; }
+  .meters .walk { font-size:1.2rem; font-weight:700; margin-top:8px; }
+  .meters .trend { font-size:.9rem; margin-top:4px; min-height:1.3em; }
+  .meters .here { font-size:1.6rem; font-weight:800; color:var(--ok); }
+  .nextbus { display:grid; grid-template-columns:auto 1fr; gap:4px 10px; align-items:center; }
+  .nextbus .big2 { font-size:1.15rem; font-weight:800; }
+  .ok { color:var(--ok); font-weight:700; }
   .dep { display:grid; grid-template-columns:auto 1fr auto; gap:2px 10px; align-items:center; padding:8px 0; border-top:1px solid var(--line); }
   .dep:first-of-type { border-top:0; }
   .dep .to { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
@@ -168,6 +181,14 @@
       <h2 style="margin-top:0" data-t="cpTitle"></h2>
       <div class="hint2" id="cpStatus"></div>
       <button class="primary" id="cpStart" type="button"></button>
+      <div class="seg" id="cpModes" hidden><button type="button" id="cpModeCompass"></button><button type="button" id="cpModeMeters"></button></div>
+      <div id="cpMeters" class="meters" hidden>
+        <div><span class="num" id="mtNum"></span><span class="unit">m</span></div>
+        <div class="cp-name" id="mtName"></div>
+        <div class="walk" id="mtWalk"></div>
+        <div class="trend" id="mtTrend"></div>
+        <div class="meta" style="justify-content:center" id="mtAcc"></div>
+      </div>
       <div id="cpMain" hidden>
         <div class="dial" id="cpDial">
           <div class="rose" id="cpRose"><span>N</span><span class="e">E</span><span class="s">S</span><span class="w">O</span></div>
@@ -182,6 +203,7 @@
         </div>
       </div>
     </div>
+    <div id="cpNextWrap" hidden><h2 data-t="cpNextBus"></h2><div class="card" id="cpNext"></div></div>
     <div id="cpListWrap" hidden><h2 data-t="cpNear"></h2><div class="card" id="cpList"></div></div>
     <div id="cpDepsWrap" hidden><h2 id="cpDepsTitle"></h2><div class="card" id="cpDeps"></div></div>
     <div class="actions"><button id="cpClose" type="button"></button></div>
@@ -226,6 +248,11 @@ const T = IT ? {
   cpTurn: "Tieni il telefono in piano: la freccia indica la fermata.", cpAcc: "precisione ±{n} m", cpWalkMin: "≈ {n} min a piedi",
   cpNone: "Nessuna fermata trovata qui intorno.", cpDeps: "Prossime partenze a {stop}", cpUseFrom: "Usa come partenza", cpUseTo: "Usa come arrivo",
   close: "Chiudi", e_place: "Posizione non valida.",
+  cpModeCompass: "🧭 Bussola", cpModeMeters: "📏 Distanza", cpRule: "≈ {n} min a piedi (1 min ogni 100 m)",
+  cpCloser: "▼ {n} m più vicino", cpFarther: "▲ {n} m più lontano", cpHere: "📍 Sei alla fermata",
+  cpNextBus: "🚌 Il prossimo bus che riesci a prendere", cpCatch: "ci arrivi con {n} min di margine", cpCatchNow: "ci arrivi giusto in tempo: vai!",
+  cpMiss: "🚶 non ci arrivi (servono {n} min)", cpNoCatch: "Nessuna delle prossime partenze è raggiungibile a piedi in tempo.",
+  cpLeaveBy: "{line} verso {to} alle {t}",
   all: "tutte le linee", foot: "Orari in tempo reale TPG dalla piattaforma svizzera dei dati aperti (transport.opendata.ch). Aggiornati ogni 30 secondi.",
 } : {
   newJ: "＋ New journey", edit: "✏️ Edit", name: "Name (optional)", walk: "Minutes walking to the first stop", transfer: "Minimum minutes to change",
@@ -260,6 +287,11 @@ const T = IT ? {
   cpTurn: "Hold the phone flat: the arrow points to the stop.", cpAcc: "accuracy ±{n} m", cpWalkMin: "≈ {n} min walk",
   cpNone: "No stop found around you.", cpDeps: "Next departures at {stop}", cpUseFrom: "Use as departure", cpUseTo: "Use as arrival",
   close: "Close", e_place: "Invalid place.",
+  cpModeCompass: "🧭 Compass", cpModeMeters: "📏 Distance", cpRule: "≈ {n} min walk (1 min every 100 m)",
+  cpCloser: "▼ {n} m closer", cpFarther: "▲ {n} m farther", cpHere: "📍 You are at the stop",
+  cpNextBus: "🚌 The next bus you can catch", cpCatch: "you get there with {n} min to spare", cpCatchNow: "you get there just in time: go!",
+  cpMiss: "🚶 you won't make it ({n} min needed)", cpNoCatch: "None of the next departures can be reached on foot in time.",
+  cpLeaveBy: "{line} to {to} at {t}",
   all: "all lines", foot: "Live TPG times from the Swiss open data platform (transport.opendata.ch). Updated every 30 seconds.",
 };
 if (!IT) document.documentElement.lang = "en";
@@ -718,7 +750,7 @@ $("edDelete").onclick = async () => {
 };
 
 // ---------------------------------------------------------------- compass: the closest stop
-const cp = { heading: null, pos: null, stops: [], sel: null, watch: null, fetchedAt: null, depsTimer: null, compassSeen: false };
+const cp = { mode: store.get("cpMode", "compass"), deps: null, depsStop: null, last: null, heading: null, pos: null, stops: [], sel: null, watch: null, fetchedAt: null, depsTimer: null, compassSeen: false };
 const toRad = d => d * Math.PI / 180;
 function distance(a, b) {  // metres
   const R = 6371000, dLat = toRad(b.lat - a.lat), dLon = toRad(b.lon - a.lon);
@@ -731,7 +763,8 @@ function bearing(a, b) {  // degrees from north
   return (Math.atan2(y, x) * 180 / Math.PI + 360) % 360;
 }
 const fmtDist = m => m < 1000 ? `${Math.round(m / 5) * 5} m` : `${(m / 1000).toFixed(m < 10000 ? 1 : 0)} km`;
-const walkMin = m => Math.max(1, Math.ceil(m / 80));  // about 4.8 km/h
+const AT_STOP = 15;  // metres: you are there
+const walkMin = m => m <= AT_STOP ? 0 : Math.max(1, Math.ceil(m / 100));  // 1 minute every 100 m
 function rotate(e, deg) {  // turn the short way round, so the arrow never spins a full circle
   const prev = +(e.dataset.rot || 0);
   const next = prev + ((((deg - prev) % 360) + 540) % 360 - 180);
@@ -792,9 +825,12 @@ async function onPosition(p) {
 }
 
 function drawCompass() {
-  const pos = cp.pos;
-  $("cpMain").hidden = !pos || !cp.stops.length;
-  $("cpListWrap").hidden = !pos || !cp.stops.length;
+  const pos = cp.pos, ready = !!pos && cp.stops.length > 0;
+  $("cpModes").hidden = !ready;
+  $("cpModeCompass").classList.toggle("on", cp.mode === "compass"); $("cpModeMeters").classList.toggle("on", cp.mode === "meters");
+  $("cpMain").hidden = !ready || cp.mode !== "compass";
+  $("cpMeters").hidden = !ready || cp.mode !== "meters";
+  $("cpListWrap").hidden = !ready;
   if (!pos) return;
   if (!cp.stops.length) { $("cpStatus").textContent = T.cpNone; return; }
   const list = cp.stops.map(s => ({ ...s, d: distance(pos, s), b: bearing(pos, s) })).sort((a, b) => a.d - b.d);
@@ -808,11 +844,27 @@ function drawCompass() {
   $("cpWalk").textContent = fill(T.cpWalkMin, { n: walkMin(sel.d) });
   $("cpName").textContent = short(sel.name);
   $("cpMeta").textContent = fill(T.cpAcc, { n: Math.round(pos.acc || 0) });
+  // the distance screen: metres to the stop, minutes on foot, getting closer or farther
+  const m = Math.round(sel.d);
+  $("mtNum").textContent = m.toLocaleString(IT ? "it-CH" : "en-GB");
+  $("mtName").textContent = short(sel.name);
+  const w = $("mtWalk"); w.textContent = "";
+  if (sel.d <= AT_STOP) w.append(el("span", "here", T.cpHere));
+  else w.textContent = fill(T.cpRule, { n: walkMin(sel.d) });
+  const tr = $("mtTrend");
+  if (cp.last && cp.last.id === sel.id && Math.abs(cp.last.d - m) >= 3) {
+    tr.textContent = m < cp.last.d ? fill(T.cpCloser, { n: cp.last.d - m }) : fill(T.cpFarther, { n: m - cp.last.d });
+    tr.className = "trend " + (m < cp.last.d ? "ok" : "late");
+  }
+  if (!cp.last || cp.last.id !== sel.id) { tr.textContent = ""; cp.last = { id: sel.id, d: m }; }
+  else if (Math.abs(cp.last.d - m) >= 3) cp.last = { id: sel.id, d: m };
+  $("mtAcc").textContent = fill(T.cpAcc, { n: Math.round(pos.acc || 0) });
+  drawDeps(sel);
   const box = $("cpList"); box.textContent = "";
   for (const s of list) {
     const row = el("div", "near" + (s.id === cp.sel ? " on" : ""));
     const arrow = el("span", "arrow", "↑"); rotate(arrow, h == null ? s.b : s.b - h);
-    row.append(arrow, el("span", "", short(s.name)), el("span", "dist", `${fmtDist(s.d)} · ${walkMin(s.d)} ${T.min}`));
+    row.append(arrow, el("span", "", short(s.name)), el("span", "dist", `${Math.round(s.d)} m · ${walkMin(s.d)} ${T.min}`));
     row.onclick = () => { selectStop(s.id, true); drawCompass(); };
     box.append(row);
   }
@@ -823,14 +875,39 @@ async function selectStop(id, scroll) {
   const s = cp.stops.find(x => x.id === id);
   $("cpDepsTitle").textContent = fill(T.cpDeps, { stop: short(s.name) });
   if (scroll) window.scrollTo({ top: 0, behavior: "smooth" });
+  if (cp.depsStop !== id) { cp.deps = undefined; cp.depsStop = id; }
   let data;
   try { data = await api(`api/board?stop=${id}`); } catch (e) { data = null; }
   if (cp.sel !== id || $("compass").hidden) return;
+  cp.deps = data ? data.departures : null;
+  const sel = cp.pos && { ...s, d: distance(cp.pos, s) };
+  if (sel) drawDeps(sel);
+  cp.depsTimer = setTimeout(() => { if (!$("compass").hidden && cp.sel === id) selectStop(id, false); }, 30000);
+}
+
+// the next departures of the stop shown, and which ones you can reach on foot (1 minute every 100 m)
+function drawDeps(sel) {
+  if (cp.deps === undefined || cp.depsStop !== sel.id) return;
+  const need = walkMin(sel.d), now = Date.now();
   const c = $("cpDeps"); c.textContent = ""; $("cpDepsWrap").hidden = false;
-  if (!data) c.append(el("div", "err", T.e_upstream));
-  else if (!data.departures.length) c.append(el("div", "empty", "–"));
-  else for (const d of data.departures) {
-    const row = el("div", "dep");
+  const nx = $("cpNext"); nx.textContent = ""; $("cpNextWrap").hidden = !cp.deps;
+  if (!cp.deps) { c.append(el("div", "err", T.e_upstream)); return; }
+  if (!cp.deps.length) { c.append(el("div", "empty", "–")); nx.append(el("div", "empty", "–")); return; }
+  const spare = d => (new Date(d.exp) - now) / 60000 - need;  // minutes left over once you are there
+  const first = cp.deps.find(d => spare(d) >= 0);
+  if (first) {
+    const row = el("div", "nextbus");
+    row.append(badge(first.line, first.category));
+    const body = el("div");
+    body.append(el("div", "big2", fill(T.cpLeaveBy, { line: first.line, to: short(first.to), t: hm(first.exp) })));
+    const n = Math.floor(spare(first));
+    body.append(el("div", "ok", n >= 1 ? fill(T.cpCatch, { n }) : T.cpCatchNow));
+    const meta = el("div", "meta"); meta.append(plat(first.platform, first.platform_changed), el("span", "", `${Math.round(sel.d)} m · ${fill(T.walkTo, { n: need })}`));
+    body.append(meta); row.append(body); nx.append(row);
+  } else nx.append(el("div", "empty", T.cpNoCatch));
+  for (const d of cp.deps) {
+    const ok = spare(d) >= 0;
+    const row = el("div", "dep" + (ok ? "" : " gone"));
     row.append(badge(d.line, d.category), el("span", "to", short(d.to)));
     const when = el("span", "when"); when.append(el("b", "", hm(d.exp)));
     if (d.delay) { when.append(" "); when.append(el("s", "", hm(d.sched))); }
@@ -838,9 +915,9 @@ async function selectStop(id, scroll) {
     const sub = el("div", "sub");
     sub.append(plat(d.platform, d.platform_changed), el("span", "", d.in_min ? fill(T.inMin, { n: d.in_min }) : T.now));
     const dl = delayText(d.delay); if (dl) sub.append(dl);
+    sub.append(el("span", ok ? "ok" : "", ok ? "✓" : fill(T.cpMiss, { n: need })));
     row.append(sub); c.append(row);
   }
-  cp.depsTimer = setTimeout(() => { if (!$("compass").hidden && cp.sel === id) selectStop(id, false); }, 30000);
 }
 
 function useStop(which) {  // a new journey starting (or ending) at the stop shown
@@ -854,6 +931,9 @@ function useStop(which) {  // a new journey starting (or ending) at the stop sho
 }
 
 $("cpStart").textContent = T.cpStart; $("cpStart").onclick = startCompass;
+$("cpModeCompass").textContent = T.cpModeCompass; $("cpModeMeters").textContent = T.cpModeMeters;
+$("cpModeCompass").onclick = () => { cp.mode = "compass"; store.set("cpMode", cp.mode); drawCompass(); };
+$("cpModeMeters").onclick = () => { cp.mode = "meters"; store.set("cpMode", cp.mode); drawCompass(); };
 $("cpClose").textContent = T.close; $("cpClose").onclick = closeCompass;
 $("cpUseFrom").textContent = T.cpUseFrom; $("cpUseFrom").onclick = () => useStop("from");
 $("cpUseTo").textContent = T.cpUseTo; $("cpUseTo").onclick = () => useStop("to");

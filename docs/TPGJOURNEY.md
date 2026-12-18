@@ -68,13 +68,19 @@ two stops only. **⇄ Return journey** keeps the second stops (swapped).
 **🧭 Nearby stop** at the top finds the closest stops from the phone's location. Tap **📍 Find the closest stop**:
 the phone asks for the location (and, on iPhone, the compass). It then shows:
 
-- a compass whose arrow points to the stop (hold the phone flat), with the **distance** and the **minutes on foot**
-  (about 80 m a minute) and the location's accuracy. Without a compass (some phones, computers) the arrow is drawn
+- two screens, **🧭 Compass** and **📏 Distance** (the phone remembers the last one):
+  - **Compass**: the arrow points to the stop (hold the phone flat), with the distance and the minutes on foot;
+  - **Distance**: how far you are from the stop in **metres**, in large figures, updated as you walk, with
+    *▼ n m closer* / *▲ n m farther* and *📍 You are at the stop* within 15 m;
+- minutes on foot are counted as **1 minute every 100 m** (rounded up), everywhere in the compass;
+- **🚌 The next bus you can catch**: the first departure from the stop you reach on foot in time, with the minutes
+  to spare; in the departures below, those you would miss are greyed with the minutes needed;
+- the location's accuracy. Without a compass (some phones, computers) the arrow is drawn
   from north, with N at the top;
 - the stops around you, nearest first, each with its own small arrow and distance: tap one to point the compass
   at it;
 - the next 8 departures of the chosen stop, all lines;
-- **Use as departure** / **Use as arrival**: a new journey from (or to) that stop, with the walk filled in.
+- **Use as departure** / **Use as arrival**: a new journey from (or to) that stop, with the walk filled in (1 min every 100 m).
 
 The location stays on the phone: the Pi asks transport.opendata.ch for the stops around a point rounded to about
 100 m, and only again after you move about 100 m; distance and direction are worked out on the phone. GPS and
