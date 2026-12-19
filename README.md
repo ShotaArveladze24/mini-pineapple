@@ -206,6 +206,9 @@ Too Good To Go offers the tgtg scanner sent on Telegram (`bash deploy/tgtghistor
 for your saved journeys, with platforms, and the best connection (`bash deploy/tpgjourney/install.sh`, see
 [docs/TPGJOURNEY.md](docs/TPGJOURNEY.md)).
 
+**🔄 Auto-update:** once installed on the Pi (`bash deploy/autoupdate/install.sh`), what is pushed to GitHub is
+pulled every 5 minutes and only the apps it changed are restarted: see [docs/AUTOUPDATE.md](docs/AUTOUPDATE.md).
+
 ## Running on a PC (for testing)
 
 ```powershell

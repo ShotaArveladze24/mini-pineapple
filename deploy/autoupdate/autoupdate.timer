@@ -1,0 +1,11 @@
+# Installed by deploy/autoupdate/install.sh: checks GitHub every 5 minutes.
+[Unit]
+Description=Pineapple auto-update from GitHub, every 5 minutes
+
+[Timer]
+OnBootSec=2min
+OnUnitActiveSec=5min
+RandomizedDelaySec=20
+
+[Install]
+WantedBy=timers.target

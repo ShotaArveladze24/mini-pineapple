@@ -1,0 +1,10 @@
+# Installed by deploy/autoupdate/install.sh (__REPO__ is filled in there). Run by pineapple-autoupdate.timer.
+[Unit]
+Description=Pineapple auto-update from GitHub
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/bin/bash __REPO__/deploy/autoupdate/autoupdate.sh
+TimeoutStartSec=1500
+Nice=10
