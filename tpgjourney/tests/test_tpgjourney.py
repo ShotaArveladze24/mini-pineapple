@@ -72,6 +72,9 @@ def fake_fetch(path, params):
                              {"id": None, "name": "Rue X", "coordinate": {"x": 46.2, "y": 6.1}},
                              {"id": B, "name": NAMES[B], "coordinate": {"type": "WGS84", "x": 46.2061, "y": 6.1459},
                               "distance": 310, "icon": "tram"}]}
+    if path == "locations" and q.get("query", "").isdigit():  # one stop, by its number
+        return {"stations": [{"id": q["query"], "name": NAMES.get(q["query"], "?"),
+                              "coordinate": {"type": "WGS84", "x": 46.21, "y": 6.15}}] if q["query"] in NAMES else []}
     if path == "locations":
         return {"stations": [{"id": sid, "name": n} for sid, n in NAMES.items() if q["query"].lower() in n.lower()]
                 + [{"id": None, "name": "Somewhere"}]}
@@ -224,6 +227,46 @@ def test_second_start_and_end():
     assert p["ends"] == [] and p["end_departures"] == []
 
 
+# The national register's CSV (a few rows, the real columns that matter)
+REGISTER = """\ufeffsloid;number;designation;designationOperational;trafficPointElementType;wgs84East;wgs84North;designationOfficial;servicePointBusinessOrganisationAbbreviationFr
+ch:1:sloid:2:0:1;8500002;A;01;BOARDING_PLATFORM;6.14346;46.20487;Genève, Bel-Air;TPG
+ch:1:sloid:2:0:2;8500002;C;00;BOARDING_PLATFORM;6.14298;46.20507;Genève, Bel-Air;TPG
+ch:1:sloid:2:0:3;8500002;F;05;BOARDING_PLATFORM;6.14465;46.20366;Genève, Bel-Air;TPG
+ch:1:sloid:2:0:4;8500002;;;BOARDING_AREA;6.1434;46.2042;Genève, Bel-Air;TPG
+ch:1:sloid:3:0:1;8500003;;07;BOARDING_PLATFORM;6.1500;46.2100;Genève, Bravo;TPN
+ch:1:sloid:9:0:1;8500009;X;;BOARDING_PLATFORM;6.30;46.50;Thonon, Xeres;TPG
+ch:1:sloid:7:0:1;8500007;A;;BOARDING_PLATFORM;7.44;46.95;Bern, Bahnhof;BERNMOBIL
+ch:1:sloid:8:0:1;8500008;B;;BOARDING_PLATFORM;0;0;Genève, Nowhere;TPG
+"""
+
+
+def test_platforms():
+    stops = app.parse_platforms(REGISTER.lstrip("\ufeff").splitlines())
+    assert set(stops) == {C, B, X}                    # Geneva area, or TPG anywhere; Bern and no position left out
+    assert [x["p"] for x in stops[C]["platforms"]] == ["A", "C", "F"] and stops[C]["name"] == NAMES[C]
+    assert stops[B]["platforms"][0]["p"] == "07"      # no letter: the operational number
+    assert abs(stops[C]["lat"] - 46.2045333) < 1e-5   # the middle of its platforms
+
+    folder = Path(tempfile.mkdtemp(prefix="tpgj-"))
+    pf = app.Platforms(folder, download=lambda: app.parse_platforms(REGISTER.lstrip("\ufeff").splitlines()))
+    assert pf.stops == {} and pf.due()
+    try:
+        pf.refresh()                                  # fewer than 50 stops: refused, nothing written
+        raise AssertionError("refresh should refuse")
+    except app.UpstreamError:
+        pass
+    assert not (folder / "platforms.json").exists()
+    big = {f"85{i:05d}": {"name": f"S{i}", "lat": 46.2 + i / 1e4, "lon": 6.1, "platforms": [{"p": "A", "lat": 46.2 + i / 1e4, "lon": 6.1}]} for i in range(60)}
+    pf.download = lambda: big | stops
+    pf.refresh()
+    assert not pf.due() and app.Platforms(folder).stops[C]["platforms"][1]["p"] == "C"   # kept on disk
+    near = pf.nearby(46.2045, 6.1432)
+    assert near[0]["id"] == C and near[0]["platforms"][0]["p"] == "A" and len(near) <= app.NEARBY
+    assert all(app.metres(46.2045, 6.1432, x["lat"], x["lon"]) <= app.NEARBY_RADIUS for x in near)
+    assert pf.nearby(46.95, 7.44) == []
+    assert pf.of(C)["id"] == C and pf.of("8599999") is None
+
+
 def test_cache():
     calls.clear()
     src = app.Source(fake_fetch)
@@ -234,10 +277,10 @@ def test_cache():
     assert src.stops("bel") == [{"id": C, "name": NAMES[C]}]
 
 
-def serve(folder: Path):
+def serve(folder: Path, platforms=None):
     store = app.Store(folder)
     server = ThreadingHTTPServer(("127.0.0.1", 0), app.make_handler(folder, store, app.Source(fake_fetch), False,
-                                                                    clock=lambda: NOW))
+                                                                    clock=lambda: NOW, platforms=platforms))
     server.daemon_threads = True
     threading.Thread(target=server.serve_forever, daemon=True).start()
     return server, f"http://127.0.0.1:{server.server_address[1]}"
@@ -261,6 +304,24 @@ def call(url, body=None, user="111", secret="s3cret"):
             return err.code, json.loads(body)
         except ValueError:
             return err.code, None
+
+
+def test_web_platforms():
+    folder = Path(tempfile.mkdtemp(prefix="tpgj-"))
+    (folder / ".env").write_text("HUB_SECRET=s3cret\n")
+    pf = app.Platforms(folder)
+    pf.stops = app.parse_platforms(REGISTER.lstrip("\ufeff").splitlines())
+    server, base = serve(folder, pf)
+    try:
+        calls.clear()
+        r = call(base + "/api/nearby?lat=46.2045&lon=6.1432")[1]
+        assert r["platforms"] is True and r["stops"][0]["id"] == C and len(r["stops"][0]["platforms"]) == 3
+        assert not [c for c in calls if c[0] == "locations"]          # worked out on the Pi: the place stays there
+        p = call(base + f"/api/platforms?stop={C}")[1]
+        assert p["name"] == NAMES[C] and [x["p"] for x in p["platforms"]] == ["A", "C", "F"]
+        assert call(base + f"/api/platforms?stop={A}")[1]["platforms"] == []   # not in the register: the source
+    finally:
+        server.shutdown()
 
 
 def test_web():
@@ -327,6 +388,10 @@ def test_web():
         b = call(base + f"/api/board?stop={C}")[1]
         assert b["name"] == NAMES[C] and len(b["departures"]) == 8 and b["departures"][0]["line"] == "20"
         assert call(base + "/api/board?stop=../x")[0] == 400
+        # no platform register yet: a stop chosen by name is placed by the timetable source
+        assert call(base + f"/api/platforms?stop={C}")[1] == {"id": C, "name": NAMES[C], "lat": 46.21, "lon": 6.15, "platforms": []}
+        assert call(base + "/api/platforms?stop=8599999")[0] == 404
+        assert call(base + "/api/platforms?stop=x")[0] == 400
 
         call(base + f"/api/journeys/{jid}/delete", {})
         assert call(base + "/api/journeys")[1]["journeys"] == []
@@ -366,6 +431,8 @@ if __name__ == "__main__":
     test_plan()
     test_nodes_and_auto()
     test_second_start_and_end()
+    test_platforms()
     test_cache()
+    test_web_platforms()
     test_web()
     print("ALL OK")

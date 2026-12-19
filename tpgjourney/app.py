@@ -25,6 +25,10 @@ unless started with --dev. Standard library only.
 from __future__ import annotations
 
 import bisect
+import csv
+import io
+import math
+import os
 import hmac
 import itertools
 import json
@@ -53,6 +57,14 @@ COMMON_NODES = 8              # change nodes each person keeps for all their jou
 JOURNEY_NODES = 6             # change nodes of one journey
 USED_NODES = 10               # nodes one plan looks at
 NEARBY = 10                   # stops listed by the compass
+NEARBY_RADIUS = 1500          # metres: stops further away are not listed as nearby
+# Every platform (quai) of every Swiss stop, with its letter and position: the national stop register (atlas),
+# published daily by opentransportdata.swiss ("Zones and stop places", free, no key). The Pi keeps those of TPG and
+# of the Geneva area only (about 2,300 platforms).
+PLATFORMS_URL = ("https://data.opentransportdata.swiss/dataset/b06d90be-91c6-440e-ab97-09f579d2fad0/resource/"
+                 "3031ae7d-a3a2-415f-88b6-a9c37c5cf3a1/download/actual-date-world-traffic-point.csv")
+PLATFORMS_AREA = (46.05, 46.45, 5.85, 6.45)   # south, north, west, east: Geneva and around
+PLATFORMS_EVERY = 24 * 3600   # seconds between downloads
 MAX_ROUTES = 150              # sequences of stops and nodes one plan tries
 PAGE_SIZE = 100
 MAX_PAGES = 3
@@ -163,6 +175,17 @@ class Source:
             return out[:NEARBY]
         return self._cached(f"n:{lat:.3f},{lon:.3f}", 3600, make)
 
+    def locate(self, sid: str) -> dict | None:
+        """A stop's name and position (for a stop the platform register does not have)."""
+        def make():
+            data = self.fetch("locations", [("query", sid), ("type", "station")])
+            for st in data.get("stations") or []:
+                c = st.get("coordinate") or {}
+                if str(st.get("id") or "") == sid and isinstance(c.get("x"), (int, float)) and c.get("x"):
+                    return {"id": sid, "name": st.get("name") or "", "lat": c["x"], "lon": c["y"], "platforms": []}
+            return None
+        return self._cached("s:" + sid, 24 * 3600, make)
+
     def board(self, sid: str, now: datetime) -> dict:
         """The departures of a stop for the next ~100 minutes (up to 3 pages of 100)."""
         def make():
@@ -233,6 +256,114 @@ def normalize(j: dict, sid: str) -> dict | None:
             "platform": prog.get("platform") or stop.get("platform") or "",
             "platform_changed": bool(prog.get("platform") and prog.get("platform") != stop.get("platform")),
             "later": later}
+
+
+# ------------------------------------------------------------------ platforms (quais)
+
+def metres(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
+    r = 6371000
+    p1, p2 = math.radians(lat1), math.radians(lat2)
+    h = math.sin((p2 - p1) / 2) ** 2 + math.cos(p1) * math.cos(p2) * math.sin(math.radians(lon2 - lon1) / 2) ** 2
+    return 2 * r * math.asin(math.sqrt(h))
+
+
+def parse_platforms(text) -> dict:
+    """The national register's CSV (an iterable of lines) → {stop id: {name, lat, lon, platforms: [{p, lat, lon}]}},
+    for TPG's stops and every stop in the Geneva area."""
+    south, north, west, east = PLATFORMS_AREA
+    stops: dict[str, dict] = {}
+    for r in csv.DictReader(text, delimiter=";"):
+        if r.get("trafficPointElementType") != "BOARDING_PLATFORM":
+            continue
+        try:
+            lat, lon = float(r.get("wgs84North") or 0), float(r.get("wgs84East") or 0)
+        except ValueError:
+            continue
+        inside = south < lat < north and west < lon < east
+        if not lat or not (inside or r.get("servicePointBusinessOrganisationAbbreviationFr") == "TPG"):
+            continue
+        sid = str(r.get("number") or "").strip()
+        letter = (r.get("designation") or "").strip() or (r.get("designationOperational") or "").strip()
+        if not STATION_ID.fullmatch(sid) or not letter:
+            continue
+        stop = stops.setdefault(sid, {"name": (r.get("designationOfficial") or "").strip(), "platforms": []})
+        stop["platforms"].append({"p": letter[:6], "lat": round(lat, 6), "lon": round(lon, 6)})
+    for stop in stops.values():
+        ps = stop["platforms"]
+        ps.sort(key=lambda x: (len(x["p"]), x["p"]))
+        stop["lat"] = round(sum(x["lat"] for x in ps) / len(ps), 6)
+        stop["lon"] = round(sum(x["lon"] for x in ps) / len(ps), 6)
+    return stops
+
+
+class Platforms:
+    """The platforms of the Geneva stops, downloaded once a day and kept in platforms.json (works offline after the
+    first download; until then the compass uses the stops' positions only)."""
+
+    def __init__(self, folder: Path, download=None):
+        self.file = folder / "platforms.json"
+        self.download = download or self._download
+        self.stops: dict[str, dict] = {}
+        self.updated = ""
+        try:
+            data = json.loads(self.file.read_text(encoding="utf-8"))
+            self.stops, self.updated = data["stops"], data.get("updated", "")
+        except (OSError, ValueError, KeyError):
+            pass
+
+    @staticmethod
+    def _download() -> dict:
+        req = urllib.request.Request(PLATFORMS_URL, headers={"User-Agent": USER_AGENT})
+        try:
+            with urllib.request.urlopen(req, timeout=300) as r:
+                return parse_platforms(io.TextIOWrapper(r, encoding="utf-8-sig", newline=""))
+        except (OSError, ValueError, urllib.error.URLError, csv.Error) as err:
+            raise UpstreamError(str(err)) from None
+
+    def refresh(self) -> None:
+        stops = self.download()
+        if len(stops) < 50:  # something went wrong: keep what there is
+            raise UpstreamError(f"only {len(stops)} stops")
+        self.updated = datetime.now(UTC).isoformat(timespec="seconds")
+        tmp = self.file.with_suffix(".tmp")
+        tmp.write_text(json.dumps({"updated": self.updated, "stops": stops}, ensure_ascii=False), encoding="utf-8")
+        os.replace(tmp, self.file)
+        self.stops = stops
+
+    def due(self) -> bool:
+        try:
+            return time.time() - self.file.stat().st_mtime > PLATFORMS_EVERY
+        except OSError:
+            return True
+
+    def keep_fresh(self) -> None:
+        """Download now if the file is missing or a day old, then check every hour (a failed try waits an hour)."""
+        def loop():
+            while True:
+                if self.due():
+                    try:
+                        self.refresh()
+                        print(f"platforms: {len(self.stops)} stops", flush=True)
+                    except UpstreamError as err:
+                        print(f"platforms: download failed: {err}", flush=True)
+                time.sleep(3600)
+        threading.Thread(target=loop, daemon=True).start()
+
+    def of(self, sid: str) -> dict | None:
+        st = self.stops.get(sid)
+        return {"id": sid, **st} if st else None
+
+    def nearby(self, lat: float, lon: float, limit: int = NEARBY) -> list[dict]:
+        """The stops around a place, nearest platform first (worked out here: the place does not leave the Pi)."""
+        found = []
+        for sid, st in self.stops.items():
+            if abs(st["lat"] - lat) > 0.03 or abs(st["lon"] - lon) > 0.04:  # cheap first cut: about 3 km
+                continue
+            d = min(metres(lat, lon, x["lat"], x["lon"]) for x in st["platforms"])
+            if d <= NEARBY_RADIUS:
+                found.append((d, sid))
+        found.sort()
+        return [{"id": sid, **self.stops[sid]} for _, sid in found[:limit]]
 
 
 # ------------------------------------------------------------------ planning
@@ -732,7 +863,7 @@ def clean_journey(body: dict) -> dict:
 
 # ------------------------------------------------------------------ web
 
-def make_handler(folder: Path, store: Store, source: Source, dev: bool, clock=None):
+def make_handler(folder: Path, store: Store, source: Source, dev: bool, clock=None, platforms: Platforms | None = None):
     cache = {"mtime": None, "secret": ""}
     clock = clock or (lambda: datetime.now(UTC).astimezone())
 
@@ -845,7 +976,18 @@ def make_handler(folder: Path, store: Store, source: Source, dev: bool, clock=No
                     lat, lon = float(q.get("lat", "")), float(q.get("lon", ""))
                     if not (-90 <= lat <= 90 and -180 <= lon <= 180):
                         raise ValueError("place")
-                    return self._json({"stops": source.nearby(lat, lon)})
+                    if platforms and platforms.stops:  # with every platform, worked out on the Pi
+                        return self._json({"stops": platforms.nearby(lat, lon), "platforms": True})
+                    found = source.nearby(lat, lon)  # until the register is downloaded: the stops only
+                    return self._json({"stops": [x | {"platforms": []} for x in found], "platforms": False})
+                if url.path == "/api/platforms":  # a stop chosen by name: its position and its platforms
+                    sid = q.get("stop", "")
+                    if not STATION_ID.fullmatch(sid):
+                        raise ValueError("stops")
+                    found = (platforms.of(sid) if platforms else None) or source.locate(sid)
+                    if not found:
+                        return self._json({"error": "not_found"}, 404)
+                    return self._json(found)
                 if url.path == "/api/board":  # the next departures of one stop, every line
                     sid = q.get("stop", "")
                     if not STATION_ID.fullmatch(sid):
@@ -916,7 +1058,10 @@ def main(argv: list[str]) -> None:
         sys.exit("usage: app.py <app folder> <port> [--dev]")
     folder, port = Path(args[0]).expanduser().resolve(), int(args[1])
     folder.mkdir(parents=True, exist_ok=True)
-    server = ThreadingHTTPServer(("127.0.0.1", port), make_handler(folder, Store(folder), Source(), "--dev" in argv))
+    platforms = Platforms(folder)
+    platforms.keep_fresh()
+    server = ThreadingHTTPServer(("127.0.0.1", port), make_handler(folder, Store(folder), Source(), "--dev" in argv,
+                                                                   platforms=platforms))
     server.daemon_threads = True
     print(f"TPG Journey on http://127.0.0.1:{port}", flush=True)
     server.serve_forever()

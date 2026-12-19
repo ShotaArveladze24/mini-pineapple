@@ -94,6 +94,15 @@
   .nextbus { display:grid; grid-template-columns:auto 1fr; gap:4px 10px; align-items:center; }
   .nextbus .big2 { font-size:1.15rem; font-weight:800; }
   .ok { color:var(--ok); font-weight:700; }
+  .platchips { display:flex; gap:6px; flex-wrap:wrap; justify-content:center; margin:8px 0 2px; }
+  .platchips button { display:flex; flex-direction:column; align-items:center; gap:1px; padding:5px 8px; border-radius:10px; min-width:54px; font-size:.75rem; }
+  .platchips button .plat { font-size:.9rem; }
+  .platchips button.on { outline:2.5px solid var(--accent); outline-offset:-1px; }
+  .platchips .ln { color:var(--muted); max-width:90px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  #cpDeps .dep { cursor:pointer; }
+  #cpDeps .dep.aim { background:var(--best); border-radius:8px; }
+  .near .pl { color:var(--muted); font-size:.8rem; }
+  .cp-name .plat { font-size:.95rem; margin-left:6px; vertical-align:2px; }
   .dep { display:grid; grid-template-columns:auto 1fr auto; gap:2px 10px; align-items:center; padding:8px 0; border-top:1px solid var(--line); }
   .dep:first-of-type { border-top:0; }
   .dep .to { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
@@ -179,15 +188,14 @@
   <section id="compass" hidden>
     <div class="card">
       <h2 style="margin-top:0" data-t="cpTitle"></h2>
+      <div class="stop" id="cpFind"><div class="row"><input id="cpSearch" autocomplete="off"><button class="small" id="cpUnpin" type="button" hidden></button></div><div class="sugg" id="cpSugg" hidden></div></div>
       <div class="hint2" id="cpStatus"></div>
       <button class="primary" id="cpStart" type="button"></button>
       <div class="seg" id="cpModes" hidden><button type="button" id="cpModeCompass"></button><button type="button" id="cpModeMeters"></button></div>
       <div id="cpMeters" class="meters" hidden>
         <div><span class="num" id="mtNum"></span><span class="unit">m</span></div>
-        <div class="cp-name" id="mtName"></div>
         <div class="walk" id="mtWalk"></div>
         <div class="trend" id="mtTrend"></div>
-        <div class="meta" style="justify-content:center" id="mtAcc"></div>
       </div>
       <div id="cpMain" hidden>
         <div class="dial" id="cpDial">
@@ -195,7 +203,11 @@
           <div class="needle" id="cpNeedle"></div>
           <div class="center"><b id="cpDist"></b><span class="muted" id="cpWalk"></span></div>
         </div>
+      </div>
+      <div id="cpTarget" hidden>
         <div class="cp-name" id="cpName"></div>
+        <div class="meta" style="justify-content:center" id="cpAim"></div>
+        <div class="platchips" id="cpPlats"></div>
         <div class="meta" style="justify-content:center" id="cpMeta"></div>
         <div class="actions" style="justify-content:center">
           <button class="small" id="cpUseFrom" type="button"></button>
@@ -204,8 +216,8 @@
       </div>
     </div>
     <div id="cpNextWrap" hidden><h2 data-t="cpNextBus"></h2><div class="card" id="cpNext"></div></div>
-    <div id="cpListWrap" hidden><h2 data-t="cpNear"></h2><div class="card" id="cpList"></div></div>
     <div id="cpDepsWrap" hidden><h2 id="cpDepsTitle"></h2><div class="card" id="cpDeps"></div></div>
+    <div id="cpListWrap" hidden><h2 data-t="cpNear"></h2><div class="card" id="cpList"></div></div>
     <div class="actions"><button id="cpClose" type="button"></button></div>
   </section>
 
@@ -253,6 +265,11 @@ const T = IT ? {
   cpNextBus: "🚌 Il prossimo bus che riesci a prendere", cpCatch: "ci arrivi con {n} min di margine", cpCatchNow: "ci arrivi giusto in tempo: vai!",
   cpMiss: "🚶 non ci arrivi (servono {n} min)", cpNoCatch: "Nessuna delle prossime partenze è raggiungibile a piedi in tempo.",
   cpLeaveBy: "{line} verso {to} alle {t}",
+  cpSearch: "🔎 Cerca una fermata (anche lontana)…", cpUnpin: "✕ Vicine", cpPinned: "📌 fermata cercata",
+  cpAuto: "🎯 quai del prossimo bus che prendi", cpManual: "🎯 quai {p} scelto da te", cpAutoBtn: "↺ prossimo bus",
+  cpNearest: "🎯 quai più vicino", cpCenter: "🎯 centro della fermata (quai non noti)", cpQuai: "quai {p}",
+  cpTapDep: "Tocca una partenza o un quai per farti guidare lì.", cpNoPos: "Attiva la posizione per vedere distanza e direzione.",
+  cpFar: "{n} km",
   all: "tutte le linee", foot: "Orari in tempo reale TPG dalla piattaforma svizzera dei dati aperti (transport.opendata.ch). Aggiornati ogni 30 secondi.",
 } : {
   newJ: "＋ New journey", edit: "✏️ Edit", name: "Name (optional)", walk: "Minutes walking to the first stop", transfer: "Minimum minutes to change",
@@ -292,6 +309,11 @@ const T = IT ? {
   cpNextBus: "🚌 The next bus you can catch", cpCatch: "you get there with {n} min to spare", cpCatchNow: "you get there just in time: go!",
   cpMiss: "🚶 you won't make it ({n} min needed)", cpNoCatch: "None of the next departures can be reached on foot in time.",
   cpLeaveBy: "{line} to {to} at {t}",
+  cpSearch: "🔎 Search a stop (even far away)…", cpUnpin: "✕ Nearby", cpPinned: "📌 stop you searched",
+  cpAuto: "🎯 platform of the next bus you can catch", cpManual: "🎯 platform {p}, chosen by you", cpAutoBtn: "↺ next bus",
+  cpNearest: "🎯 nearest platform", cpCenter: "🎯 centre of the stop (platforms unknown)", cpQuai: "platform {p}",
+  cpTapDep: "Tap a departure or a platform to be guided there.", cpNoPos: "Turn on your location to see distance and direction.",
+  cpFar: "{n} km",
   all: "all lines", foot: "Live TPG times from the Swiss open data platform (transport.opendata.ch). Updated every 30 seconds.",
 };
 if (!IT) document.documentElement.lang = "en";
@@ -750,7 +772,7 @@ $("edDelete").onclick = async () => {
 };
 
 // ---------------------------------------------------------------- compass: the closest stop
-const cp = { mode: store.get("cpMode", "compass"), deps: null, depsStop: null, last: null, heading: null, pos: null, stops: [], sel: null, watch: null, fetchedAt: null, depsTimer: null, compassSeen: false };
+const cp = { pinned: store.get("cpPinned", null), plat: null, mode: store.get("cpMode", "compass"), deps: null, depsStop: null, last: null, heading: null, pos: null, stops: [], sel: null, watch: null, fetchedAt: null, depsTimer: null, compassSeen: false };
 const toRad = d => d * Math.PI / 180;
 function distance(a, b) {  // metres
   const R = 6371000, dLat = toRad(b.lat - a.lat), dLon = toRad(b.lon - a.lon);
@@ -785,8 +807,8 @@ function openCompass() {
   clearTimeout(timer);
   $("view").hidden = true; $("editor").hidden = true; $("nodesEd").hidden = true; $("compass").hidden = false;
   renderChips();
-  $("cpStatus").textContent = cp.watch == null ? T.cpAsk : "";
   $("cpStart").hidden = cp.watch != null;
+  if (cp.pinned && !cp.sel) selectStop(cp.pinned.id);
   drawCompass();
 }
 
@@ -824,90 +846,165 @@ async function onPosition(p) {
   drawCompass();
 }
 
-function drawCompass() {
-  const pos = cp.pos, ready = !!pos && cp.stops.length > 0;
-  $("cpModes").hidden = !ready;
-  $("cpModeCompass").classList.toggle("on", cp.mode === "compass"); $("cpModeMeters").classList.toggle("on", cp.mode === "meters");
-  $("cpMain").hidden = !ready || cp.mode !== "compass";
-  $("cpMeters").hidden = !ready || cp.mode !== "meters";
-  $("cpListWrap").hidden = !ready;
-  if (!pos) return;
-  if (!cp.stops.length) { $("cpStatus").textContent = T.cpNone; return; }
-  const list = cp.stops.map(s => ({ ...s, d: distance(pos, s), b: bearing(pos, s) })).sort((a, b) => a.d - b.d);
-  if (!cp.sel || !list.some(s => s.id === cp.sel)) selectStop(list[0].id, false);
-  const sel = list.find(s => s.id === cp.sel);
-  const h = cp.heading;
-  $("cpStatus").textContent = cp.compassSeen ? T.cpTurn : T.cpNoCompass;
-  rotate($("cpRose"), h == null ? 0 : -h);
-  rotate($("cpNeedle"), h == null ? sel.b : sel.b - h);
-  $("cpDist").textContent = fmtDist(sel.d);
-  $("cpWalk").textContent = fill(T.cpWalkMin, { n: walkMin(sel.d) });
-  $("cpName").textContent = short(sel.name);
-  $("cpMeta").textContent = fill(T.cpAcc, { n: Math.round(pos.acc || 0) });
-  // the distance screen: metres to the stop, minutes on foot, getting closer or farther
-  const m = Math.round(sel.d);
-  $("mtNum").textContent = m.toLocaleString(IT ? "it-CH" : "en-GB");
-  $("mtName").textContent = short(sel.name);
-  const w = $("mtWalk"); w.textContent = "";
-  if (sel.d <= AT_STOP) w.append(el("span", "here", T.cpHere));
-  else w.textContent = fill(T.cpRule, { n: walkMin(sel.d) });
-  const tr = $("mtTrend");
-  if (cp.last && cp.last.id === sel.id && Math.abs(cp.last.d - m) >= 3) {
-    tr.textContent = m < cp.last.d ? fill(T.cpCloser, { n: cp.last.d - m }) : fill(T.cpFarther, { n: m - cp.last.d });
-    tr.className = "trend " + (m < cp.last.d ? "ok" : "late");
+// ---- where to go: a platform (quai) of the stop shown
+const allStops = () => cp.pinned && !cp.stops.some(s => s.id === cp.pinned.id) ? [cp.pinned, ...cp.stops] : cp.stops;
+const stopById = id => allStops().find(s => s.id === id);
+function nearestOf(points) {  // the closest of some places (the first one without a position)
+  if (!cp.pos) return points[0];
+  return points.reduce((a, b) => distance(cp.pos, a) <= distance(cp.pos, b) ? a : b);
+}
+function platformPoint(stop, letter) {  // where a platform is (the closest one, when a letter is there twice)
+  const same = (stop.platforms || []).filter(x => x.p === letter);
+  return same.length ? nearestOf(same) : null;
+}
+const metresTo = pt => cp.pos && pt ? distance(cp.pos, pt) : null;
+// minutes left once you are at its platform (walking 1 minute every 100 m); Infinity without a position
+function spareOf(stop, d, now) {
+  const pt = platformPoint(stop, d.platform) || stop, m = metresTo(pt);
+  return (new Date(d.exp) - now) / 60000 - (m == null ? 0 : walkMin(m));
+}
+// the platform to guide to: chosen by you, else that of the next bus you can catch, else the nearest
+function aim(stop) {
+  const pts = stop.platforms || [];
+  if (cp.plat) { const pt = platformPoint(stop, cp.plat); if (pt) return { pt, how: "manual" }; }
+  if (cp.deps && cp.depsStop === stop.id && pts.length) {
+    const now = Date.now();
+    const d = cp.deps.find(x => platformPoint(stop, x.platform) && spareOf(stop, x, now) >= 0);
+    if (d) return { pt: platformPoint(stop, d.platform), how: "auto", dep: d };
   }
-  if (!cp.last || cp.last.id !== sel.id) { tr.textContent = ""; cp.last = { id: sel.id, d: m }; }
-  else if (Math.abs(cp.last.d - m) >= 3) cp.last = { id: sel.id, d: m };
-  $("mtAcc").textContent = fill(T.cpAcc, { n: Math.round(pos.acc || 0) });
-  drawDeps(sel);
+  if (pts.length) return { pt: nearestOf(pts), how: "nearest" };
+  return { pt: { lat: stop.lat, lon: stop.lon, p: null }, how: "center" };
+}
+
+function selectStop(id) {
+  if (cp.sel !== id) { cp.plat = null; cp.last = null; }
+  cp.sel = id; clearTimeout(cp.depsTimer);
+  loadDeps(id);
+}
+
+async function loadDeps(id) {
+  if (cp.depsStop !== id) { cp.deps = undefined; cp.depsStop = id; }
+  let data;
+  try { data = await api(`api/board?stop=${id}`); } catch { data = null; }
+  if (cp.sel !== id || $("compass").hidden) return;
+  cp.deps = data ? data.departures : null;
+  drawCompass();
+  cp.depsTimer = setTimeout(() => { if (!$("compass").hidden && cp.sel === id) loadDeps(id); }, 30000);
+}
+
+function drawCompass() {
+  const pos = cp.pos, list = allStops();
+  $("cpUnpin").hidden = !cp.pinned;
+  if (pos && cp.stops.length && !cp.pinned && (!cp.sel || !stopById(cp.sel))) {
+    const nearest = cp.stops.map(s => ({ s, d: Math.min(...(s.platforms && s.platforms.length ? s.platforms : [s]).map(x => distance(pos, x))) }))
+      .sort((a, b) => a.d - b.d)[0].s;
+    selectStop(nearest.id);
+  }
+  const stop = cp.sel && stopById(cp.sel);
+  $("cpModes").hidden = !(pos && stop);
+  $("cpModeCompass").classList.toggle("on", cp.mode === "compass"); $("cpModeMeters").classList.toggle("on", cp.mode === "meters");
+  $("cpMain").hidden = !(pos && stop) || cp.mode !== "compass";
+  $("cpMeters").hidden = !(pos && stop) || cp.mode !== "meters";
+  $("cpTarget").hidden = !stop;
+  $("cpListWrap").hidden = !(pos && cp.stops.length);
+  if (pos && !cp.stops.length && !stop) $("cpStatus").textContent = T.cpNone;
+  else if (!pos) $("cpStatus").textContent = stop ? T.cpNoPos : (cp.watch == null ? T.cpAsk : T.cpLocating);
+  else $("cpStatus").textContent = (cp.compassSeen ? T.cpTurn : T.cpNoCompass) + " " + T.cpTapDep;
+  if (stop) drawTarget(stop);
+  if (pos) drawNearby(list);
+}
+
+function drawTarget(stop) {
+  const pos = cp.pos, h = cp.heading, a = aim(stop), pt = a.pt;
+  const name = $("cpName"); name.textContent = short(stop.name);
+  if (pt.p) name.append(plat(pt.p));
+  const am = $("cpAim"); am.textContent = "";
+  if (cp.pinned && cp.pinned.id === stop.id) am.append(el("span", "tag", T.cpPinned));
+  am.append(el("span", "", a.how === "manual" ? fill(T.cpManual, { p: pt.p }) : a.how === "auto" ? T.cpAuto : a.how === "nearest" ? T.cpNearest : T.cpCenter));
+  if (a.how === "manual") { const back = el("button", "small", T.cpAutoBtn); back.type = "button"; back.onclick = () => { cp.plat = null; cp.last = null; drawCompass(); }; am.append(back); }
+  // the platforms of the stop, with their distance and the lines leaving from each
+  const chips = $("cpPlats"); chips.textContent = "";
+  const lines = {};
+  for (const d of cp.depsStop === stop.id && cp.deps ? cp.deps : []) (lines[d.platform] ||= new Set()).add(d.line);
+  const seen = new Set();
+  for (const x of stop.platforms || []) {
+    if (seen.has(x.p)) continue; seen.add(x.p);
+    const q = platformPoint(stop, x.p), m = metresTo(q);
+    const b = el("button", x.p === pt.p ? "on" : ""); b.type = "button";
+    b.append(plat(x.p), el("span", "", m == null ? "" : `${Math.round(m)} m`));
+    if (lines[x.p]) b.append(el("span", "ln", [...lines[x.p]].join(" ")));
+    b.onclick = () => { cp.plat = x.p; cp.last = null; drawCompass(); };
+    chips.append(b);
+  }
+  $("cpMeta").textContent = pos ? fill(T.cpAcc, { n: Math.round(pos.acc || 0) }) : "";
+  if (pos) {
+    const m = distance(pos, pt), brg = bearing(pos, pt);
+    rotate($("cpRose"), h == null ? 0 : -h);
+    rotate($("cpNeedle"), h == null ? brg : brg - h);
+    $("cpDist").textContent = fmtDist(m);
+    $("cpWalk").textContent = fill(T.cpWalkMin, { n: walkMin(m) });
+    // the distance screen: metres to the platform, minutes on foot, getting closer or farther
+    const r = Math.round(m), key = stop.id + "|" + (pt.p || "");
+    $("mtNum").textContent = r.toLocaleString(IT ? "it-CH" : "en-GB");
+    const w = $("mtWalk"); w.textContent = "";
+    if (m <= AT_STOP) w.append(el("span", "here", T.cpHere));
+    else w.textContent = fill(T.cpRule, { n: walkMin(m) });
+    const tr = $("mtTrend");
+    if (!cp.last || cp.last.key !== key) { tr.textContent = ""; cp.last = { key, d: r }; }
+    else if (Math.abs(cp.last.d - r) >= 3) {
+      tr.textContent = r < cp.last.d ? fill(T.cpCloser, { n: cp.last.d - r }) : fill(T.cpFarther, { n: r - cp.last.d });
+      tr.className = "trend " + (r < cp.last.d ? "ok" : "late");
+      cp.last = { key, d: r };
+    }
+  }
+  drawDeps(stop, a);
+}
+
+function drawNearby(list) {
+  const pos = cp.pos, h = cp.heading;
+  const rows = cp.stops.map(s => {
+    const pts = s.platforms && s.platforms.length ? s.platforms : [{ lat: s.lat, lon: s.lon, p: null }];
+    const near = pts.reduce((a, b) => distance(pos, a) <= distance(pos, b) ? a : b);
+    return { s, pt: near, d: distance(pos, near), b: bearing(pos, near) };
+  }).sort((a, b) => a.d - b.d);
   const box = $("cpList"); box.textContent = "";
-  for (const s of list) {
-    const row = el("div", "near" + (s.id === cp.sel ? " on" : ""));
-    const arrow = el("span", "arrow", "↑"); rotate(arrow, h == null ? s.b : s.b - h);
-    row.append(arrow, el("span", "", short(s.name)), el("span", "dist", `${Math.round(s.d)} m · ${walkMin(s.d)} ${T.min}`));
-    row.onclick = () => { selectStop(s.id, true); drawCompass(); };
+  for (const r of rows) {
+    const row = el("div", "near" + (r.s.id === cp.sel ? " on" : ""));
+    const arrow = el("span", "arrow", "↑"); rotate(arrow, h == null ? r.b : r.b - h);
+    const nm = el("span", "", short(r.s.name) + " ");
+    if (r.s.platforms && r.s.platforms.length) nm.append(el("span", "pl", [...new Set(r.s.platforms.map(x => x.p))].join(" ")));
+    row.append(arrow, nm, el("span", "dist", `${Math.round(r.d)} m · ${walkMin(r.d)} ${T.min}`));
+    row.onclick = () => { cp.pinned = null; store.set("cpPinned", null); selectStop(r.s.id); drawCompass(); window.scrollTo({ top: 0, behavior: "smooth" }); };
     box.append(row);
   }
 }
 
-async function selectStop(id, scroll) {
-  cp.sel = id; clearTimeout(cp.depsTimer);
-  const s = cp.stops.find(x => x.id === id);
-  $("cpDepsTitle").textContent = fill(T.cpDeps, { stop: short(s.name) });
-  if (scroll) window.scrollTo({ top: 0, behavior: "smooth" });
-  if (cp.depsStop !== id) { cp.deps = undefined; cp.depsStop = id; }
-  let data;
-  try { data = await api(`api/board?stop=${id}`); } catch (e) { data = null; }
-  if (cp.sel !== id || $("compass").hidden) return;
-  cp.deps = data ? data.departures : null;
-  const sel = cp.pos && { ...s, d: distance(cp.pos, s) };
-  if (sel) drawDeps(sel);
-  cp.depsTimer = setTimeout(() => { if (!$("compass").hidden && cp.sel === id) selectStop(id, false); }, 30000);
-}
-
-// the next departures of the stop shown, and which ones you can reach on foot (1 minute every 100 m)
-function drawDeps(sel) {
-  if (cp.deps === undefined || cp.depsStop !== sel.id) return;
-  const need = walkMin(sel.d), now = Date.now();
+// the next departures of the stop, which ones you can reach on foot (1 minute every 100 m, to each one's platform)
+function drawDeps(stop, a) {
+  $("cpDepsTitle").textContent = fill(T.cpDeps, { stop: short(stop.name) });
+  if (cp.deps === undefined || cp.depsStop !== stop.id) return;
+  const now = Date.now(), pos = cp.pos;
   const c = $("cpDeps"); c.textContent = ""; $("cpDepsWrap").hidden = false;
-  const nx = $("cpNext"); nx.textContent = ""; $("cpNextWrap").hidden = !cp.deps;
+  const nx = $("cpNext"); nx.textContent = ""; $("cpNextWrap").hidden = !cp.deps || !pos;
   if (!cp.deps) { c.append(el("div", "err", T.e_upstream)); return; }
   if (!cp.deps.length) { c.append(el("div", "empty", "–")); nx.append(el("div", "empty", "–")); return; }
-  const spare = d => (new Date(d.exp) - now) / 60000 - need;  // minutes left over once you are there
-  const first = cp.deps.find(d => spare(d) >= 0);
+  const first = pos && cp.deps.find(d => spareOf(stop, d, now) >= 0);
   if (first) {
+    const pt = platformPoint(stop, first.platform) || stop, m = metresTo(pt);
     const row = el("div", "nextbus");
     row.append(badge(first.line, first.category));
     const body = el("div");
     body.append(el("div", "big2", fill(T.cpLeaveBy, { line: first.line, to: short(first.to), t: hm(first.exp) })));
-    const n = Math.floor(spare(first));
+    const n = Math.floor(spareOf(stop, first, now));
     body.append(el("div", "ok", n >= 1 ? fill(T.cpCatch, { n }) : T.cpCatchNow));
-    const meta = el("div", "meta"); meta.append(plat(first.platform, first.platform_changed), el("span", "", `${Math.round(sel.d)} m · ${fill(T.walkTo, { n: need })}`));
-    body.append(meta); row.append(body); nx.append(row);
-  } else nx.append(el("div", "empty", T.cpNoCatch));
+    const meta = el("div", "meta"); meta.append(plat(first.platform, first.platform_changed), el("span", "", `${Math.round(m)} m · ${fill(T.walkTo, { n: walkMin(m) })}`));
+    body.append(meta); row.append(body);
+    row.style.cursor = "pointer"; row.onclick = () => { if (first.platform) { cp.plat = first.platform; cp.last = null; drawCompass(); } };
+    nx.append(row);
+  } else if (pos) nx.append(el("div", "empty", T.cpNoCatch));
   for (const d of cp.deps) {
-    const ok = spare(d) >= 0;
-    const row = el("div", "dep" + (ok ? "" : " gone"));
+    const ok = !pos || spareOf(stop, d, now) >= 0;
+    const row = el("div", "dep" + (ok ? "" : " gone") + (d.platform && d.platform === a.pt.p ? " aim" : ""));
     row.append(badge(d.line, d.category), el("span", "to", short(d.to)));
     const when = el("span", "when"); when.append(el("b", "", hm(d.exp)));
     if (d.delay) { when.append(" "); when.append(el("s", "", hm(d.sched))); }
@@ -915,20 +1012,57 @@ function drawDeps(sel) {
     const sub = el("div", "sub");
     sub.append(plat(d.platform, d.platform_changed), el("span", "", d.in_min ? fill(T.inMin, { n: d.in_min }) : T.now));
     const dl = delayText(d.delay); if (dl) sub.append(dl);
-    sub.append(el("span", ok ? "ok" : "", ok ? "✓" : fill(T.cpMiss, { n: need })));
-    row.append(sub); c.append(row);
+    if (pos) {
+      const m = metresTo(platformPoint(stop, d.platform) || stop);
+      sub.append(el("span", "", `${Math.round(m)} m`));
+      sub.append(el("span", ok ? "ok" : "", ok ? "✓" : fill(T.cpMiss, { n: walkMin(m) })));
+    }
+    row.append(sub);
+    row.onclick = () => { if (d.platform && platformPoint(stop, d.platform)) { cp.plat = d.platform; cp.last = null; drawCompass(); window.scrollTo({ top: 0, behavior: "smooth" }); } };
+    c.append(row);
   }
 }
 
 function useStop(which) {  // a new journey starting (or ending) at the stop shown
-  const s = cp.stops.find(x => x.id === cp.sel); if (!s) return;
-  const pos = cp.pos, walk = pos ? walkMin(distance(pos, s)) : 0;
+  const s = stopById(cp.sel); if (!s) return;
+  const pt = aim(s).pt, walk = cp.pos ? walkMin(distance(cp.pos, pt)) : 0;
   openEditor(null);
   const stop = { id: s.id, name: s.name, lines: [] };
   fillStops(which === "from" ? [stop, null] : [null, stop]);
   if (which === "from") $("edWalk").value = Math.min(60, walk);
   refreshLines();
 }
+
+// ---- a stop chosen by name (even far away): it stays until "✕ Nearby"
+(() => {
+  const input = $("cpSearch"), sugg = $("cpSugg");
+  let debounce;
+  input.placeholder = T.cpSearch;
+  input.oninput = () => {
+    clearTimeout(debounce);
+    const q = input.value.trim();
+    if (q.length < 2) { sugg.hidden = true; return; }
+    debounce = setTimeout(async () => {
+      let list = [];
+      try { list = (await api("api/stops?q=" + encodeURIComponent(q))).stops; } catch {}
+      sugg.textContent = "";
+      for (const s of list) {
+        const b = el("button", "", s.name); b.type = "button";
+        b.onclick = async () => {
+          sugg.hidden = true; input.value = ""; input.blur();
+          try { cp.pinned = await api(`api/platforms?stop=${s.id}`); } catch (e) { $("cpStatus").textContent = T["e_" + e.code] || T.e_net; return; }
+          store.set("cpPinned", cp.pinned);
+          selectStop(cp.pinned.id); drawCompass();
+        };
+        sugg.append(b);
+      }
+      sugg.hidden = !list.length;
+    }, 250);
+  };
+  input.onblur = () => setTimeout(() => { sugg.hidden = true; }, 200);
+  $("cpUnpin").textContent = T.cpUnpin;
+  $("cpUnpin").onclick = () => { cp.pinned = null; store.set("cpPinned", null); cp.sel = null; cp.plat = null; $("cpDepsWrap").hidden = true; $("cpNextWrap").hidden = true; drawCompass(); };
+})();
 
 $("cpStart").textContent = T.cpStart; $("cpStart").onclick = startCompass;
 $("cpModeCompass").textContent = T.cpModeCompass; $("cpModeMeters").textContent = T.cpModeMeters;

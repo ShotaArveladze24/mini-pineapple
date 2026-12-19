@@ -65,26 +65,37 @@ two stops only. **⇄ Return journey** keeps the second stops (swapped).
 
 ## 🧭 Nearby stop (the compass)
 
-**🧭 Nearby stop** at the top finds the closest stops from the phone's location. Tap **📍 Find the closest stop**:
-the phone asks for the location (and, on iPhone, the compass). It then shows:
+**🧭 Nearby stop** at the top guides you on foot to the **platform (quai)** of a stop, not just to the stop: in
+Geneva a stop's platforms can be 200 m apart (Bel-Air has 8, Cornavin 13). Tap **📍 Find the closest stop**: the
+phone asks for the location (and, on iPhone, the compass). It then shows:
 
 - two screens, **🧭 Compass** and **📏 Distance** (the phone remembers the last one):
-  - **Compass**: the arrow points to the stop (hold the phone flat), with the distance and the minutes on foot;
-  - **Distance**: how far you are from the stop in **metres**, in large figures, updated as you walk, with
+  - **Compass**: the arrow points to the platform (hold the phone flat), with the distance and the minutes on foot;
+    without a compass (some phones, computers) the arrow is drawn from north, with N at the top;
+  - **Distance**: how far you are from the platform in **metres**, in large figures, updated as you walk, with
     *▼ n m closer* / *▲ n m farther* and *📍 You are at the stop* within 15 m;
-- minutes on foot are counted as **1 minute every 100 m** (rounded up), everywhere in the compass;
-- **🚌 The next bus you can catch**: the first departure from the stop you reach on foot in time, with the minutes
-  to spare; in the departures below, those you would miss are greyed with the minutes needed;
-- the location's accuracy. Without a compass (some phones, computers) the arrow is drawn
-  from north, with N at the top;
-- the stops around you, nearest first, each with its own small arrow and distance: tap one to point the compass
-  at it;
-- the next 8 departures of the chosen stop, all lines;
-- **Use as departure** / **Use as arrival**: a new journey from (or to) that stop, with the walk filled in (1 min every 100 m).
+- **which platform**: by default 🎯 the platform of **the next bus you can catch** there (so it may not be the
+  nearest one); tap a platform chip, a departure or the next-bus card to be guided to another platform
+  (**↺ next bus** goes back). Each chip shows the platform letter, its distance and the lines leaving from it;
+- minutes on foot are **1 minute every 100 m** (rounded up), to each departure's own platform;
+- **🚌 The next bus you can catch**, and the next 8 departures (all lines) with their platform and distance; those
+  you would miss are greyed with the minutes needed;
+- **Stops around you**, nearest first (by their nearest platform), with their platform letters: tap one;
+- **🔎 Search a stop (even far away)**: choose any stop by name, then its platform; it stays (📌) until
+  **✕ Nearby**, also when you come back later;
+- **Use as departure** / **Use as arrival**: a new journey from (or to) that stop, with the walk filled in.
 
-The location stays on the phone: the Pi asks transport.opendata.ch for the stops around a point rounded to about
-100 m, and only again after you move about 100 m; distance and direction are worked out on the phone. GPS and
-compass stop when you leave the compass.
+### Where the platforms come from
+
+The national stop register (atlas), published every day by opentransportdata.swiss ("Zones and stop places",
+free, no key), lists every platform with its letter, the same letter the live departures give, and its position.
+The Pi downloads it once a day (23 MB, about a minute) and keeps the platforms of TPG and of the Geneva area in
+`~/Webapp_PNC/tpg-journey/platforms.json` (about 1,100 stops, 2,600 platforms, 220 KB); the first download starts
+when the app starts. Until it is there, the compass guides to the stop's position given by transport.opendata.ch.
+
+The location stays on the phone and on the Pi: the stops around you are found on the Pi from that file; distances
+and directions are worked out on the phone. (Without the file yet, the Pi asks transport.opendata.ch for the stops
+around a point rounded to about 100 m.) GPS and compass stop when you leave the compass.
 
 ## What it shows
 
