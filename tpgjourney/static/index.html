@@ -25,9 +25,33 @@
   button { cursor:pointer; }
   button.primary { background:var(--accent); color:var(--accent-ink); border-color:var(--accent); font-weight:650; }
   button.small, .small { font-size:.82rem; padding:5px 9px; border-radius:8px; }
-  .chips { display:flex; gap:6px; overflow-x:auto; padding:8px 0 4px; scrollbar-width:none; }
-  .chips button { white-space:nowrap; border-radius:99px; }
-  .chips button.on { background:var(--ink); color:var(--bg); border-color:var(--ink); }
+  /* top bar: menu, current journey, nearby stop */
+  header.top { position:sticky; top:0; z-index:20; display:grid; grid-template-columns:auto 1fr auto; gap:10px; align-items:center;
+               padding:10px 0 8px; background:var(--bg); }
+  .iconbtn { width:44px; height:44px; padding:0; display:grid; place-items:center; font-size:1.35rem; border-radius:12px; }
+  .ttl { min-width:0; cursor:pointer; }
+  .ttl .app { font-size:.72rem; color:var(--muted); font-weight:700; text-transform:uppercase; letter-spacing:.05em; }
+  .ttl .cur { font-size:1.1rem; font-weight:750; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .cpbtn { display:flex; align-items:center; gap:6px; height:44px; padding:0 12px; border-radius:22px; font-weight:700;
+           background:var(--accent); color:var(--accent-ink); border-color:var(--accent); white-space:nowrap; }
+  .cpbtn.on { background:var(--ink); color:var(--bg); border-color:var(--ink); }
+  .updated { text-align:right; margin:-4px 0 2px; }
+  /* side menu */
+  #drawerBg { position:fixed; inset:0; z-index:40; background:rgba(0,0,0,.4); }
+  #drawer { position:fixed; z-index:41; top:0; bottom:0; left:0; width:min(86vw, 340px); background:var(--card); border-right:1px solid var(--line);
+            box-shadow:4px 0 24px rgba(0,0,0,.2); display:flex; flex-direction:column; padding:12px 12px calc(12px + env(safe-area-inset-bottom)); overflow:auto; }
+  #drawer .dhead { display:flex; justify-content:space-between; align-items:center; margin-bottom:6px; }
+  #drawer .dhead b { font-size:1.05rem; }
+  .jrow { display:grid; grid-template-columns:1fr auto; gap:6px; align-items:center; padding:6px 0; border-top:1px solid var(--line); }
+  .jrow:first-child { border-top:0; }
+  .jrow .pick { text-align:left; border:0; background:none; padding:8px 6px; border-radius:10px; min-width:0; }
+  .jrow .pick .n { font-weight:700; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .jrow .pick .r { font-size:.78rem; color:var(--muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .jrow.on .pick { background:var(--chip); }
+  .jrow.on .pick .n::before { content:"● "; color:var(--accent); }
+  .jrow .ed { width:44px; height:40px; padding:0; }
+  #drawer .grow { flex:1; }
+  #drawer .dbtn { width:100%; text-align:left; margin-top:8px; padding:11px 12px; }
   .card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:12px; margin:8px 0; box-shadow:var(--shadow); }
   .muted { color:var(--muted); }
   .route { font-weight:650; overflow-wrap:anywhere; }
@@ -138,10 +162,12 @@
 </head>
 <body>
 <div class="wrap">
-  <header>
-    <h1><span>🚌 TPG Journey</span><span class="meta" id="updated"></span></h1>
-    <div class="chips" id="journeys"></div>
+  <header class="top">
+    <button class="iconbtn" id="menuBtn" type="button">☰</button>
+    <div class="ttl" id="ttl"><div class="app">🚌 TPG Journey</div><div class="cur" id="curName"></div></div>
+    <button class="cpbtn" id="compassBtn" type="button"></button>
   </header>
+  <div class="meta updated" id="updated"></div>
 
   <main id="view"></main>
 
@@ -173,7 +199,8 @@
 
   <section id="nodesEd" hidden>
     <div class="card">
-      <h2 style="margin-top:0" data-t="nodesTitle"></h2>
+      <h2 style="margin-top:0;font-size:1rem;color:var(--ink);text-transform:none;letter-spacing:0" data-t="settings"></h2>
+      <h2 data-t="nodesTitle"></h2>
       <div class="hint2" data-t="nodesHint"></div>
       <div id="ndList"></div>
       <button class="small" id="ndAdd" type="button"></button>
@@ -224,6 +251,16 @@
   <div class="foot" id="foot"></div>
 </div>
 
+<div id="drawerBg" hidden></div>
+<nav id="drawer" hidden>
+  <div class="dhead"><b data-t="myJourneys"></b><button class="iconbtn" id="drawerClose" type="button">✕</button></div>
+  <div id="jList"></div>
+  <button class="primary dbtn" id="dNew" type="button"></button>
+  <div class="grow"></div>
+  <button class="dbtn" id="dSettings" type="button"></button>
+  <button class="dbtn" id="dCompass" type="button"></button>
+</nav>
+
 <script>
 "use strict";
 const IT = (navigator.language || "it").toLowerCase().startsWith("it");
@@ -241,7 +278,9 @@ const T = IT ? {
   emptyAll: "Crea il tuo primo percorso: partenza, fermate di cambio e arrivo, con le linee che usi.",
   updated: "aggiornato {t}", refresh: "↻", e_upstream: "Il servizio orari non risponde: riprovo tra poco.", e_net: "Il Pi non risponde.",
   e_stops: "Scegli ogni fermata dall'elenco.", e_same_stop: "Due fermate di fila sono uguali.", e_minutes: "Minuti non validi.", e_too_many: "Troppi percorsi salvati.",
-  nodesBtn: "📍 Nodi", nodesTitle: "Nodi di cambio (per tutti i percorsi)",
+  nodesBtn: "📍 Nodi", nodesTitle: "📍 Nodi di cambio (per tutti i percorsi)", menu: "Menu", myJourneys: "🚌 I miei percorsi",
+  settings: "⚙️ Impostazioni", settingsBtn: "⚙️ Impostazioni · nodi di cambio", compassBtn: "🧭 Vicina", noJourney: "Nessun percorso",
+  editOne: "Modifica {name}", editorTitle: "✏️ Modifica", newTitleBar: "＋ Nuovo percorso",
   nodesHint: "Fermate dove potresti cambiare. Ogni percorso le prova, anche due di fila: le usa solo se portano a un collegamento migliore, altrimenti le ignora.",
   node: "Nodo", addNode: "＋ Aggiungi un nodo", jNodes: "Nodi facoltativi", jNodesHint: "Come i nodi comuni, ma solo per questo percorso: usati solo se aiutano.",
   useCommon: "Usa anche i miei nodi comuni ({n})", autoSaved: "🤖 Calcola sempre anche in automatico (pianificatore svizzero, tutte le linee)",
@@ -285,7 +324,9 @@ const T = IT ? {
   emptyAll: "Create your first journey: start, the stops where you change, and destination, with the lines you use.",
   updated: "updated {t}", refresh: "↻", e_upstream: "The timetable service is not answering: trying again shortly.", e_net: "The Pi does not answer.",
   e_stops: "Pick every stop from the list.", e_same_stop: "Two stops in a row are the same.", e_minutes: "Invalid minutes.", e_too_many: "Too many saved journeys.",
-  nodesBtn: "📍 Nodes", nodesTitle: "Change nodes (for all journeys)",
+  nodesBtn: "📍 Nodes", nodesTitle: "📍 Change nodes (for all journeys)", menu: "Menu", myJourneys: "🚌 My journeys",
+  settings: "⚙️ Settings", settingsBtn: "⚙️ Settings · change nodes", compassBtn: "🧭 Nearby", noJourney: "No journey",
+  editOne: "Edit {name}", editorTitle: "✏️ Edit", newTitleBar: "＋ New journey",
   nodesHint: "Stops where you might change. Every journey tries them, two in a row too: they are used only when they lead to a better connection, otherwise ignored.",
   node: "Node", addNode: "＋ Add a node", jNodes: "Optional nodes", jNodesHint: "Like the common nodes, but for this journey only: used only when they help.",
   useCommon: "Also use my common nodes ({n})", autoSaved: "🤖 Always also calculate automatically (Swiss route planner, all lines)",
@@ -345,19 +386,43 @@ function delayText(n) { return n > 0 ? el("span", "late", fill(T.late, { n })) :
 let journeys = [], current = store.get("current", null), timer = null, editing = null, commonNodes = [], autoOnce = false;
 const editorsOpen = () => !$("editor").hidden || !$("nodesEd").hidden || !$("compass").hidden;
 
+// the top bar (what is shown) and the side menu (the saved journeys, each with its own ✏️)
 function renderChips() {
-  const box = $("journeys"); box.textContent = "";
+  const cur = journeys.find(j => j.id === current);
+  $("curName").textContent = !$("compass").hidden ? T.cpTitle.replace(/^🧭\s*/, "")
+    : !$("nodesEd").hidden ? T.settings
+    : !$("editor").hidden ? (editing ? T.editorTitle : T.newTitleBar)
+    : cur ? cur.name : T.noJourney;
+  $("compassBtn").textContent = $("compass").hidden ? T.compassBtn : "✕";
+  $("compassBtn").classList.toggle("on", !$("compass").hidden);
+  const box = $("jList"); box.textContent = "";
   for (const j of journeys) {
-    const b = el("button", j.id === current ? "on" : "", j.name);
-    b.onclick = () => { if (!$("compass").hidden) { stopCompass(); $("view").hidden = false; }
-      if (current !== j.id) autoOnce = false; current = j.id; store.set("current", current); renderChips(); load(); };
-    box.append(b);
+    const row = el("div", "jrow" + (j.id === current ? " on" : ""));
+    const pick = el("button", "pick"); pick.type = "button";
+    pick.append(el("div", "n", j.name), el("div", "r", j.stops.map(s => short(s.name)).join(" → ")));
+    pick.onclick = () => { closeDrawer(); showJourney(j.id); };
+    const ed = el("button", "ed", "✏️"); ed.type = "button"; ed.title = ed.ariaLabel = fill(T.editOne, { name: j.name });
+    ed.onclick = () => { closeDrawer(); current = j.id; store.set("current", current); openEditor(j); };
+    row.append(pick, ed); box.append(row);
   }
-  const add = el("button", "", T.newJ); add.onclick = () => openEditor(null); box.append(add);
-  if (current) { const ed = el("button", "", T.edit); ed.onclick = () => openEditor(journeys.find(j => j.id === current)); box.append(ed); }
-  const nd = el("button", "", T.nodesBtn + (commonNodes.length ? ` (${commonNodes.length})` : "")); nd.onclick = openNodes; box.append(nd);
-  const cp = el("button", $("compass").hidden ? "" : "on", T.compass); cp.onclick = openCompass; box.append(cp);
+  if (!journeys.length) box.append(el("div", "hint2", T.emptyAll));
 }
+
+function showJourney(id) {  // back to a journey's plan, from wherever you are
+  stopCompass(); $("editor").hidden = true; $("nodesEd").hidden = true; $("view").hidden = false;
+  if (current !== id) autoOnce = false;
+  current = id; store.set("current", current); renderChips(); load();
+}
+function openDrawer() { renderChips(); $("drawer").hidden = false; $("drawerBg").hidden = false; }
+function closeDrawer() { $("drawer").hidden = true; $("drawerBg").hidden = true; }
+$("menuBtn").ariaLabel = T.menu; $("menuBtn").onclick = openDrawer;
+$("drawerBg").onclick = closeDrawer; $("drawerClose").onclick = closeDrawer;
+document.addEventListener("keydown", e => { if (e.key === "Escape") closeDrawer(); });
+$("dNew").textContent = T.newJ; $("dNew").onclick = () => { closeDrawer(); openEditor(null); };
+$("dSettings").textContent = T.settingsBtn; $("dSettings").onclick = () => { closeDrawer(); openNodes(); };
+$("dCompass").textContent = T.compass; $("dCompass").onclick = () => { closeDrawer(); openCompass(); };
+$("compassBtn").onclick = () => { if ($("compass").hidden) openCompass(); else closeCompass(); };
+$("ttl").onclick = () => { if (current) showJourney(current); };
 
 async function loadJourneys() {
   try { const r = await api("api/journeys"); journeys = r.journeys; commonNodes = r.nodes || []; } catch (e) { $("view").textContent = T["e_" + e.code] || T.e_net; return; }
@@ -671,6 +736,7 @@ function openEditor(j) {
   editing = j ? j.id : null;
   clearTimeout(timer);
   $("view").hidden = true; $("editor").hidden = false; $("edErr").hidden = true;
+  renderChips(); window.scrollTo(0, 0);
   $("edTitle").textContent = j ? T.editTitle : T.newTitle;
   $("edName").value = j ? j.name : "";
   $("edWalk").value = j ? j.walk : 0;
@@ -701,7 +767,7 @@ function setEditorNodes(nodes, common, auto) {
   refreshNodeLines();
 }
 
-function closeEditor() { $("editor").hidden = true; $("nodesEd").hidden = true; $("view").hidden = false; load(); }
+function closeEditor() { $("editor").hidden = true; $("nodesEd").hidden = true; $("view").hidden = false; renderChips(); load(); }
 
 function editorJourney() {
   return { name: $("edName").value.trim(), walk: +$("edWalk").value || 0, transfer: $("edTransfer").value === "" ? 2 : +$("edTransfer").value,
@@ -749,6 +815,7 @@ $("edReverse").onclick = () => {
 function openNodes() {
   clearTimeout(timer); stopCompass();
   $("view").hidden = true; $("editor").hidden = true; $("nodesEd").hidden = false; $("ndErr").hidden = true;
+  renderChips(); window.scrollTo(0, 0);
   const list = $("ndList"); list.textContent = "";
   commonNodes.forEach(n => list.append(stopField("node", n, true)));
   if (!commonNodes.length) list.append(stopField("node", null, true));

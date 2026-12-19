@@ -6,7 +6,7 @@ own journeys and works out the best connection.
 ## A journey
 
 A journey is the stop where you start, the stops where you change (0 to 3) and where you go, for example
-*Cornavin → Bel-Air → Plainpalais*. Make one with **＋ New journey**:
+*Cornavin → Bel-Air → Plainpalais*. Make one with **☰ → ＋ New journey**:
 
 - Search each stop by name and pick it from the list.
 - Under each stop, the page lists the lines that leave it **towards the next stop of the journey, or towards a
@@ -21,7 +21,7 @@ A journey is the stop where you start, the stops where you change (0 to 3) and w
 A change node is a stop where changing **might** help. Unlike the stops of a journey, a node is never required:
 the planner tries it and uses it only when a way through it is better; otherwise it is ignored.
 
-- **📍 Nodes** (at the top): your common nodes, up to 8, tried on **all** your journeys. Under each one you can
+- **☰ → ⚙️ Settings · change nodes**: your common nodes, up to 8, tried on **all** your journeys. Under each one you can
   choose the lines you take there (none chosen = all).
 - **Optional nodes** in a journey: up to 6 more, for that journey only. **Also use my common nodes** (on by
   default) turns the common ones off for that journey.
@@ -45,8 +45,13 @@ to leave.
 
 When the best option is 🤖, the page compares it with the best of your own ways ("With your lines: …").
 
-Each person has their own journeys (up to 30). The chips at the top switch between them, and **✏️ Edit** changes or
-deletes the one shown.
+Each person has their own journeys (up to 30). The top bar has three parts:
+
+- **☰** (left) opens the menu: your saved journeys (tap one to see it; the one shown has a ●), each with its own
+  **✏️** to change or delete it, **＋ New journey**, and at the bottom **⚙️ Settings · change nodes** and
+  **🧭 Nearby stop**;
+- in the middle, the name of the journey shown (tap it to come back to it from the editor, settings or compass);
+- **🧭 Nearby** (right, always there): opens the compass; **✕** in its place closes it.
 
 ## A second departure or arrival stop
 
@@ -65,7 +70,7 @@ two stops only. **⇄ Return journey** keeps the second stops (swapped).
 
 ## 🧭 Nearby stop (the compass)
 
-**🧭 Nearby stop** at the top guides you on foot to the **platform (quai)** of a stop, not just to the stop: in
+**🧭 Nearby** (top right) guides you on foot to the **platform (quai)** of a stop, not just to the stop: in
 Geneva a stop's platforms can be 200 m apart (Bel-Air has 8, Cornavin 13). Tap **📍 Find the closest stop**: the
 phone asks for the location (and, on iPhone, the compass). It then shows:
 
