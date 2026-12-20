@@ -18,6 +18,22 @@ main() {  # in a function, so bash reads the whole script before "git merge" may
   say() { echo "$(date '+%F %T') $*" >> "$log"; }
   say_once() { tail -n 1 "$log" 2>/dev/null | grep -qF -- "$*" || say "$*"; }  # a waiting problem: logged once
 
+  # one-time tasks (deploy/autoupdate/tasks/*.sh, e.g. uninstalling an app): each runs once on this Pi
+  run_tasks() {
+    local done_file task id
+    done_file="$(dirname "$repo")/.autoupdate-tasks-done"
+    touch "$done_file"
+    for task in "$repo"/deploy/autoupdate/tasks/*.sh; do
+      [ -f "$task" ] || continue
+      id="$(basename "$task" .sh)"
+      grep -qxF "$id" "$done_file" && continue
+      if timeout 900 bash "$task" >>"$log" 2>&1; then say "task done: $id"
+      else say "TASK FAILED: $id (bash $task)"; fi
+      echo "$id" >> "$done_file"   # done or failed: not tried again (the log says which)
+    done
+  }
+  run_tasks
+
   branch="$(git rev-parse --abbrev-ref HEAD)"
   git fetch -q origin "$branch" 2>>"$log" || { say_once "GitHub not reachable: trying again later"; return 0; }
   before="$(git rev-parse HEAD)"; after="$(git rev-parse "origin/$branch")"
@@ -72,9 +88,10 @@ main() {  # in a function, so bash reads the whole script before "git merge" may
   fi
   # setups that need a person (sudo, Docker, big downloads): only said in the log
   local manual
-  manual="$(grep -E '^deploy/(install\.sh|mini-pineapple\.service|hub-install\.sh|pineapple-hub\.service|(babybuddy|deutschpath|edgeever|gameanything|ohlcpattern|pomodoro|wger|worldmonitor)/)' <<<"$changed" \
+  manual="$(grep -E '^deploy/(install\.sh|mini-pineapple\.service|hub-install\.sh|pineapple-hub\.service|(babybuddy|deutschpath|edgeever|ohlcpattern|pomodoro|wger|worldmonitor)/)' <<<"$changed" \
             | sed -E 's#^deploy/([^/]+)/.*#\1#; s#^deploy/##' | sort -u | tr '\n' ' ')"
   [ -n "$manual" ] && say "TO DO BY HAND (setup changed): $manual— see the docs of each"
+  run_tasks
   return 0
 }
 

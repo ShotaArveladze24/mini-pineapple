@@ -584,10 +584,6 @@ LATER_APPS = [
     # Third-party app (github.com/koala73/worldmonitor) in Docker, without a bot: deploy/worldmonitor/install.sh
     ("worldmonitor", "World Monitor", "🌍", N_("Live world map: conflicts, disasters, shipping, markets and news"),
      "http://127.0.0.1:8004", "worldmonitor", "user:worldmonitor", "TELEGRAM_BOT_TOKEN", "knowledge", 1),
-    # Third-party games (github.com/HKUDS/Game-Anything, MIT), static files: deploy/gameanything/install.sh.
-    # serve.py puts its own 🍍 Hub bar above every game, so no floating button
-    ("gameanything", "Game-Anything", "🎮", N_("Learn by playing: 16 short games on science, music, law and more"),
-     "http://127.0.0.1:8005", "game-anything", "user:game-anything", "TELEGRAM_BOT_TOKEN", "other", 0),
     # Our fork of github.com/tempusoneps/ohlcpattern (MIT) with a web app (Yahoo Finance, watchlists):
     # deploy/ohlcpattern/install.sh. webapp/serve.py has its own 🍍 Hub bar, so no floating button
     ("ohlcpattern", "OHLC Patterns", "🕯", N_("Find candlestick patterns in price charts (OHLC data)"),
@@ -638,6 +634,25 @@ ENV_ID_KEYS = {
     "pnc": ("TASKBOT_ALLOWED_USERS",),
     "trending": ("OWNER_TELEGRAM_ID",),
 }
+
+
+# Apps taken out of the hub: their button (and who could open it) is removed once, at the next start.
+# The app itself is uninstalled on the Pi by deploy/autoupdate/tasks/ (or by hand, see its docs).
+RETIRED_APPS = {"gameanything": "Game-Anything"}
+
+
+def retire_apps() -> None:
+    with db() as conn:
+        for slug, name in RETIRED_APPS.items():
+            if get_setting(conn, f"retired:{slug}"):
+                continue
+            set_setting(conn, f"retired:{slug}", "1")
+            set_setting(conn, f"registered:{slug}", "1")  # never registered again
+            if get_app(conn, slug):
+                conn.execute("DELETE FROM grants WHERE app_slug = ?", (slug,))
+                conn.execute("DELETE FROM apps WHERE slug = ?", (slug,))
+                log_activity(conn, "hub", f"Removed app {name} (retired)")
+            delete_icon(slug)
 
 
 def register_later_apps() -> None:

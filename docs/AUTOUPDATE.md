@@ -32,6 +32,9 @@ An app that is not installed on this Pi is left alone. Nothing new on GitHub: no
 It never overwrites work done on the Pi: with files changed by hand or commits not on GitHub, it stops and logs
 **NOT UPDATED** (once) until that is sorted out (`git status` in the repository folder).
 
+**One-time tasks**: a script in `deploy/autoupdate/tasks/` (for example uninstalling an app) runs once on the Pi,
+at the next check; `~/Webapp_PNC/.autoupdate-tasks-done` lists those done, and the log says how each went.
+
 Apps kept in other repositories (the wger, OHLC Patterns and tgtg forks, EdgeEver, …) are not updated by it.
 
 ## Check

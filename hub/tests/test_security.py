@@ -199,9 +199,29 @@ def test_relocate_moved_apps():
     assert omega["folder"] == str(DATA / "omega")  # nowhere to go: left alone
 
 
+def test_retire_apps():
+    with core.db() as conn:
+        conn.execute("INSERT INTO apps (slug, name, upstream, secret) VALUES ('gameanything', 'Game-Anything', 'http://127.0.0.1:8005', 's9')")
+        uid = conn.execute("SELECT id FROM users LIMIT 1").fetchone()
+        if uid:
+            conn.execute("INSERT OR IGNORE INTO grants (user_id, app_slug) VALUES (?, 'gameanything')", (uid[0],))
+    core.icon_path("gameanything").parent.mkdir(parents=True, exist_ok=True)
+    core.icon_path("gameanything").write_bytes(b"png")
+    core.retire_apps()
+    with core.db() as conn:
+        assert core.get_app(conn, "gameanything") is None
+        assert conn.execute("SELECT COUNT(*) FROM grants WHERE app_slug = 'gameanything'").fetchone()[0] == 0
+        assert core.get_setting(conn, "registered:gameanything")   # never registered again
+        assert core.get_app(conn, "alpha") is not None              # the others stay
+    assert not core.icon_path("gameanything").exists()
+    core.retire_apps()                                             # once only, harmless again
+    assert all(a[0] != "gameanything" for a in core.LATER_APPS)
+
+
 if __name__ == "__main__":
     test_sessions()
     test_fetch_metadata_and_headers()
     test_private_files()
     test_relocate_moved_apps()
+    test_retire_apps()
     print("ALL OK")

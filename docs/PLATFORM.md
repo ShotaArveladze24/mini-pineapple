@@ -9,7 +9,6 @@ phone ──https──▶ Tailscale Funnel ──▶ Hub 127.0.0.1:8100 ──�
                                       Admin menu          ──▶ PNC Organizer  127.0.0.1:8002
                                                           ──▶ GitHub Trending 127.0.0.1:8003
                                                           ──▶ World Monitor  127.0.0.1:8004 (Docker)
-                                                          ──▶ Game-Anything  127.0.0.1:8005 (static games)
                                                           ──▶ OHLC Patterns  127.0.0.1:8006 (Yahoo Finance, watchlists)
                                                           ──▶ DeutschPath    127.0.0.1:8007 (FastAPI + Next.js)
                                                           ──▶ Fitness Coach  127.0.0.1:8008 (wger in Docker)
@@ -31,7 +30,7 @@ phone ──https──▶ Tailscale Funnel ──▶ Hub 127.0.0.1:8100 ──�
   people can use different apps at the same time.
 - **The apps page is a 3 × 3 grid**: up to 6 apps, then a row of three folders (`/hub/folder/<name>`):
   **🧰 Tools** (PNC Organizer, DocScan, PomodoroClock, YT Audio, TPG Journey and, for the Admin, the **Admin menu**), **📚 Knowledge** (GitHub Trending,
-  World Monitor, OHLC Patterns, DeutschPath, Note_Taker) and **📁 Other** (Game-Anything, Fitness Coach, TGTG History, and any app beyond the first 6).
+  World Monitor, OHLC Patterns, DeutschPath, Note_Taker) and **📁 Other** (Fitness Coach, TGTG History, and any app beyond the first 6).
   Each app's place is "Where on the apps page" in Admin → Apps & bots. `/hub/other` still leads to Other.
 - **No service workers.** All the apps share one address, so a service worker installed by one app (World
   Monitor and EdgeEver ship one, for the whole address) would sit in front of every app's pages and keep copies of
@@ -136,7 +135,7 @@ the people the bots already allow, for the apps they already use:
   `TELEGRAM_ALLOWED_CHAT_IDS`;
 - the diet bot: `OWNER_TELEGRAM_ID` and `EXTRA_TELEGRAM_IDS`.
 
-Apps added to the hub later (`LATER_APPS` in `hub/core.py`: PNC Organizer, GitHub Trending, World Monitor, Game-Anything, OHLC Patterns, DeutschPath, Fitness Coach, Baby Buddy, DocScan, PomodoroClock, Note_Taker, TGTG History, YT Audio, TPG Journey) are
+Apps added to the hub later (`LATER_APPS` in `hub/core.py`: PNC Organizer, GitHub Trending, World Monitor, OHLC Patterns, DeutschPath, Fitness Coach, Baby Buddy, DocScan, PomodoroClock, Note_Taker, TGTG History, YT Audio, TPG Journey) are
 registered once, at the first start after their folder appears next to the hub, with a new link
 key in their `.env` and access for the people their bot's `.env` already allows. An app the Admin
 deletes is not added back.
@@ -170,8 +169,8 @@ An app only has to:
    (`hub_access.py`) do this.
 
 A third-party app that cannot check `X-Hub-Secret` can still sit behind the hub if it listens on
-`127.0.0.1` only, so nothing but the hub reaches it: World Monitor and Game-Anything do this
-(see [WORLDMONITOR.md](WORLDMONITOR.md) and [GAMEANYTHING.md](GAMEANYTHING.md)). OHLC Patterns and DeutschPath sit
+`127.0.0.1` only, so nothing but the hub reaches it: World Monitor does this
+(see [WORLDMONITOR.md](WORLDMONITOR.md)). OHLC Patterns and DeutschPath sit
 behind a small front server of ours that checks `X-Hub-Secret` and shows its own 🍍 Hub bar
 (see [OHLCPATTERN.md](OHLCPATTERN.md) and [DEUTSCHPATH.md](DEUTSCHPATH.md)). Tick the floating 🍍 Hub button for them:
 the hub adds it, in the bottom-left corner, to every page it forwards. Fitness Coach (our wger fork) checks

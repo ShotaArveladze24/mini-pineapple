@@ -15,7 +15,7 @@ DeutschPath is made for one person on their own computer. `deploy/deutschpath/in
 
 - **One address.** The frontend is built with `NEXT_PUBLIC_API_URL=/dpapi`; `serve.py` sends `/dpapi/…` to the
   backend and everything else to the frontend.
-- **🍍 Hub bar.** A page opened in the browser comes in a frame under a slim top bar with 🍍 Hub, like Game-Anything;
+- **🍍 Hub bar.** A page opened in the browser comes in a frame under a slim top bar with 🍍 Hub, like OHLC Patterns;
   the address bar follows the page shown in the frame. The hub's floating button is off.
 - **One profile per person.** The frontend is built with `NEXT_PUBLIC_USER_ID=__HUBUSER__`; `serve.py` replaces that
   word, in what the browser sends, with `hub-<Telegram ID>` (the hub's `X-Hub-User`), so each person has their own
