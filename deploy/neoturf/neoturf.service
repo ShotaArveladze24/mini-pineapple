@@ -1,0 +1,12 @@
+# NeoTurf Scotland (mini-pineapple neoturf/), behind Pineapple Hub on 127.0.0.1:8016.
+# Installed by deploy/neoturf/install.sh (__DIR__ and __CODE__ are filled in there).
+[Unit]
+Description=NeoTurf Scotland ROM patcher page (behind Pineapple Hub)
+
+[Service]
+ExecStart=/usr/bin/python3 __CODE__/serve.py __DIR__ 8016
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=default.target

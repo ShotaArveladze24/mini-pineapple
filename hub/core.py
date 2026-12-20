@@ -625,6 +625,11 @@ LATER_APPS = [
     # through them (transport.opendata.ch): deploy/tpgjourney/install.sh. No Hub button of its own: floating button
     ("tpgjourney", "TPG Journey", "🚌", N_("Geneva buses and trams: next departures on your journeys, and the best connection"),
      "http://127.0.0.1:8015", "tpg-journey", "user:tpg-journey", "TELEGRAM_BOT_TOKEN", "tools", 1),
+    # Ours: neoturf/ in this repo. Patches your own Neo Turf Masters ROMs in the browser with the Scotland course of
+    # github.com/dericmiller/NeoTurfScotland (the Pi downloads its patches, no ROMs): deploy/neoturf/install.sh.
+    # In the Other folder. No Hub button of its own: floating button
+    ("neoturf", "NeoTurf Scotland", "⛳", N_("Neo Turf Masters: add the Scotland course to your own ROMs (MAME, Pocket, MiSTer)"),
+     "http://127.0.0.1:8016", "neoturf-scotland", "user:neoturf", "TELEGRAM_BOT_TOKEN", "other", 1),
 ]
 
 # Settings in each app's .env that list who its bot allowed before the hub (shown in Admin → Access)

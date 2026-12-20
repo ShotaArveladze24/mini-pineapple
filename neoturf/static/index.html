@@ -1,0 +1,380 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NeoTurf Scotland</title>
+<link rel="icon" href="favicon.ico">
+<style>
+  :root { --bg:#f3f6f1; --card:#fff; --ink:#1d2a1f; --mute:#5e6b60; --line:#d7dfd5; --ok:#2e7d32; --bad:#c62828;
+          --warn:#a66a00; --acc:#2e6b3a; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#141a15; --card:#1d241e; --ink:#e6ede6; --mute:#9aa89c; --line:#2f3a31; --ok:#7bc47f; --bad:#ef7a7a;
+            --warn:#e0b050; --acc:#7bc47f; }
+  }
+  * { box-sizing:border-box; }
+  [hidden] { display:none !important; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:16px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  main { max-width:720px; margin:0 auto; padding:16px 14px 90px; }
+  h1 { font-size:1.35rem; margin:4px 0 2px; }
+  .sub { color:var(--mute); margin:0 0 14px; font-size:.93rem; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:14px; margin:12px 0; }
+  .card h2 { font-size:1.02rem; margin:0 0 8px; }
+  .drop { display:block; border:2px dashed var(--line); border-radius:12px; padding:22px 12px; text-align:center; cursor:pointer; }
+  .drop.over { border-color:var(--acc); }
+  .drop input { display:none; }
+  button, .btn { font:inherit; border:0; border-radius:10px; padding:11px 16px; background:var(--acc); color:#fff;
+                 cursor:pointer; text-decoration:none; display:inline-block; }
+  @media (prefers-color-scheme: dark) { button, .btn { color:#102012; } }
+  button:disabled { opacity:.45; cursor:default; }
+  button.ghost { background:transparent; color:var(--acc); border:1px solid var(--line); }
+  table { width:100%; border-collapse:collapse; font-size:.92rem; }
+  td { padding:5px 4px; border-top:1px solid var(--line); vertical-align:top; }
+  td.st { width:1.6em; text-align:center; }
+  code { font-family:ui-monospace, Menlo, Consolas, monospace; font-size:.88em; }
+  .ok { color:var(--ok); } .bad { color:var(--bad); } .warn { color:var(--warn); } .mute { color:var(--mute); }
+  .tabs { display:flex; gap:6px; margin-bottom:10px; flex-wrap:wrap; }
+  .tabs button { padding:7px 12px; background:transparent; color:var(--ink); border:1px solid var(--line); }
+  .tabs button.on { background:var(--acc); color:#fff; border-color:var(--acc); }
+  @media (prefers-color-scheme: dark) { .tabs button.on { color:#102012; } }
+  #msg { white-space:pre-line; }
+  details summary { cursor:pointer; color:var(--mute); }
+  ol, ul { padding-left:1.25em; margin:6px 0; }
+  .row { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
+</style>
+</head>
+<body>
+<main>
+  <h1>⛳ NeoTurf Scotland</h1>
+  <p class="sub" id="sub"></p>
+
+  <div class="card">
+    <h2 id="h1"></h2>
+    <div class="tabs" id="tabs"></div>
+    <label class="drop" id="drop">
+      <input type="file" id="pick" multiple>
+      <div id="dropText"></div>
+    </label>
+    <p class="mute" id="privacy" style="font-size:.85rem;margin:8px 0 0"></p>
+  </div>
+
+  <div class="card">
+    <h2 id="h2"></h2>
+    <table id="files"></table>
+    <p id="msg"></p>
+    <div class="row">
+      <button id="go" disabled></button>
+      <a class="btn" id="dl" hidden></a>
+      <button class="ghost" id="reset" hidden></button>
+    </div>
+  </div>
+
+  <div class="card">
+    <details>
+      <summary id="howT"></summary>
+      <div id="how"></div>
+    </details>
+  </div>
+</main>
+<script>
+"use strict";
+const IT = (navigator.language || "it").toLowerCase().startsWith("it");
+if (!IT) document.documentElement.lang = "en";
+const T = IT ? {
+  sub: "Il percorso Scotland della versione Neo Geo CD di Neo Turf Masters, nella versione MVS/AES (arcade), al posto del percorso Australia. Patch di dericmiller/NeoTurfScotland.",
+  h1: "1 · Scegli i tuoi file ROM originali",
+  drop: "Tocca per scegliere i file, oppure trascinali qui.<br><b>turfmast.zip</b> va bene così com'è, oppure i singoli file.",
+  privacy: "I file restano sul tuo telefono o PC: la patch viene applicata qui nel browser, niente viene caricato sul Raspberry. Servono copie legittime del gioco: questa pagina non le fornisce.",
+  h2: "2 · File trovati",
+  go: "Applica la patch", reset: "Ricomincia",
+  need: "Mancano dei file", none: "Nessun file scelto.",
+  found: "trovato", missing: "mancante", patched: "già con la patch", same: "non cambia",
+  reading: n => `Leggo ${n}…`, checking: "Controllo i file…",
+  ignored: n => `${n} file non riconosciuti (non fanno parte del set, o sono di un'altra versione): ignorati.`,
+  already: "Questi file hanno già la patch Scotland.",
+  working: "Applico la patch…", fetchFail: "Impossibile scaricare le patch dal Raspberry: riprova.",
+  badOut: f => `Il risultato di ${f} non corrisponde a quello atteso: niente da scaricare.`,
+  done: n => `Fatto: ${n} file con la patch, tutti controllati (SHA-1).`,
+  dl: z => `⬇️ Scarica ${z}`, zipErr: f => `Non riesco a leggere ${f} (zip non supportato o danneggiato).`,
+  noCrypto: "Questo browser non può controllare i file (serve HTTPS e un browser recente).",
+  howT: "Come usarlo",
+  how: `<ol>
+<li>Scegli il tipo: <b>MAME</b> (MAME e programmi che usano i suoi ROM, es. FinalBurn Neo) oppure <b>Analogue Pocket / MiSTer</b>.</li>
+<li>Scegli i file del gioco originale: per MAME <code>turfmast.zip</code> (o i 9 file <code>200-…</code>), per Pocket/MiSTer i 6 file <code>crom0</code>, <code>fpga</code>, <code>m1rom</code>, <code>prom</code>, <code>srom</code>, <code>vroma0</code>. I file vengono riconosciuti dal contenuto (SHA-1), non dal nome.</li>
+<li><b>Applica la patch</b>, poi scarica lo zip.</li>
+<li>MAME: metti <code>turfmast.zip</code> nella cartella <code>roms</code> (al posto dell'originale: tienine una copia) e avvia con <code>mame turfmast</code> dal terminale. MAME avvisa che i ROM sono modificati: va bene così. Il percorso Scotland è al posto dell'Australia.</li>
+<li>Pocket/MiSTer: estrai lo zip e metti i file dove il tuo core cerca i file di Neo Turf Masters.</li>
+</ol>
+<p class="mute">Il Neo Geo richiede anche il BIOS (<code>neogeo.zip</code>), che non viene modificato.</p>`,
+} : {
+  sub: "The Scotland course of the Neo Geo CD version of Neo Turf Masters, in the MVS/AES (arcade) version, in place of the Australia course. Patches by dericmiller/NeoTurfScotland.",
+  h1: "1 · Choose your original ROM files",
+  drop: "Tap to choose the files, or drop them here.<br><b>turfmast.zip</b> works as it is, or the single files.",
+  privacy: "The files stay on your phone or PC: the patch is applied here in the browser, nothing is uploaded to the Raspberry. You need legitimate copies of the game: this page does not provide them.",
+  h2: "2 · Files found",
+  go: "Apply the patch", reset: "Start again",
+  need: "Some files are missing", none: "No files chosen.",
+  found: "found", missing: "missing", patched: "already patched", same: "unchanged",
+  reading: n => `Reading ${n}…`, checking: "Checking the files…",
+  ignored: n => `${n} files not recognised (not part of the set, or another version): ignored.`,
+  already: "These files already have the Scotland patch.",
+  working: "Applying the patch…", fetchFail: "Could not download the patches from the Raspberry: try again.",
+  badOut: f => `The result for ${f} is not the expected one: nothing to download.`,
+  done: n => `Done: ${n} files patched, all checked (SHA-1).`,
+  dl: z => `⬇️ Download ${z}`, zipErr: f => `Cannot read ${f} (unsupported or damaged zip).`,
+  noCrypto: "This browser cannot check the files (HTTPS and a recent browser are needed).",
+  howT: "How to use it",
+  how: `<ol>
+<li>Choose the kind: <b>MAME</b> (MAME and programs using its ROMs, e.g. FinalBurn Neo) or <b>Analogue Pocket / MiSTer</b>.</li>
+<li>Choose the original game files: for MAME <code>turfmast.zip</code> (or the 9 <code>200-…</code> files), for Pocket/MiSTer the 6 files <code>crom0</code>, <code>fpga</code>, <code>m1rom</code>, <code>prom</code>, <code>srom</code>, <code>vroma0</code>. Files are recognised by their content (SHA-1), not their name.</li>
+<li><b>Apply the patch</b>, then download the zip.</li>
+<li>MAME: put <code>turfmast.zip</code> in the <code>roms</code> folder (in place of the original: keep a copy) and start it with <code>mame turfmast</code> from a terminal. MAME warns that the ROMs are modified: that is expected. The Scotland course is in place of Australia.</li>
+<li>Pocket/MiSTer: unzip it and put the files where your core looks for Neo Turf Masters.</li>
+</ol>
+<p class="mute">The Neo Geo also needs its BIOS (<code>neogeo.zip</code>), which is not changed.</p>`,
+};
+
+// The sets of github.com/dericmiller/NeoTurfScotland (README): original SHA-1, patch, SHA-1 after the patch
+const SETS = window.NTS_TEST_SETS || {
+  mame: { label: "MAME", dir: "MAME", zip: "turfmast.zip", files: [
+    { name: "200-c1.c1", src: "148eb747f2f4d8e921eb0411c88a636022ceab80", patch: "200-c1.ips", out: "cc886b2e07f2a6118928ecea446f4fb6690a28ce" },
+    { name: "200-c2.c2", src: "d6c7afe035411f3eacdf6868d36f91572dd593e0", patch: "200-c2.ips", out: "d36926328405447ae8d93b4b4ac84215a1cd145f" },
+    { name: "200-m1.m1", src: "7bded797f3b80fd00bcbe451ac0abe6646b19a14", patch: "200-m1.ips", out: "f8f6082366f5214c140c7435d45e62ea4c0502e5" },
+    { name: "200-p1.p1", src: "e7ef87e1de21d2bb17ef17bb08657e92363f0e9a", patch: "200-p1.ips", out: "5855f6b7d267fa4294824837eb2ad8bc6a31cc2f" },
+    { name: "200-s1.s1", src: "ae1a0b5450869d61b2bb23671c744d3dda8769c4" },
+    { name: "200-v1.v1", src: "ddfee09328632e598fd51537b3ae8593219b2111" },
+    { name: "200-v2.v2", src: "2f1c053040e9d50a6d45fd7bea1b96742bae694f", patch: "200-v2.ips", out: "db7c504c00503ed715e6c19d432f61d26128eebc" },
+    { name: "200-v3.v3", src: "e229bc0ea82a371d6ee8fd9fe442b0fd141d0a71" },
+    { name: "200-v4.v4", src: "d55e0f542d928a9a851133ff26763c8236cbbd4d", patch: "200-v4.ips", out: "438068d321c2ddee871f4bbf5aa07041320a05b6" },
+  ]},
+  ap: { label: "Analogue Pocket / MiSTer", dir: "AP", zip: "turfmast-scotland.zip", files: [
+    { name: "crom0", src: "4b887a6d9cc1bf936042c38cca380e6a3421ce4f", patch: "crom0.ips", out: "959656548263d6ce985c818bd9ba64bef7e7cee6" },
+    { name: "fpga", src: "17ba0791499db908433b80f37c5fbc89b870084b" },
+    { name: "m1rom", src: "7bded797f3b80fd00bcbe451ac0abe6646b19a14", patch: "m1rom.ips", out: "f8f6082366f5214c140c7435d45e62ea4c0502e5" },
+    { name: "prom", src: "6a26554135134f7fcb95d4668ede985eb0869581", patch: "prom.ips", out: "731032ff4519a2803cd4de7af07f5a68d957c227" },
+    { name: "srom", src: "ae1a0b5450869d61b2bb23671c744d3dda8769c4" },
+    { name: "vroma0", src: "83c275971ab05268c90724418a6b150a4effb443", patch: "vroma0.ips", out: "e8c76ee6a5bb3d4af06fd6c44845c405f2003d50" },
+  ]},
+};
+
+// ---------- bytes: SHA-1, CRC-32, IPS, zip ----------
+async function sha1(bytes) {
+  const d = new Uint8Array(await crypto.subtle.digest("SHA-1", bytes));
+  return Array.from(d, b => b.toString(16).padStart(2, "0")).join("");
+}
+
+const CRC_TABLE = (() => {
+  const t = new Uint32Array(256);
+  for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; }
+  return t;
+})();
+function crc32(bytes) {
+  let c = 0xFFFFFFFF;
+  for (let i = 0; i < bytes.length; i++) c = CRC_TABLE[(c ^ bytes[i]) & 0xFF] ^ (c >>> 8);
+  return (c ^ 0xFFFFFFFF) >>> 0;
+}
+
+// IPS: "PATCH", then records (3-byte offset, 2-byte size, data; size 0 = RLE: 2-byte count, 1 byte), "EOF",
+// and an optional 3-byte size to truncate to
+function applyIps(src, ips) {
+  const txt = (p, n) => String.fromCharCode(...ips.subarray(p, p + n));
+  if (ips.length < 8 || txt(0, 5) !== "PATCH") throw new Error("not an IPS patch");
+  let out = new Uint8Array(src), size = src.length, p = 5;
+  const grow = end => {
+    if (end > out.length) { const n = new Uint8Array(Math.max(end, out.length * 2)); n.set(out.subarray(0, size)); out = n; }
+    if (end > size) size = end;
+  };
+  for (;;) {
+    if (p + 3 > ips.length) throw new Error("IPS patch cut short");
+    if (txt(p, 3) === "EOF") {
+      p += 3;
+      if (p + 3 <= ips.length) size = (ips[p] << 16) | (ips[p + 1] << 8) | ips[p + 2];
+      break;
+    }
+    if (p + 5 > ips.length) throw new Error("IPS patch cut short");
+    const off = (ips[p] << 16) | (ips[p + 1] << 8) | ips[p + 2], len = (ips[p + 3] << 8) | ips[p + 4];
+    p += 5;
+    if (len) {
+      if (p + len > ips.length) throw new Error("IPS patch cut short");
+      grow(off + len); out.set(ips.subarray(p, p + len), off); p += len;
+    } else {
+      if (p + 3 > ips.length) throw new Error("IPS patch cut short");
+      const n = (ips[p] << 8) | ips[p + 1], v = ips[p + 2];
+      grow(off + n); out.fill(v, off, off + n); p += 3;
+    }
+  }
+  return out.slice(0, size);
+}
+
+async function pipe(bytes, stream) {
+  const r = new Blob([bytes]).stream().pipeThrough(stream);
+  return new Uint8Array(await new Response(r).arrayBuffer());
+}
+
+// Reads a zip (central directory; stored or deflated entries) → [{name, bytes}]
+async function readZip(buf) {
+  const v = new DataView(buf.buffer, buf.byteOffset, buf.byteLength);
+  let e = -1;
+  for (let i = buf.length - 22; i >= Math.max(0, buf.length - 65557); i--) if (v.getUint32(i, true) === 0x06054b50) { e = i; break; }
+  if (e < 0) throw new Error("no zip directory");
+  const count = v.getUint16(e + 10, true);
+  let p = v.getUint32(e + 16, true);
+  const out = [], dec = new TextDecoder();
+  for (let k = 0; k < count; k++) {
+    if (v.getUint32(p, true) !== 0x02014b50) throw new Error("bad zip directory");
+    const method = v.getUint16(p + 10, true), csize = v.getUint32(p + 20, true);
+    const nlen = v.getUint16(p + 28, true), xlen = v.getUint16(p + 30, true), clen = v.getUint16(p + 32, true);
+    const local = v.getUint32(p + 42, true), name = dec.decode(buf.subarray(p + 46, p + 46 + nlen));
+    p += 46 + nlen + xlen + clen;
+    if (name.endsWith("/")) continue;
+    if (v.getUint32(local, true) !== 0x04034b50) throw new Error("bad zip entry");
+    const start = local + 30 + v.getUint16(local + 26, true) + v.getUint16(local + 28, true);
+    const data = buf.subarray(start, start + csize);
+    if (method === 0) out.push({ name, bytes: data.slice() });
+    else if (method === 8) out.push({ name, bytes: await pipe(data, new DecompressionStream("deflate-raw")) });
+    else throw new Error("zip method " + method);
+  }
+  return out;
+}
+
+// Writes a zip of [{name, bytes}]: deflated when the browser can, stored otherwise
+async function makeZip(files) {
+  const enc = new TextEncoder(), parts = [], dir = [];
+  let off = 0, canDeflate = typeof CompressionStream === "function";
+  for (const f of files) {
+    const name = enc.encode(f.name), crc = crc32(f.bytes);
+    let data = f.bytes, method = 0;
+    if (canDeflate) {
+      try { const z = await pipe(f.bytes, new CompressionStream("deflate-raw")); if (z.length < data.length) { data = z; method = 8; } }
+      catch (_) { canDeflate = false; }
+    }
+    const h = new DataView(new ArrayBuffer(30));
+    h.setUint32(0, 0x04034b50, true); h.setUint16(4, 20, true); h.setUint16(8, method, true);
+    h.setUint16(10, 0, true); h.setUint16(12, 0x21, true); // 1980-01-01
+    h.setUint32(14, crc, true); h.setUint32(18, data.length, true); h.setUint32(22, f.bytes.length, true);
+    h.setUint16(26, name.length, true);
+    const c = new DataView(new ArrayBuffer(46));
+    c.setUint32(0, 0x02014b50, true); c.setUint16(4, 20, true); c.setUint16(6, 20, true); c.setUint16(10, method, true);
+    c.setUint16(12, 0, true); c.setUint16(14, 0x21, true);
+    c.setUint32(16, crc, true); c.setUint32(20, data.length, true); c.setUint32(24, f.bytes.length, true);
+    c.setUint16(28, name.length, true); c.setUint32(42, off, true);
+    parts.push(new Uint8Array(h.buffer), name, data);
+    dir.push(new Uint8Array(c.buffer), name);
+    off += 30 + name.length + data.length;
+  }
+  const dsize = dir.reduce((s, a) => s + a.length, 0), end = new DataView(new ArrayBuffer(22));
+  end.setUint32(0, 0x06054b50, true); end.setUint16(8, files.length, true); end.setUint16(10, files.length, true);
+  end.setUint32(12, dsize, true); end.setUint32(16, off, true);
+  return new Blob([...parts, ...dir, new Uint8Array(end.buffer)], { type: "application/zip" });
+}
+
+// ---------- the page ----------
+const $ = id => document.getElementById(id);
+const st = { set: "mame", have: new Map() /* sha1 → bytes */, ignored: 0, url: null };
+
+function chooseSet(key) {
+  st.set = key;
+  for (const b of $("tabs").children) b.classList.toggle("on", b.dataset.k === key);
+  render();
+}
+
+function render(note) {
+  const set = SETS[st.set];
+  let rows = "", missing = 0, patched = 0;
+  for (const f of set.files) {
+    let s, cls, txt;
+    if (st.have.has(f.src)) { s = "✓"; cls = "ok"; txt = f.patch ? T.found : T.found + " · " + T.same; }
+    else if (f.out && st.have.has(f.out)) { s = "✓"; cls = "warn"; txt = T.patched; patched++; }
+    else { s = "✗"; cls = "bad"; txt = T.missing; missing++; }
+    rows += `<tr><td class="st ${cls}">${s}</td><td><code>${f.name}</code></td><td class="${cls}">${txt}</td></tr>`;
+  }
+  $("files").innerHTML = rows;
+  const lines = [];
+  if (note) lines.push(note);
+  if (!st.have.size) lines.push(T.none);
+  else if (patched && patched === set.files.filter(f => f.patch).length) lines.push(T.already);
+  else if (missing) lines.push(T.need);
+  if (st.ignored) lines.push(T.ignored(st.ignored));
+  $("msg").className = ""; $("msg").textContent = lines.join("\n");
+  $("go").disabled = missing > 0 || patched > 0;
+  $("reset").hidden = !st.have.size;
+}
+
+async function addFiles(list) {
+  if (!(window.crypto && crypto.subtle)) { $("msg").className = "bad"; $("msg").textContent = T.noCrypto; return; }
+  clearDownload();
+  const known = new Set();
+  for (const s of Object.values(SETS)) for (const f of s.files) { known.add(f.src); if (f.out) known.add(f.out); }
+  const errors = [];
+  for (const file of list) {
+    $("msg").textContent = T.reading(file.name);
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    let entries = [{ name: file.name, bytes }];
+    if (bytes.length > 4 && bytes[0] === 0x50 && bytes[1] === 0x4b && bytes[2] === 3 && bytes[3] === 4) {
+      try { entries = await readZip(bytes); } catch (_) { errors.push(T.zipErr(file.name)); continue; }
+    }
+    for (const e of entries) {
+      const h = await sha1(e.bytes);
+      if (known.has(h)) st.have.set(h, e.bytes); else st.ignored++;
+    }
+  }
+  // show the kind the files belong to
+  const score = k => SETS[k].files.filter(f => st.have.has(f.src) || (f.out && st.have.has(f.out))).length;
+  const best = Object.keys(SETS).sort((a, b) => score(b) - score(a))[0];
+  if (score(best) > score(st.set)) chooseSet(best); else render(errors.join("\n"));
+  if (errors.length) { $("msg").className = "bad"; $("msg").textContent = errors.join("\n") + "\n" + $("msg").textContent; }
+}
+
+function clearDownload() {
+  if (st.url) URL.revokeObjectURL(st.url);
+  st.url = null; $("dl").hidden = true;
+}
+
+async function patch() {
+  const set = SETS[st.set];
+  $("go").disabled = true; clearDownload();
+  $("msg").className = ""; $("msg").textContent = T.working;
+  try {
+    const out = [];
+    let n = 0;
+    for (const f of set.files) {
+      let bytes = st.have.get(f.src);
+      if (f.patch) {
+        const r = await fetch(`patches/${set.dir}/${f.patch}`, { cache: "no-cache" });
+        if (!r.ok) throw new Error(T.fetchFail);
+        bytes = applyIps(bytes, new Uint8Array(await r.arrayBuffer()));
+        if (await sha1(bytes) !== f.out) throw new Error(T.badOut(f.name));
+        n++;
+      }
+      out.push({ name: f.name, bytes });
+    }
+    const zip = await makeZip(out);
+    st.url = URL.createObjectURL(zip);
+    $("dl").href = st.url; $("dl").download = set.zip; $("dl").textContent = T.dl(set.zip); $("dl").hidden = false;
+    $("msg").className = "ok"; $("msg").textContent = T.done(n);
+  } catch (err) {
+    $("msg").className = "bad"; $("msg").textContent = err.message === "Failed to fetch" ? T.fetchFail : err.message;
+    $("go").disabled = false;
+  }
+}
+
+$("sub").textContent = T.sub; $("h1").textContent = T.h1; $("h2").textContent = T.h2;
+$("dropText").innerHTML = T.drop; $("privacy").textContent = T.privacy;
+$("go").textContent = T.go; $("reset").textContent = T.reset; $("howT").textContent = T.howT; $("how").innerHTML = T.how;
+for (const [k, s] of Object.entries(SETS)) {
+  const b = document.createElement("button");
+  b.dataset.k = k; b.textContent = s.label; b.onclick = () => chooseSet(k);
+  $("tabs").appendChild(b);
+}
+$("pick").onchange = e => { addFiles([...e.target.files]); e.target.value = ""; };
+const drop = $("drop");
+drop.addEventListener("dragover", e => { e.preventDefault(); drop.classList.add("over"); });
+drop.addEventListener("dragleave", () => drop.classList.remove("over"));
+drop.addEventListener("drop", e => { e.preventDefault(); drop.classList.remove("over"); addFiles([...e.dataTransfer.files]); });
+$("go").onclick = patch;
+$("reset").onclick = () => { st.have.clear(); st.ignored = 0; clearDownload(); render(); };
+chooseSet("mame");
+window.NTS = { applyIps, readZip, makeZip, crc32, sha1 };   // used by the tests
+</script>
+</body>
+</html>
