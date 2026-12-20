@@ -630,6 +630,10 @@ LATER_APPS = [
     # In the Other folder. No Hub button of its own: floating button
     ("neoturf", "NeoTurf Scotland", "⛳", N_("Neo Turf Masters: add the Scotland course to your own ROMs (MAME, Pocket, MiSTer)"),
      "http://127.0.0.1:8016", "neoturf-scotland", "user:neoturf", "TELEGRAM_BOT_TOKEN", "other", 1),
+    # Third-party app (github.com/AndreaBonn/text-to-speech, GPL-3.0), unchanged, run by deploy/ttsreader/serve.py
+    # (hub secret, one reader per person): deploy/ttsreader/install.sh. No Hub button of its own: floating button
+    ("ttsreader", "TTS Reader", "🗣️", N_("Documents and texts read aloud (Italian and English voices), saved as MP3"),
+     "http://127.0.0.1:8017", "tts-reader", "user:tts-reader", "TELEGRAM_BOT_TOKEN", "tools", 1),
 ]
 
 # Settings in each app's .env that list who its bot allowed before the hub (shown in Admin → Access)

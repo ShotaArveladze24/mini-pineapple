@@ -204,7 +204,9 @@ Too Good To Go offers the tgtg scanner sent on Telegram (`bash deploy/tgtghistor
 for your saved journeys, with platforms, and the best connection (`bash deploy/tpgjourney/install.sh`, see
 [docs/TPGJOURNEY.md](docs/TPGJOURNEY.md)). In 📁 Other, **⛳ NeoTurf Scotland** adds the Scotland course to your own Neo Turf Masters
 ROMs, in the browser, with the patches of [NeoTurfScotland](https://github.com/dericmiller/NeoTurfScotland)
-(`bash deploy/neoturf/install.sh`, see [docs/NEOTURF.md](docs/NEOTURF.md)).
+(`bash deploy/neoturf/install.sh`, see [docs/NEOTURF.md](docs/NEOTURF.md)). In 🧰 Tools, **🗣️ TTS Reader**
+([AndreaBonn/text-to-speech](https://github.com/AndreaBonn/text-to-speech)) reads documents and texts aloud and
+saves them as MP3 (`bash deploy/ttsreader/install.sh`, see [docs/TTSREADER.md](docs/TTSREADER.md)).
 
 **🔄 Auto-update:** once installed on the Pi (`bash deploy/autoupdate/install.sh`), what is pushed to GitHub is
 pulled every 5 minutes and only the apps it changed are restarted: see [docs/AUTOUPDATE.md](docs/AUTOUPDATE.md).

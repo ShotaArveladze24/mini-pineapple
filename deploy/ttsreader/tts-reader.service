@@ -1,0 +1,17 @@
+# TTS Reader (github.com/AndreaBonn/text-to-speech), behind Pineapple Hub on 127.0.0.1:8017.
+# Installed by deploy/ttsreader/install.sh (__DIR__ and __SERVE__ are filled in there).
+[Unit]
+Description=TTS Reader: documents read aloud, behind Pineapple Hub
+After=network-online.target
+
+[Service]
+ExecStart=__DIR__/venv/bin/python __SERVE__ __DIR__ 8017
+WorkingDirectory=__DIR__
+Environment=PYTHONUNBUFFERED=1
+Restart=on-failure
+RestartSec=5
+# speech synthesis and file conversions: the other apps come first
+Nice=5
+
+[Install]
+WantedBy=default.target
