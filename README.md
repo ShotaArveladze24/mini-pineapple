@@ -202,9 +202,7 @@ Too Good To Go offers the tgtg scanner sent on Telegram (`bash deploy/tgtghistor
 ([yt-dlp](https://github.com/yt-dlp/yt-dlp) + ffmpeg) and plays them in the browser, to save mobile data
 (`bash deploy/ytaudio/install.sh`, see [docs/YTAUDIO.md](docs/YTAUDIO.md)). Also in 🧰 Tools, **🚌 TPG Journey** shows live TPG (Geneva) departures
 for your saved journeys, with platforms, and the best connection (`bash deploy/tpgjourney/install.sh`, see
-[docs/TPGJOURNEY.md](docs/TPGJOURNEY.md)). In 📁 Other, **⛳ NeoTurf Scotland** adds the Scotland course to your own Neo Turf Masters
-ROMs, in the browser, with the patches of [NeoTurfScotland](https://github.com/dericmiller/NeoTurfScotland)
-(`bash deploy/neoturf/install.sh`, see [docs/NEOTURF.md](docs/NEOTURF.md)). In 🧰 Tools, **🗣️ TTS Reader**
+[docs/TPGJOURNEY.md](docs/TPGJOURNEY.md)). In 🧰 Tools, **🗣️ TTS Reader**
 ([AndreaBonn/text-to-speech](https://github.com/AndreaBonn/text-to-speech)) reads documents and texts aloud and
 saves them as MP3 (`bash deploy/ttsreader/install.sh`, see [docs/TTSREADER.md](docs/TTSREADER.md)).
 

@@ -625,11 +625,6 @@ LATER_APPS = [
     # through them (transport.opendata.ch): deploy/tpgjourney/install.sh. No Hub button of its own: floating button
     ("tpgjourney", "TPG Journey", "🚌", N_("Geneva buses and trams: next departures on your journeys, and the best connection"),
      "http://127.0.0.1:8015", "tpg-journey", "user:tpg-journey", "TELEGRAM_BOT_TOKEN", "tools", 1),
-    # Ours: neoturf/ in this repo. Patches your own Neo Turf Masters ROMs in the browser with the Scotland course of
-    # github.com/dericmiller/NeoTurfScotland (the Pi downloads its patches, no ROMs): deploy/neoturf/install.sh.
-    # In the Other folder. No Hub button of its own: floating button
-    ("neoturf", "NeoTurf Scotland", "⛳", N_("Neo Turf Masters: add the Scotland course to your own ROMs (MAME, Pocket, MiSTer)"),
-     "http://127.0.0.1:8016", "neoturf-scotland", "user:neoturf", "TELEGRAM_BOT_TOKEN", "other", 1),
     # Third-party app (github.com/AndreaBonn/text-to-speech, GPL-3.0), unchanged, run by deploy/ttsreader/serve.py
     # (hub secret, one reader per person): deploy/ttsreader/install.sh. No Hub button of its own: floating button
     ("ttsreader", "TTS Reader", "🗣️", N_("Documents and texts read aloud (Italian and English voices), saved as MP3"),
@@ -647,7 +642,7 @@ ENV_ID_KEYS = {
 
 # Apps taken out of the hub: their button (and who could open it) is removed once, at the next start.
 # The app itself is uninstalled on the Pi by deploy/autoupdate/tasks/ (or by hand, see its docs).
-RETIRED_APPS = {"gameanything": "Game-Anything"}
+RETIRED_APPS = {"gameanything": "Game-Anything", "neoturf": "NeoTurf Scotland"}
 
 
 def retire_apps() -> None:
