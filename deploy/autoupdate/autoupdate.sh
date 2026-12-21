@@ -27,7 +27,7 @@ main() {  # in a function, so bash reads the whole script before "git merge" may
       [ -f "$task" ] || continue
       id="$(basename "$task" .sh)"
       grep -qxF "$id" "$done_file" && continue
-      if timeout 900 bash "$task" >>"$log" 2>&1; then say "task done: $id"
+      if timeout 1800 bash "$task" >>"$log" 2>&1; then say "task done: $id"
       else say "TASK FAILED: $id (bash $task)"; fi
       echo "$id" >> "$done_file"   # done or failed: not tried again (the log says which)
     done
@@ -59,7 +59,7 @@ main() {  # in a function, so bash reads the whole script before "git merge" may
   reinstall() {  # an app whose setup (service, packages) changed: its own install script, which also restarts it
     local name="$1" unit="$2"
     user_unit "$unit" || return 0
-    if timeout 900 bash "deploy/$name/install.sh" >>"$log" 2>&1; then say "reinstalled $name"
+    if timeout 1800 bash "deploy/$name/install.sh" >>"$log" 2>&1; then say "reinstalled $name"
     else say "REINSTALL FAILED: $name (bash deploy/$name/install.sh)"; fi
   }
 
@@ -76,7 +76,7 @@ main() {  # in a function, so bash reads the whole script before "git merge" may
 
   # the apps with a folder of their own: a new setup reinstalls, new code restarts
   local app unit
-  for pair in tpgjourney:tpg-journey docscan:docscan tgtghistory:tgtg-history ytaudio:yt-audio ttsreader:tts-reader; do
+  for pair in tpgjourney:tpg-journey docscan:docscan tgtghistory:tgtg-history ytaudio:yt-audio ttsreader:tts-reader gameslobby:gameslobby; do
     app="${pair%%:*}"; unit="${pair#*:}"
     if has "^(deploy/$app/|$app/requirements)"; then reinstall "$app" "$unit"
     elif has "^$app/"; then restart "$unit"; fi

@@ -1,0 +1,12 @@
+# GamesLobby (web build of github.com/zDarius21/GamesLobby), behind Pineapple Hub on 127.0.0.1:8016.
+# Installed by deploy/gameslobby/install.sh (__DIR__ and __SERVE__ are filled in there).
+[Unit]
+Description=GamesLobby: card, board and puzzle games, behind Pineapple Hub
+
+[Service]
+ExecStart=/usr/bin/python3 __SERVE__ __DIR__ 8016
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=default.target

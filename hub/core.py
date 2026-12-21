@@ -629,6 +629,11 @@ LATER_APPS = [
     # (hub secret, one reader per person): deploy/ttsreader/install.sh. No Hub button of its own: floating button
     ("ttsreader", "TTS Reader", "🗣️", N_("Documents and texts read aloud (Italian and English voices), saved as MP3"),
      "http://127.0.0.1:8017", "tts-reader", "user:tts-reader", "TELEGRAM_BOT_TOKEN", "tools", 1),
+    # Third-party phone app (github.com/zDarius21/GamesLobby, MIT): the Pi builds its web version, served by
+    # deploy/gameslobby/serve.py (hub secret, a 🍍 button on its lobby only): deploy/gameslobby/install.sh. In Other.
+    # No floating button: it would cover the cards in the games
+    ("gameslobby", "GamesLobby", "🎲", N_("Card games, chess, Sudoku, solitaires and daily puzzles, against the computer"),
+     "http://127.0.0.1:8016", "gameslobby", "user:gameslobby", "TELEGRAM_BOT_TOKEN", "other", 0),
 ]
 
 # Settings in each app's .env that list who its bot allowed before the hub (shown in Admin → Access)
