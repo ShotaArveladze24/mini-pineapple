@@ -110,6 +110,14 @@
   .toast{position:fixed;left:50%;bottom:5rem;transform:translateX(-50%);background:#111827;color:#fff;padding:.55rem 1rem;
       border-radius:.6rem;z-index:60;max-width:90vw}
   .busy{opacity:.6;pointer-events:none}
+  .lv{display:grid;grid-template-columns:4.8rem 1fr 1fr;gap:.4rem}
+  .lv label{display:flex;flex-direction:column;font-size:.75rem;color:var(--muted);min-width:0}
+  .lv select{padding:.45rem .4rem;margin-top:.1rem;text-overflow:ellipsis;min-width:0}
+  .lv select.missing{border-color:#dc2626;box-shadow:0 0 0 2px rgba(220,38,38,.2)}
+  .warn{color:#b45309;font-weight:600}
+  .room{border-top:1px solid var(--line);padding-top:.3rem;margin-top:.3rem}
+  .room>.node .pn{font-weight:650}
+  .lvl{display:inline-block;font-size:.7rem;color:var(--muted);border:1px solid var(--line);border-radius:.3rem;padding:0 .3rem;margin-right:.3rem;vertical-align:middle;font-weight:500}
 </style>
 </head>
 <body>
@@ -132,56 +140,70 @@ const IT = (navigator.language || "it").toLowerCase().startsWith("it");
 if (!IT) document.documentElement.lang = "en";
 const T = IT ? {
   app: "Dove l'ho messo?", search: "🔍 Cerca", places: "🗂 Posti", add: "＋ Aggiungi",
-  q: "Cerca un oggetto, un documento, un posto…", all: "Tutte", allKinds: "Tutto", objects: "📦 Oggetti",
-  documents: "📄 Documenti", hereToo: "🗂 Cos'altro c'è qui", object: "Oggetto", document: "Documento", inPlace: "In", items: n => n === 1 ? "1 cosa" : `${n} cose`,
+  q: "Cerca un oggetto, un documento, una stanza…", all: "Tutte", allRooms: "Tutte le stanze", allKinds: "Tutto",
+  objects: "📦 Oggetti", documents: "📄 Documenti", hereToo: "📍 Cos'altro c'è qui", roomToo: "🚪 Tutto nella stanza",
+  object: "Oggetto", document: "Documento", inPlace: "In", items: n => n === 1 ? "1 cosa" : `${n} cose`,
   none: "Niente qui. Tocca «＋ Aggiungi» per registrare dove hai messo qualcosa.", noMatch: "Nessun risultato.",
-  somewhere: "da qualche parte in casa", where: "Dove si trova", details: "Dettagli", tags: "Etichette",
+  incomplete: "⚠ da completare", where: "Dove si trova", details: "Dettagli", tags: "Etichette",
   edit: "✏️ Modifica", del: "🗑 Elimina", back: "← Indietro", delAsk: n => `Eliminare «${n}» e le sue foto?`,
   added: (w, d) => `Aggiunto da ${w} il ${d}`, changed: (w, d) => `modificato da ${w} il ${d}`,
   newItem: "Nuova cosa", editItem: "Modifica", name: "Nome", namePh: "es. Passaporto, Trapano, Garanzia frigo",
-  kind: "Tipo", photos: "Foto", camera: "📷 Scatta foto", gallery: "🖼 Dalla galleria",
+  photos: "Foto", camera: "📷 Scatta foto", gallery: "🖼 Dalla galleria",
   detailsPh: "Colore, marca, numero, scadenza, a chi appartiene…", tagsPh: "separate da virgole: attrezzi, inverno",
-  locations: "Dove l'hai messo", addLoc: "＋ Un altro posto (anche in un'altra casa)", house: "Casa", place: "Posto",
-  qty: "Quantità", note: "Nota", notePh: "es. in alto a destra, scatola blu", newPlace: "➕ Nuovo posto…",
-  newPlaceIn: p => p ? `Nuovo posto dentro «${p}»:` : "Nuovo posto (stanza, mobile…):",
+  locations: "Dove l'hai messo", addLoc: "＋ Un altro posto (anche in un'altra casa)",
+  house: "🏠 Casa", room: "🚪 Stanza", place: "📍 Posto", choose: "— scegli —",
+  lvHouse: "Casa", lvRoom: "Stanza", lvPlace: "Posto",
+  qty: "Quantità", notePh: "es. in alto a destra, scatola blu", newRoom: "➕ Nuova stanza…", newPlace: "➕ Nuovo posto…",
+  newRoomIn: h => `Nuova stanza in ${h} (es. Cucina, Camera, Cantina):`,
+  newPlaceIn: r => `Nuovo posto in «${r}» (mobile, cassetto, scatola, mensola…):`,
   save: "Salva", cancel: "Annulla", saving: "Salvo…", uploading: (a, b) => `Carico le foto ${a}/${b}…`,
-  saved: "Salvato", removeLoc: "Togli", needName: "Scrivi il nome.", needLoc: "Indica almeno una casa.",
+  saved: "Salvato", removeLoc: "Togli", needName: "Scrivi il nome.", needLoc: "Scegli casa, stanza e posto per ogni riga.",
   photoDel: "Eliminare questa foto?", main: "Foto principale",
-  placesTitle: "Case e posti", placesHint: "Stanze, mobili, cassetti, scatole: uno dentro l'altro, quanti livelli vuoi. Tocca un posto per vedere cosa contiene.",
-  addTop: "＋ Stanza o posto", addIn: "Aggiungi dentro", rename: "Rinomina", move: "Sposta", remove: "Elimina",
-  renameAsk: "Nuovo nome:", movePick: "Sposta dentro:", top: "(direttamente nella casa)",
-  removeAsk: n => `Eliminare il posto «${n}»?`, addHouse: "＋ Casa", houseAsk: "Nome della nuova casa (es. CHA):",
-  houseRename: "Rinomina casa", houseDel: "Elimina casa", houseDelAsk: n => `Eliminare la casa «${n}» e i suoi posti vuoti?`,
-  errors: { name_required: "Scrivi il nome.", location_required: "Indica almeno una casa.", house_exists: "Esiste già una casa con questo nome.",
-    house_not_empty: "La casa contiene ancora delle cose: spostale prima.", place_has_places: "Questo posto contiene altri posti: eliminali o spostali prima.",
-    place_has_items: "In questo posto ci sono ancora delle cose: spostale prima.", bad_parent: "Un posto non può andare dentro se stesso.",
+  placesTitle: "Case, stanze e posti",
+  placesHint: "Ogni cosa sta in Casa › Stanza › Posto. Il posto è dove la metti nella stanza: un mobile, un cassetto, una scatola, una mensola. Tocca una stanza o un posto per vedere cosa contiene.",
+  addRoom: "＋ Stanza", addPlace: "Aggiungi un posto", noPlaces: "Nessun posto: tocca ➕", rename: "Nome",
+  moveTo: "Sposta nella stanza", remove: "Elimina", removeAsk: n => `Eliminare «${n}»?`,
+  addHouse: "＋ Casa", houseAsk: "Nome della nuova casa (es. CHA):",
+  houseRename: "Nome della casa", houseDel: "Elimina casa", houseDelAsk: n => `Eliminare la casa «${n}» con le sue stanze e posti vuoti?`,
+  errors: { name_required: "Scrivi il nome.", location_required: "Indica dove l'hai messo.",
+    location_incomplete: "Scegli casa, stanza e posto per ogni riga.", house_exists: "Esiste già una casa con questo nome.",
+    house_not_empty: "La casa contiene ancora delle cose: spostale prima.", room_has_places: "Questa stanza ha ancora dei posti: eliminali o spostali prima.",
+    room_has_items: "In questa stanza ci sono ancora delle cose: spostale prima.",
+    place_has_items: "In questo posto ci sono ancora delle cose: spostale prima.", bad_place: "Posto non valido.",
     bad_photo: "Questa foto non si può usare.", too_many_photos: "Massimo 12 foto per cosa.", too_big: "Foto troppo grande.",
     not_found: "Non trovato (forse eliminato da qualcun altro).", network: "Il Raspberry non risponde: riprova.", other: "Errore" },
 } : {
   app: "Where did I put it?", search: "🔍 Search", places: "🗂 Places", add: "＋ Add",
-  q: "Search an object, a document, a place…", all: "All", allKinds: "Everything", objects: "📦 Objects",
-  documents: "📄 Documents", hereToo: "🗂 What else is here", object: "Object", document: "Document", inPlace: "In", items: n => n === 1 ? "1 thing" : `${n} things`,
+  q: "Search an object, a document, a room…", all: "All", allRooms: "All rooms", allKinds: "Everything",
+  objects: "📦 Objects", documents: "📄 Documents", hereToo: "📍 What else is here", roomToo: "🚪 All in the room",
+  object: "Object", document: "Document", inPlace: "In", items: n => n === 1 ? "1 thing" : `${n} things`,
   none: "Nothing here yet. Tap «＋ Add» to record where you put something.", noMatch: "No results.",
-  somewhere: "somewhere in the house", where: "Where it is", details: "Details", tags: "Tags",
+  incomplete: "⚠ to complete", where: "Where it is", details: "Details", tags: "Tags",
   edit: "✏️ Edit", del: "🗑 Delete", back: "← Back", delAsk: n => `Delete «${n}» and its photos?`,
   added: (w, d) => `Added by ${w} on ${d}`, changed: (w, d) => `changed by ${w} on ${d}`,
   newItem: "New thing", editItem: "Edit", name: "Name", namePh: "e.g. Passport, Drill, Fridge warranty",
-  kind: "Kind", photos: "Photos", camera: "📷 Take a photo", gallery: "🖼 From gallery",
+  photos: "Photos", camera: "📷 Take a photo", gallery: "🖼 From gallery",
   detailsPh: "Colour, brand, number, expiry date, whose it is…", tagsPh: "comma separated: tools, winter",
-  locations: "Where you put it", addLoc: "＋ Another place (also in another house)", house: "House", place: "Place",
-  qty: "Quantity", note: "Note", notePh: "e.g. top right, blue box", newPlace: "➕ New place…",
-  newPlaceIn: p => p ? `New place inside «${p}»:` : "New place (room, furniture…):",
+  locations: "Where you put it", addLoc: "＋ Another place (also in another house)",
+  house: "🏠 House", room: "🚪 Room", place: "📍 Place", choose: "— choose —",
+  lvHouse: "House", lvRoom: "Room", lvPlace: "Place",
+  qty: "Quantity", notePh: "e.g. top right, blue box", newRoom: "➕ New room…", newPlace: "➕ New place…",
+  newRoomIn: h => `New room in ${h} (e.g. Kitchen, Bedroom, Cellar):`,
+  newPlaceIn: r => `New place in «${r}» (furniture, drawer, box, shelf…):`,
   save: "Save", cancel: "Cancel", saving: "Saving…", uploading: (a, b) => `Uploading photos ${a}/${b}…`,
-  saved: "Saved", removeLoc: "Remove", needName: "Write the name.", needLoc: "Choose at least one house.",
+  saved: "Saved", removeLoc: "Remove", needName: "Write the name.", needLoc: "Choose house, room and place on every row.",
   photoDel: "Delete this photo?", main: "Main photo",
-  placesTitle: "Houses and places", placesHint: "Rooms, furniture, drawers, boxes: one inside another, as many levels as you like. Tap a place to see what is in it.",
-  addTop: "＋ Room or place", addIn: "Add inside", rename: "Rename", move: "Move", remove: "Delete",
-  renameAsk: "New name:", movePick: "Move inside:", top: "(straight in the house)",
-  removeAsk: n => `Delete the place «${n}»?`, addHouse: "＋ House", houseAsk: "Name of the new house (e.g. CHA):",
-  houseRename: "Rename house", houseDel: "Delete house", houseDelAsk: n => `Delete the house «${n}» and its empty places?`,
-  errors: { name_required: "Write the name.", location_required: "Choose at least one house.", house_exists: "A house with this name already exists.",
-    house_not_empty: "The house still holds things: move them first.", place_has_places: "This place holds other places: delete or move them first.",
-    place_has_items: "This place still holds things: move them first.", bad_parent: "A place cannot go inside itself.",
+  placesTitle: "Houses, rooms and places",
+  placesHint: "Everything is in House › Room › Place. The place is where in the room: a piece of furniture, a drawer, a box, a shelf. Tap a room or a place to see what is in it.",
+  addRoom: "＋ Room", addPlace: "Add a place", noPlaces: "No places: tap ➕", rename: "Name",
+  moveTo: "Move to room", remove: "Delete", removeAsk: n => `Delete «${n}»?`,
+  addHouse: "＋ House", houseAsk: "Name of the new house (e.g. CHA):",
+  houseRename: "House name", houseDel: "Delete house", houseDelAsk: n => `Delete the house «${n}» with its empty rooms and places?`,
+  errors: { name_required: "Write the name.", location_required: "Say where you put it.",
+    location_incomplete: "Choose house, room and place on every row.", house_exists: "A house with this name already exists.",
+    house_not_empty: "The house still holds things: move them first.", room_has_places: "This room still has places: delete or move them first.",
+    room_has_items: "This room still holds things: move them first.",
+    place_has_items: "This place still holds things: move them first.", bad_place: "Not a valid place.",
     bad_photo: "This photo cannot be used.", too_many_photos: "At most 12 photos per thing.", too_big: "Photo too big.",
     not_found: "Not found (maybe deleted by someone else).", network: "The Raspberry does not answer: try again.", other: "Error" },
 };
@@ -189,7 +211,8 @@ const T = IT ? {
 // ---------------------------------------------------------------- helpers
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-const S = { houses: [], places: [], total: 0, filter: { q: "", house: +(localStorage.getItem("ho.house") || 0), kind: "" } };
+const S = { houses: [], rooms: [], places: [], total: 0,
+            filter: { q: "", house: +(localStorage.getItem("ho.house") || 0), room: 0, kind: "" } };
 
 async function api(method, path, body) {
   let r;
@@ -208,25 +231,15 @@ function toast(msg, ms = 2500) {
 function fail(e) { toast(e.message || String(e), 4000); }
 const day = iso => iso ? new Date(iso).toLocaleDateString(IT ? "it-CH" : "en-GB", { day: "numeric", month: "short", year: "numeric" }) : "";
 async function loadState() { Object.assign(S, await api("GET", "/api/state")); }
-const houseName = id => (S.houses.find(h => h.id === id) || {}).name || "?";
+const houseById = id => S.houses.find(h => h.id === id);
+const roomById = id => S.rooms.find(r => r.id === id);
 const placeById = id => S.places.find(p => p.id === id);
-function placePath(id) {
-  const out = []; let p = placeById(id); const seen = new Set();
-  while (p && !seen.has(p.id)) { seen.add(p.id); out.unshift(p.name); p = placeById(p.parent_id); }
-  return out;
-}
-// places of a house as a flat list in tree order: [{place, depth}]
-function treeOf(houseId) {
-  const kids = {};
-  for (const p of S.places) if (p.house_id === houseId) (kids[p.parent_id || 0] ||= []).push(p);
-  const out = [];
-  const walk = (pid, depth) => { for (const p of kids[pid] || []) { out.push({ place: p, depth }); walk(p.id, depth + 1); } };
-  walk(0, 0);
-  return out;
-}
+const roomsOf = houseId => S.rooms.filter(r => r.house_id === houseId);
+const placesOf = roomId => S.places.filter(p => p.room_id === roomId);
 function whereText(loc) {
-  const path = loc.path.length ? loc.path.join(" › ") : T.somewhere;
-  return `<b>${esc(loc.house)}</b> › ${esc(path)}${loc.quantity > 1 ? ` · ×${loc.quantity}` : ""}`;
+  const tail = loc.place_id ? `${esc(loc.room)} › ${esc(loc.place)}`
+                            : `${loc.room ? esc(loc.room) + " › " : ""}<span class="warn">${T.incomplete}</span>`;
+  return `<b>${esc(loc.house)}</b> › ${tail}${loc.quantity > 1 ? ` · ×${loc.quantity}` : ""}`;
 }
 
 // ---------------------------------------------------------------- photos: made small here, before upload
@@ -239,8 +252,7 @@ async function shrink(file, max, quality) {
   const w = img.width, h = img.height, k = Math.min(1, max / Math.max(w, h));
   const c = document.createElement("canvas"); c.width = Math.round(w * k); c.height = Math.round(h * k);
   c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
-  const blob = await new Promise(ok => c.toBlob(ok, "image/jpeg", quality));
-  return blob;
+  return await new Promise(ok => c.toBlob(ok, "image/jpeg", quality));
 }
 const b64 = blob => new Promise(ok => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(",")[1]); r.readAsDataURL(blob); });
 
@@ -252,9 +264,10 @@ function go(hash) { if (location.hash === hash) route(); else location.hash = ha
 window.addEventListener("hashchange", route);
 async function route() {
   const h = location.hash.slice(1) || "/";
-  $("navSearch").classList.toggle("on", h === "/" || h.startsWith("/?"));
+  const isSearch = h === "/" || h.startsWith("/?");
+  $("navSearch").classList.toggle("on", isSearch);
   $("navPlaces").classList.toggle("on", h.startsWith("/places"));
-  $("fab").hidden = !(h === "/" || h.startsWith("/?") || h.startsWith("/item/"));
+  $("fab").hidden = !(isSearch || h.startsWith("/item/"));
   $("modal").hidden = true;
   const m0 = $("main"); m0.onclick = m0.onchange = m0.oninput = null; m0.classList.remove("busy");
   try {
@@ -264,51 +277,56 @@ async function route() {
     if (h === "/new") return showEditor(null);
     if ((m = h.match(/^\/edit\/(\d+)$/))) return showEditor(await api("GET", `/api/items/${m[1]}`));
     if (h.startsWith("/places")) return showPlaces();
-    const place = +(new URLSearchParams(h.split("?")[1] || "").get("place") || 0);
-    return showSearch(place);
+    const qs = new URLSearchParams(h.split("?")[1] || "");
+    return await showSearch(+(qs.get("room") || 0), +(qs.get("place") || 0));
   } catch (e) {
     $("main").innerHTML = `<p class="empty">${esc(e.message)}</p>`;
   }
 }
 
 // ---------------------------------------------------------------- search
-async function showSearch(place) {
+async function showSearch(inRoom, inPlace) {
   const f = S.filter;
-  if (f.house && !S.houses.some(h => h.id === f.house)) f.house = 0;
-  const pl = place ? placeById(place) : null;
+  if (f.house && !houseById(f.house)) f.house = 0;
+  if (f.room && (!roomById(f.room) || roomById(f.room).house_id !== f.house)) f.room = 0;
+  const pl = inPlace ? placeById(inPlace) : null, rm = pl ? roomById(pl.room_id) : inRoom ? roomById(inRoom) : null;
+  const fixed = rm ? `${esc(houseById(rm.house_id)?.name)} › ${esc(rm.name)}${pl ? " › " + esc(pl.name) : ""}` : "";
+  const rooms = f.house ? roomsOf(f.house) : [];
   $("main").innerHTML = `
     <div class="search"><input id="q" type="search" placeholder="${esc(T.q)}" value="${esc(f.q)}" autocomplete="off"></div>
-    ${pl ? `<div class="filter">📍 ${esc(T.inPlace)} <b>${esc(houseName(pl.house_id))} › ${esc(placePath(pl.id).join(" › "))}</b>
-      <button id="clearPlace" aria-label="clear">✕</button></div>` : `
+    ${rm ? `<div class="filter">${pl ? "📍" : "🚪"} ${esc(T.inPlace)} <b>${fixed}</b><button id="clearPlace" aria-label="clear">✕</button></div>` : `
     <div class="chips" id="houseChips">${[{ id: 0, name: T.all }, ...S.houses].map(h =>
-      `<button class="chip ${f.house === h.id ? "on" : ""}" data-h="${h.id}">${esc(h.name)}</button>`).join("")}</div>`}
+      `<button class="chip ${f.house === h.id ? "on" : ""}" data-h="${h.id}">${h.id ? "🏠 " : ""}${esc(h.name)}</button>`).join("")}</div>
+    ${rooms.length ? `<div class="chips" id="roomChips">${[{ id: 0, name: T.allRooms }, ...rooms].map(r =>
+      `<button class="chip ${f.room === r.id ? "on" : ""}" data-r="${r.id}">${r.id ? "🚪 " : ""}${esc(r.name)}</button>`).join("")}</div>` : ""}`}
     <div class="chips" id="kindChips">${[["", T.allKinds], ["object", T.objects], ["document", T.documents]].map(([k, l]) =>
       `<button class="chip ${f.kind === k ? "on" : ""}" data-k="${k}">${l}</button>`).join("")}</div>
     <div class="count" id="count"></div>
     <div class="list" id="list"></div>`;
   const run = async () => {
     const qs = new URLSearchParams({ q: f.q, kind: f.kind });
-    if (place) qs.set("place", place); else if (f.house) qs.set("house", f.house);
+    if (pl) qs.set("place", pl.id); else if (rm) qs.set("room", rm.id);
+    else if (f.room) qs.set("room", f.room); else if (f.house) qs.set("house", f.house);
     const { items } = await api("GET", "/api/items?" + qs);
-    if (run.stale) return;
     $("count").textContent = T.items(items.length);
+    const keep = l => pl ? l.place_id === pl.id : rm ? l.room_id === rm.id : f.room ? l.room_id === f.room : !f.house || l.house_id === f.house;
     $("list").innerHTML = items.length ? items.map(it => {
-      const ph = it.photos[0];
-      const wh = it.locations.filter(l => place || !f.house || l.house_id === f.house);
+      const ph = it.photos[0], wh = it.locations.filter(keep), shown = (wh.length ? wh : it.locations);
       return `<button class="it" data-id="${it.id}">
         <span class="ph" ${ph ? `style="background-image:url('/thumbs/${ph}.jpg')"` : ""}>${ph ? "" : it.kind === "document" ? "📄" : "📦"}</span>
         <span><span class="t">${esc(it.name)}</span>${it.kind === "document" ? `<span class="badge doc">${esc(T.document)}</span>` : ""}
-          ${(wh.length ? wh : it.locations).slice(0, 3).map(l => `<div class="where">${whereText(l)}</div>`).join("")}
-          ${it.locations.length > 3 ? `<div class="where">+${it.locations.length - 3}</div>` : ""}</span></button>`;
+          ${shown.slice(0, 3).map(l => `<div class="where">${whereText(l)}</div>`).join("")}
+          ${shown.length > 3 ? `<div class="where">+${shown.length - 3}</div>` : ""}</span></button>`;
     }).join("") : `<p class="empty">${S.total ? T.noMatch : T.none}</p>`;
   };
   let timer;
   $("q").oninput = e => { f.q = e.target.value; clearTimeout(timer); timer = setTimeout(() => run().catch(fail), 200); };
   if ($("houseChips")) $("houseChips").onclick = e => {
     const b = e.target.closest("[data-h]"); if (!b) return;
-    f.house = +b.dataset.h; localStorage.setItem("ho.house", f.house); showSearch(place);
+    f.house = +b.dataset.h; f.room = 0; localStorage.setItem("ho.house", f.house); showSearch(0, 0);
   };
-  $("kindChips").onclick = e => { const b = e.target.closest("[data-k]"); if (!b) return; f.kind = b.dataset.k; showSearch(place); };
+  if ($("roomChips")) $("roomChips").onclick = e => { const b = e.target.closest("[data-r]"); if (!b) return; f.room = +b.dataset.r; showSearch(0, 0); };
+  $("kindChips").onclick = e => { const b = e.target.closest("[data-k]"); if (!b) return; f.kind = b.dataset.k; showSearch(inRoom, inPlace); };
   if ($("clearPlace")) $("clearPlace").onclick = () => go("#/");
   $("list").onclick = e => { const b = e.target.closest("[data-id]"); if (b) go(`#/item/${b.dataset.id}`); };
   await run();
@@ -328,10 +346,13 @@ async function showItem(id) {
     </div>
     <div class="card"><h3>📍 ${T.where}</h3>
       ${it.locations.map(l => `<div class="loc"><span class="h">${esc(l.house)}</span><div>
-        <div class="path">${l.path.length ? l.path.map((n, i) => esc(n)).join(" › ") : `<span class="muted">${T.somewhere}</span>`}
+        <div class="path">${l.room ? `<span class="lvl">${T.lvRoom}</span>${esc(l.room)}` : ""}
+          ${l.place ? `<br><span class="lvl">${T.lvPlace}</span>${esc(l.place)}` : ` <span class="warn">${T.incomplete}</span>`}
           ${l.quantity > 1 ? `<span class="muted"> · ×${l.quantity}</span>` : ""}</div>
         ${l.note ? `<div class="muted small">${esc(l.note)}</div>` : ""}
-        ${l.place_id ? `<button class="btn small" data-place="${l.place_id}" style="margin-top:.3rem;padding:.2rem .6rem">${T.hereToo}</button>` : ""}
+        <div class="row" style="margin-top:.3rem">
+          ${l.place_id ? `<button class="btn small" data-place="${l.place_id}" style="padding:.2rem .6rem">${T.hereToo}</button>` : ""}
+          ${l.room_id ? `<button class="btn small" data-room="${l.room_id}" style="padding:.2rem .6rem">${T.roomToo}</button>` : ""}</div>
       </div></div>`).join("")}
     </div>
     ${it.details || it.tags ? `<div class="card">${it.details ? `<h3>${T.details}</h3><p class="details">${esc(it.details)}</p>` : ""}
@@ -348,18 +369,22 @@ async function showItem(id) {
   $("main").onclick = e => {
     const img = e.target.closest("img[data-big]"); if (img) return viewPhoto(img.dataset.big);
     const pb = e.target.closest("[data-place]"); if (pb) return go(`#/?place=${pb.dataset.place}`);
+    const rb = e.target.closest("[data-room]"); if (rb) return go(`#/?room=${rb.dataset.room}`);
     const tg = e.target.closest("[data-tag]"); if (tg) { S.filter.q = tg.dataset.tag; S.filter.kind = ""; go("#/"); }
   };
 }
 
 // ---------------------------------------------------------------- editor
 function showEditor(item) {
+  const blank = houseId => ({ house_id: houseId || 0, room_id: 0, place_id: 0, quantity: 1, note: "" });
   const ed = {
     id: item?.id || null, name: item?.name || "", kind: item?.kind || "object", details: item?.details || "", tags: item?.tags || "",
-    photos: [...(item?.photos || [])], added: [], // added: [{big, small, url}]
-    locs: item?.locations?.length ? item.locations.map(l => ({ house_id: l.house_id, place_id: l.place_id || 0, quantity: l.quantity, note: l.note }))
-                                  : [{ house_id: S.filter.house || (S.houses[0] || {}).id || 0, place_id: 0, quantity: 1, note: "" }],
+    photos: [...(item?.photos || [])], added: [], tried: false,
+    locs: item?.locations?.length
+      ? item.locations.map(l => ({ house_id: l.house_id, room_id: l.room_id || 0, place_id: l.place_id || 0, quantity: l.quantity, note: l.note }))
+      : [blank(S.filter.house || (S.houses[0] || {}).id)],
   };
+  if (!item && S.filter.room && roomById(S.filter.room)?.house_id === ed.locs[0].house_id) ed.locs[0].room_id = S.filter.room;
   const draw = () => {
     $("main").innerHTML = `
       <button class="btn" id="cancel">${T.cancel}</button>
@@ -369,6 +394,8 @@ function showEditor(item) {
         <div class="seg" id="eKind"><button data-k="object" class="${ed.kind === "object" ? "on" : ""}">${T.objects}</button>
           <button data-k="document" class="${ed.kind === "document" ? "on" : ""}">${T.documents}</button></div>
       </div>
+      <div class="card"><h3>📍 ${T.locations}</h3><div id="eLocs"></div>
+        <button class="btn" id="eAddLoc">${T.addLoc}</button></div>
       <div class="card"><h3>📷 ${T.photos}</h3>
         <div class="gallery" id="ePhotos">${ed.photos.map((p, i) => `<div class="g"><img src="/thumbs/${p}.jpg" data-big="/photos/${p}.jpg" alt="">
             <button class="x" data-delp="${p}" aria-label="delete">✕</button>${i ? `<button class="star" data-first="${p}" title="${esc(T.main)}">★</button>` : ""}</div>`).join("")}
@@ -378,8 +405,6 @@ function showEditor(item) {
           <label>${T.gallery}<input id="eGal" type="file" accept="image/*" multiple></label>
         </div>
       </div>
-      <div class="card"><h3>📍 ${T.locations}</h3><div id="eLocs"></div>
-        <button class="btn" id="eAddLoc">${T.addLoc}</button></div>
       <div class="card">
         <label class="field"><span>${T.details}</span><textarea id="eDetails" maxlength="4000" placeholder="${esc(T.detailsPh)}">${esc(ed.details)}</textarea></label>
         <label class="field"><span>${T.tags}</span><input id="eTags" placeholder="${esc(T.tagsPh)}" value="${esc(ed.tags)}"></label>
@@ -392,9 +417,10 @@ function showEditor(item) {
     $("eKind").onclick = e => { const b = e.target.closest("[data-k]"); if (!b) return; ed.kind = b.dataset.k;
       for (const x of $("eKind").children) x.classList.toggle("on", x === b); };
     $("cancel").onclick = $("cancel2").onclick = () => history.length > 1 ? history.back() : go("#/");
-    $("eAddLoc").onclick = () => { const last = ed.locs[ed.locs.length - 1];
+    $("eAddLoc").onclick = () => {
       const other = S.houses.find(h => !ed.locs.some(l => l.house_id === h.id)) || S.houses[0];
-      ed.locs.push({ house_id: other ? other.id : last.house_id, place_id: 0, quantity: 1, note: "" }); drawLocs(); };
+      ed.locs.push(blank(other && other.id)); drawLocs();
+    };
     const addFiles = async files => {
       for (const f of files) {
         try {
@@ -419,41 +445,53 @@ function showEditor(item) {
     };
     $("eSave").onclick = save;
   };
+  const opt = (v, label, sel) => `<option value="${v}" ${sel ? "selected" : ""}>${esc(label)}</option>`;
   const drawLocs = () => {
     $("eLocs").innerHTML = ed.locs.map((l, i) => {
-      const opts = treeOf(l.house_id).map(({ place, depth }) =>
-        `<option value="${place.id}" ${place.id === l.place_id ? "selected" : ""}>${"\u00a0\u00a0\u00a0".repeat(depth)}${depth ? "└ " : ""}${esc(place.name)}</option>`).join("");
+      const miss = k => ed.tried && !l[k] ? "missing" : "";
       return `<div class="locEd" data-i="${i}">
-        <div class="two"><select data-f="house">${S.houses.map(h => `<option value="${h.id}" ${h.id === l.house_id ? "selected" : ""}>${esc(h.name)}</option>`).join("")}</select>
-          <select data-f="place"><option value="0">(${esc(T.somewhere)})</option>${opts}<option value="new">${esc(T.newPlace)}</option></select></div>
+        <div class="lv">
+          <label>${T.house}<select data-f="house" class="${miss("house_id")}">${S.houses.map(h => opt(h.id, h.name, h.id === l.house_id)).join("")}</select></label>
+          <label>${T.room}<select data-f="room" class="${miss("room_id")}">${opt(0, T.choose, !l.room_id)}${roomsOf(l.house_id).map(r =>
+            opt(r.id, r.name, r.id === l.room_id)).join("")}${opt("new", T.newRoom)}</select></label>
+          <label>${T.place}<select data-f="place" class="${miss("place_id")}" ${l.room_id ? "" : "disabled"}>${opt(0, T.choose, !l.place_id)}${
+            l.room_id ? placesOf(l.room_id).map(p => opt(p.id, p.name, p.id === l.place_id)).join("") + opt("new", T.newPlace) : ""}</select></label>
+        </div>
         <div class="three"><input data-f="quantity" type="number" min="1" inputmode="numeric" value="${l.quantity}" title="${esc(T.qty)}" aria-label="${esc(T.qty)}">
           <input data-f="note" maxlength="300" placeholder="${esc(T.notePh)}" value="${esc(l.note)}">
-          ${ed.locs.length > 1 ? `<button class="btn" data-rm="${i}">${T.removeLoc}</button>` : ""}</div>
-        <div class="full">📍 ${esc(houseName(l.house_id))} › ${esc(l.place_id ? placePath(l.place_id).join(" › ") : T.somewhere)}</div></div>`;
+          ${ed.locs.length > 1 ? `<button class="btn" data-rm="${i}">${T.removeLoc}</button>` : ""}</div></div>`;
     }).join("");
   };
   const onLoc = async e => {
     const box = e.target.closest(".locEd"); if (!box) return;
     const l = ed.locs[+box.dataset.i], f = e.target.dataset.f;
     if (e.type === "click") { if (e.target.dataset.rm !== undefined) { ed.locs.splice(+e.target.dataset.rm, 1); drawLocs(); } return; }
-    if (f === "house") { l.house_id = +e.target.value; l.place_id = 0; drawLocs(); }
-    else if (f === "place") {
-      if (e.target.value !== "new") { l.place_id = +e.target.value; drawLocs(); return; }
-      const inside = l.place_id ? placeById(l.place_id) : null;
-      const name = prompt(T.newPlaceIn(inside ? placePath(inside.id).join(" › ") : ""));
-      if (name && name.trim()) {
-        try {
-          const p = await api("POST", "/api/places", { house_id: l.house_id, parent_id: l.place_id || 0, name: name.trim() });
-          await loadState(); l.place_id = p.id;
-        } catch (er) { fail(er); }
-      }
+    if (f === "house") { l.house_id = +e.target.value; l.room_id = l.place_id = 0; drawLocs(); }
+    else if (f === "room" || f === "place") {
+      if (e.target.value === "new") {
+        const asking = f === "room" ? T.newRoomIn(houseById(l.house_id)?.name || "") : T.newPlaceIn(roomById(l.room_id)?.name || "");
+        const name = (prompt(asking) || "").trim();
+        if (name) {
+          try {
+            const made = f === "room" ? await api("POST", "/api/rooms", { house_id: l.house_id, name })
+                                      : await api("POST", "/api/places", { room_id: l.room_id, name });
+            await loadState();
+            if (f === "room") { l.room_id = made.id; l.place_id = 0; } else l.place_id = made.id;
+          } catch (er) { fail(er); }
+        }
+      } else if (f === "room") { l.room_id = +e.target.value; l.place_id = 0; }
+      else l.place_id = +e.target.value;
       drawLocs();
+      // a new room usually needs its place next
+      if (f === "room" && l.room_id) { const sel = $("eLocs").querySelector(`.locEd[data-i="${box.dataset.i}"] select[data-f="place"]`); sel && sel.focus(); }
     } else if (f === "quantity") l.quantity = Math.max(1, +e.target.value || 1);
     else if (f === "note") l.note = e.target.value;
   };
   const save = async () => {
     if (!ed.name.trim()) { toast(T.needName); $("eName").focus(); return; }
-    if (!ed.locs.length || !ed.locs.every(l => l.house_id)) { toast(T.needLoc); return; }
+    if (!ed.locs.length || !ed.locs.every(l => l.house_id && l.room_id && l.place_id)) {
+      ed.tried = true; drawLocs(); toast(T.needLoc, 4000); $("eLocs").scrollIntoView({ block: "center" }); return;
+    }
     $("main").classList.add("busy"); $("eSave").textContent = T.saving;
     try {
       const body = { name: ed.name, kind: ed.kind, details: ed.details, tags: ed.tags, locations: ed.locs };
@@ -479,81 +517,77 @@ function showEditor(item) {
   if (!ed.id) $("eName").focus();
 }
 
-// ---------------------------------------------------------------- places
+// ---------------------------------------------------------------- houses, rooms, places
 function showPlaces() {
-  const kids = {};
-  for (const p of S.places) (kids[p.parent_id || 0] ||= []).push(p);
-  const branch = (houseId, pid) => {
-    const list = (kids[pid] || []).filter(p => p.house_id === houseId);
-    if (!list.length) return "";
-    return `<ul class="tree">${list.map(p => `<li><div class="node">
-      <button class="pn" data-open="${p.id}">${esc(p.name)} <small>${p.items ? "· " + T.items(p.items) : ""}</small></button>
-      <button class="i" data-addin="${p.id}" title="${esc(T.addIn)}">➕</button>
-      <button class="i" data-menu="${p.id}" title="${esc(T.rename)}">⋯</button></div>${branch(houseId, p.id)}</li>`).join("")}</ul>`;
-  };
+  const count = n => n ? ` <small>· ${T.items(n)}</small>` : "";
   $("main").innerHTML = `
     <div class="row"><h3 style="margin:.2rem 0;flex:1">${T.placesTitle}</h3><button class="btn" id="addHouse">${T.addHouse}</button></div>
     <p class="muted small">${T.placesHint}</p>
     ${S.houses.map(h => `<div class="card">
-      <div class="row"><h3 style="margin:0;flex:1">🏠 ${esc(h.name)} <small class="muted">· ${T.items(h.items)}</small></h3>
-        <button class="i btn" data-hmenu="${h.id}">⋯</button></div>
-      ${branch(h.id, 0) || ""}
-      <button class="btn" data-addtop="${h.id}" style="margin-top:.5rem">${T.addTop}</button></div>`).join("")}`;
+      <div class="row"><h3 style="margin:0;flex:1">🏠 ${esc(h.name)}${count(h.items)}</h3>
+        <button class="btn" data-hmenu="${h.id}">⋯</button></div>
+      ${roomsOf(h.id).map(r => `<div class="room">
+        <div class="node"><button class="pn" data-openroom="${r.id}">🚪 ${esc(r.name)}${count(r.items)}</button>
+          <button class="i" data-addplace="${r.id}" title="${esc(T.addPlace)}">➕</button>
+          <button class="i" data-rmenu="${r.id}" title="${esc(T.rename)}">⋯</button></div>
+        <ul class="tree">${placesOf(r.id).map(p => `<li><div class="node">
+          <button class="pn" data-openplace="${p.id}">📍 ${esc(p.name)}${count(p.items)}</button>
+          <button class="i" data-pmenu="${p.id}" title="${esc(T.rename)}">⋯</button></div></li>`).join("")
+          || `<li class="muted small" style="padding:.2rem 0">${T.noPlaces}</li>`}</ul></div>`).join("")}
+      <button class="btn" data-addroom="${h.id}" style="margin-top:.6rem">${T.addRoom}</button></div>`).join("")}`;
   $("main").onclick = async e => {
     const t = e.target.closest("button"); if (!t) return;
     const d = t.dataset;
     try {
-      if (d.open) return go(`#/?place=${d.open}`);
-      if (d.addtop || d.addin) {
-        const parent = d.addin ? placeById(+d.addin) : null;
-        const name = prompt(T.newPlaceIn(parent ? placePath(parent.id).join(" › ") : ""));
-        if (!name || !name.trim()) return;
-        await api("POST", "/api/places", { house_id: parent ? parent.house_id : +d.addtop, parent_id: parent ? parent.id : 0, name: name.trim() });
-        return route();
+      if (d.openroom) return go(`#/?room=${d.openroom}`);
+      if (d.openplace) return go(`#/?place=${d.openplace}`);
+      if (d.addroom) {
+        const name = (prompt(T.newRoomIn(houseById(+d.addroom).name)) || "").trim(); if (!name) return;
+        await api("POST", "/api/rooms", { house_id: +d.addroom, name }); return route();
       }
-      if (d.menu) return placeMenu(placeById(+d.menu));
-      if (d.hmenu) return houseMenu(S.houses.find(h => h.id === +d.hmenu));
+      if (d.addplace) {
+        const name = (prompt(T.newPlaceIn(roomById(+d.addplace).name)) || "").trim(); if (!name) return;
+        await api("POST", "/api/places", { room_id: +d.addplace, name }); return route();
+      }
+      if (d.pmenu) return placeMenu(placeById(+d.pmenu));
+      if (d.rmenu) return roomMenu(roomById(+d.rmenu));
+      if (d.hmenu) return houseMenu(houseById(+d.hmenu));
       if (t.id === "addHouse") {
-        const name = prompt(T.houseAsk); if (!name || !name.trim()) return;
-        await api("POST", "/api/houses", { name: name.trim() }); return route();
+        const name = (prompt(T.houseAsk) || "").trim(); if (!name) return;
+        await api("POST", "/api/houses", { name }); return route();
       }
     } catch (er) { fail(er); }
   };
 }
 function sheet(html) { $("sheet").innerHTML = html; $("modal").hidden = false; }
 $("modal").onclick = e => { if (e.target === $("modal")) $("modal").hidden = true; };
+function menuSheet(title, extra, onSave, onDelete, value, maxlength) {
+  sheet(`<h3>${title}</h3>
+    <label class="field"><span>${T.rename}</span><input id="mName" maxlength="${maxlength}" value="${esc(value)}"></label>${extra}
+    <div class="row end" style="margin-top:.8rem"><button class="btn danger" id="mDel">${T.remove}</button>
+      <button class="btn" id="mCancel">${T.cancel}</button><button class="btn primary" id="mSave">${T.save}</button></div>`);
+  $("mCancel").onclick = () => { $("modal").hidden = true; };
+  $("mSave").onclick = async () => { try { await onSave(); route(); } catch (e) { fail(e); } };
+  $("mDel").onclick = async () => { try { if (await onDelete()) route(); } catch (e) { fail(e); } };
+}
 function placeMenu(p) {
-  const path = placePath(p.id).join(" › ");
-  // where it may go: the house itself, or any place of the house that is not inside it
-  const inside = new Set([p.id]); let grew = true;
-  while (grew) { grew = false; for (const q of S.places) if (q.parent_id && inside.has(q.parent_id) && !inside.has(q.id)) { inside.add(q.id); grew = true; } }
-  const targets = treeOf(p.house_id).filter(({ place }) => !inside.has(place.id));
-  sheet(`<h3>${esc(houseName(p.house_id))} › ${esc(path)}</h3>
-    <label class="field"><span>${T.rename}</span><input id="pName" maxlength="120" value="${esc(p.name)}"></label>
-    <label class="field"><span>${T.movePick}</span><select id="pParent"><option value="0">${esc(T.top)}</option>${targets.map(({ place, depth }) =>
-      `<option value="${place.id}" ${place.id === p.parent_id ? "selected" : ""}>${"\u00a0\u00a0\u00a0".repeat(depth)}${depth ? "└ " : ""}${esc(place.name)}</option>`).join("")}</select></label>
-    <div class="row end" style="margin-top:.8rem"><button class="btn danger" id="pDel">${T.remove}</button>
-      <button class="btn" id="pCancel">${T.cancel}</button><button class="btn primary" id="pSave">${T.save}</button></div>`);
-  $("pCancel").onclick = () => { $("modal").hidden = true; };
-  $("pSave").onclick = async () => {
-    try { await api("PUT", `/api/places/${p.id}`, { name: $("pName").value, parent_id: +$("pParent").value }); route(); } catch (e) { fail(e); }
-  };
-  $("pDel").onclick = async () => {
-    if (!confirm(T.removeAsk(p.name))) return;
-    try { await api("DELETE", `/api/places/${p.id}`); route(); } catch (e) { fail(e); }
-  };
+  const room = roomById(p.room_id);
+  const rooms = S.houses.map(h => roomsOf(h.id).map(r =>
+    `<option value="${r.id}" ${r.id === p.room_id ? "selected" : ""}>${esc(h.name)} › ${esc(r.name)}</option>`).join("")).join("");
+  menuSheet(`📍 ${esc(houseById(room.house_id)?.name)} › ${esc(room.name)} › ${esc(p.name)}`,
+    `<label class="field"><span>${T.moveTo}</span><select id="mRoom">${rooms}</select></label>`,
+    () => api("PUT", `/api/places/${p.id}`, { name: $("mName").value, room_id: +$("mRoom").value }),
+    async () => confirm(T.removeAsk(p.name)) && (await api("DELETE", `/api/places/${p.id}`), true), p.name, 120);
+}
+function roomMenu(r) {
+  menuSheet(`🚪 ${esc(houseById(r.house_id)?.name)} › ${esc(r.name)}`, "",
+    () => api("PUT", `/api/rooms/${r.id}`, { name: $("mName").value }),
+    async () => confirm(T.removeAsk(r.name)) && (await api("DELETE", `/api/rooms/${r.id}`), true), r.name, 120);
 }
 function houseMenu(h) {
-  sheet(`<h3>🏠 ${esc(h.name)}</h3>
-    <label class="field"><span>${T.houseRename}</span><input id="hName" maxlength="40" value="${esc(h.name)}"></label>
-    <div class="row end" style="margin-top:.8rem"><button class="btn danger" id="hDel">${T.houseDel}</button>
-      <button class="btn" id="hCancel">${T.cancel}</button><button class="btn primary" id="hSave">${T.save}</button></div>`);
-  $("hCancel").onclick = () => { $("modal").hidden = true; };
-  $("hSave").onclick = async () => { try { await api("PUT", `/api/houses/${h.id}`, { name: $("hName").value }); route(); } catch (e) { fail(e); } };
-  $("hDel").onclick = async () => {
-    if (!confirm(T.houseDelAsk(h.name))) return;
-    try { await api("DELETE", `/api/houses/${h.id}`); route(); } catch (e) { fail(e); }
-  };
+  menuSheet(`🏠 ${esc(h.name)}`, "",
+    () => api("PUT", `/api/houses/${h.id}`, { name: $("mName").value }),
+    async () => confirm(T.houseDelAsk(h.name)) && (await api("DELETE", `/api/houses/${h.id}`), true), h.name, 40);
 }
 
 // ---------------------------------------------------------------- start

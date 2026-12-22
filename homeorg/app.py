@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""🏠 Home Organizer for Pineapple Hub: where is it? Items (objects and documents) with photos and details, kept in
-places (rooms, furniture, drawers, boxes, nested as deep as needed) of one or more houses (GVA and TVK to start).
+"""🏠 Home Organizer for Pineapple Hub: where is it? Items (objects and documents) with photos and details, each
+classified on three levels: house (GVA and TVK to start) › room › place (furniture, drawer, box, shelf…).
 An item can be in several places, also in different houses.
 
     python3 app.py <data folder> <port> [--dev]     (listens on 127.0.0.1 only)
@@ -82,6 +82,35 @@ def tags_of(value) -> str:
 # ------------------------------------------------------------------ data
 
 class Store:
+    """Three levels, always: house › room › place (furniture, drawer, box, shelf…). Every item location names all
+    three; an item can have several locations, also in different houses."""
+
+    SCHEMA = [
+        """CREATE TABLE IF NOT EXISTS houses (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL,
+            position INTEGER NOT NULL DEFAULT 0)""",
+        """CREATE TABLE IF NOT EXISTS rooms (id INTEGER PRIMARY KEY AUTOINCREMENT,
+            house_id INTEGER NOT NULL REFERENCES houses(id), name TEXT NOT NULL, note TEXT NOT NULL DEFAULT '')""",
+        "CREATE INDEX IF NOT EXISTS rooms_house ON rooms (house_id)",
+        """CREATE TABLE IF NOT EXISTS places (id INTEGER PRIMARY KEY AUTOINCREMENT,
+            room_id INTEGER NOT NULL REFERENCES rooms(id), name TEXT NOT NULL, note TEXT NOT NULL DEFAULT '')""",
+        "CREATE INDEX IF NOT EXISTS places_room ON places (room_id)",
+        """CREATE TABLE IF NOT EXISTS items (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL,
+            kind TEXT NOT NULL DEFAULT 'object', details TEXT NOT NULL DEFAULT '', tags TEXT NOT NULL DEFAULT '',
+            created_at TEXT, created_by TEXT, updated_at TEXT, updated_by TEXT)""",
+        # room_id/place_id are NULL only in locations kept from before the three levels: shown "to complete"
+        """CREATE TABLE IF NOT EXISTS item_places (id INTEGER PRIMARY KEY AUTOINCREMENT,
+            item_id INTEGER NOT NULL REFERENCES items(id) ON DELETE CASCADE,
+            house_id INTEGER NOT NULL REFERENCES houses(id), room_id INTEGER REFERENCES rooms(id),
+            place_id INTEGER REFERENCES places(id),
+            quantity INTEGER NOT NULL DEFAULT 1, note TEXT NOT NULL DEFAULT '')""",
+        "CREATE INDEX IF NOT EXISTS item_places_item ON item_places (item_id)",
+        """CREATE TABLE IF NOT EXISTS photos (id INTEGER PRIMARY KEY AUTOINCREMENT,
+            item_id INTEGER NOT NULL REFERENCES items(id) ON DELETE CASCADE,
+            position INTEGER NOT NULL DEFAULT 0, created_at TEXT)""",
+        "CREATE INDEX IF NOT EXISTS photos_item ON photos (item_id)",
+        "CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL)",
+    ]
+
     def __init__(self, folder: Path):
         self.folder = folder
         self.db = folder / "homeorg.db"
@@ -90,33 +119,59 @@ class Store:
         self.photos.mkdir(parents=True, exist_ok=True)
         self.thumbs.mkdir(parents=True, exist_ok=True)
         self.lock = threading.Lock()
-        with self.conn() as c:
-            c.executescript("""
-            PRAGMA journal_mode=WAL;
-            CREATE TABLE IF NOT EXISTS houses (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL,
-                position INTEGER NOT NULL DEFAULT 0);
-            CREATE TABLE IF NOT EXISTS places (id INTEGER PRIMARY KEY AUTOINCREMENT,
-                house_id INTEGER NOT NULL REFERENCES houses(id), parent_id INTEGER REFERENCES places(id),
-                name TEXT NOT NULL, note TEXT NOT NULL DEFAULT '');
-            CREATE INDEX IF NOT EXISTS places_house ON places (house_id);
-            CREATE TABLE IF NOT EXISTS items (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL,
-                kind TEXT NOT NULL DEFAULT 'object', details TEXT NOT NULL DEFAULT '', tags TEXT NOT NULL DEFAULT '',
-                created_at TEXT, created_by TEXT, updated_at TEXT, updated_by TEXT);
-            CREATE TABLE IF NOT EXISTS item_places (id INTEGER PRIMARY KEY AUTOINCREMENT,
-                item_id INTEGER NOT NULL REFERENCES items(id) ON DELETE CASCADE,
-                house_id INTEGER NOT NULL REFERENCES houses(id), place_id INTEGER REFERENCES places(id),
-                quantity INTEGER NOT NULL DEFAULT 1, note TEXT NOT NULL DEFAULT '');
-            CREATE INDEX IF NOT EXISTS item_places_item ON item_places (item_id);
-            CREATE TABLE IF NOT EXISTS photos (id INTEGER PRIMARY KEY AUTOINCREMENT,
-                item_id INTEGER NOT NULL REFERENCES items(id) ON DELETE CASCADE,
-                position INTEGER NOT NULL DEFAULT 0, created_at TEXT);
-            CREATE INDEX IF NOT EXISTS photos_item ON photos (item_id);
-            CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
-            """)
+        c = self.conn()
+        try:
+            c.execute("PRAGMA journal_mode=WAL")
+            tree = "parent_id" in {r[1] for r in c.execute("PRAGMA table_info(places)")}
+            if tree:
+                c.execute("PRAGMA foreign_keys = OFF")  # tables are rebuilt; must be set outside the transaction
+            c.execute("BEGIN")
+            if tree:
+                self._from_tree(c)
+            for statement in self.SCHEMA:
+                c.execute(statement)
             if not c.execute("SELECT 1 FROM settings WHERE key = 'seeded'").fetchone():
                 for i, name in enumerate(FIRST_HOUSES):
                     c.execute("INSERT INTO houses (name, position) VALUES (?, ?)", (name, i))
                 c.execute("INSERT INTO settings (key, value) VALUES ('seeded', '1')")
+            c.commit()
+        finally:
+            c.close()
+
+    def _from_tree(self, c) -> None:
+        """The first version had places nested freely. Now: a top place becomes a room; a place below it becomes a
+        place of that room, named with its whole path below the room ("Armadio › Cassetto 2")."""
+        old = {r["id"]: dict(r) for r in c.execute("SELECT * FROM places")}
+        links = [dict(r) for r in c.execute("SELECT * FROM item_places")]
+
+        def chain(pid):  # from the top place down to pid
+            out, seen = [], set()
+            while pid in old and pid not in seen:
+                seen.add(pid)
+                out.append(old[pid])
+                pid = old[pid]["parent_id"]
+            return out[::-1]
+        c.execute("DROP TABLE item_places")
+        c.execute("DROP TABLE places")
+        for statement in self.SCHEMA:
+            c.execute(statement)
+        room_of, place_of = {}, {}
+        for pid in sorted(old):
+            ch = chain(pid)
+            top = ch[0]
+            if top["id"] not in room_of:
+                room_of[top["id"]] = c.execute("INSERT INTO rooms (house_id, name, note) VALUES (?, ?, ?)",
+                                               (top["house_id"], top["name"], top["note"])).lastrowid
+            if len(ch) > 1:
+                place_of[pid] = c.execute("INSERT INTO places (room_id, name, note) VALUES (?, ?, ?)", (
+                    room_of[top["id"]], " › ".join(p["name"] for p in ch[1:])[:NAME_MAX], ch[-1]["note"])).lastrowid
+        for link in links:
+            room = place = None
+            if link["place_id"] in old:
+                room, place = room_of[chain(link["place_id"])[0]["id"]], place_of.get(link["place_id"])
+            c.execute("INSERT INTO item_places (id, item_id, house_id, room_id, place_id, quantity, note) "
+                      "VALUES (?, ?, ?, ?, ?, ?, ?)", (link["id"], link["item_id"], link["house_id"], room, place,
+                                                       link["quantity"], link["note"]))
 
     def conn(self) -> sqlite3.Connection:
         c = sqlite3.connect(self.db, timeout=10)
@@ -124,22 +179,22 @@ class Store:
         c.execute("PRAGMA foreign_keys = ON")
         return c
 
-    # ---------- houses and places
+    # ---------- houses, rooms, places
     def state(self) -> dict:
         with self.conn() as c:
             houses = [dict(r) for r in c.execute("SELECT id, name, position FROM houses ORDER BY position, id")]
-            places = [dict(r) for r in c.execute("SELECT id, house_id, parent_id, name, note FROM places")]
-            counts = dict(c.execute("SELECT place_id, COUNT(DISTINCT item_id) FROM item_places "
-                                    "WHERE place_id IS NOT NULL GROUP BY place_id").fetchall())
-            hcounts = dict(c.execute("SELECT house_id, COUNT(DISTINCT item_id) FROM item_places "
-                                     "GROUP BY house_id").fetchall())
+            rooms = [dict(r) for r in c.execute("SELECT id, house_id, name, note FROM rooms")]
+            places = [dict(r) for r in c.execute("SELECT id, room_id, name, note FROM places")]
+            count = {col: dict(c.execute(f"SELECT {col}, COUNT(DISTINCT item_id) FROM item_places "
+                                         f"WHERE {col} IS NOT NULL GROUP BY {col}").fetchall())
+                     for col in ("house_id", "room_id", "place_id")}
             total = c.execute("SELECT COUNT(*) FROM items").fetchone()[0]
-        for p in places:
-            p["items"] = counts.get(p["id"], 0)
-        for h in houses:
-            h["items"] = hcounts.get(h["id"], 0)
-        places.sort(key=lambda p: (p["house_id"], fold(p["name"])))
-        return {"houses": houses, "places": places, "total": total}
+        for rows, col in ((houses, "house_id"), (rooms, "room_id"), (places, "place_id")):
+            for r in rows:
+                r["items"] = count[col].get(r["id"], 0)
+        rooms.sort(key=lambda r: fold(r["name"]))
+        places.sort(key=lambda p: fold(p["name"]))
+        return {"houses": houses, "rooms": rooms, "places": places, "total": total}
 
     def add_house(self, name: str) -> dict:
         name = clean(name, 40, True)
@@ -159,66 +214,85 @@ class Store:
                 raise Problem("not_found", 404)
 
     def delete_house(self, hid: int) -> None:
+        """Only a house no item is in; its (empty) rooms and places go with it."""
         with self.lock, self.conn() as c:
             if not c.execute("SELECT 1 FROM houses WHERE id = ?", (hid,)).fetchone():
                 raise Problem("not_found", 404)
             if c.execute("SELECT 1 FROM item_places WHERE house_id = ?", (hid,)).fetchone():
                 raise Problem("house_not_empty", 409)
-            c.execute("DELETE FROM places WHERE house_id = ?", (hid,))
+            c.execute("DELETE FROM places WHERE room_id IN (SELECT id FROM rooms WHERE house_id = ?)", (hid,))
+            c.execute("DELETE FROM rooms WHERE house_id = ?", (hid,))
             c.execute("DELETE FROM houses WHERE id = ?", (hid,))
 
-    def _place(self, c, pid: int):
-        return c.execute("SELECT * FROM places WHERE id = ?", (pid,)).fetchone()
-
-    def add_place(self, house_id: int, parent_id, name: str, note: str = "") -> dict:
+    def add_room(self, house_id: int, name: str, note: str = "") -> dict:
         name = clean(name, NAME_MAX, True)
         with self.lock, self.conn() as c:
             if not c.execute("SELECT 1 FROM houses WHERE id = ?", (house_id,)).fetchone():
                 raise Problem("not_found", 404)
-            if parent_id:
-                parent = self._place(c, parent_id)
-                if not parent or parent["house_id"] != house_id:
-                    raise Problem("bad_parent")
-            same = c.execute("SELECT id FROM places WHERE house_id = ? AND parent_id IS ? AND name = ? COLLATE NOCASE",
-                             (house_id, parent_id or None, name)).fetchone()
-            if same:  # already there: use it
-                return {"id": same[0], "name": name, "house_id": house_id, "parent_id": parent_id or None}
-            pid = c.execute("INSERT INTO places (house_id, parent_id, name, note) VALUES (?, ?, ?, ?)",
-                            (house_id, parent_id or None, name, clean(note, TEXT_MAX))).lastrowid
-        return {"id": pid, "name": name, "house_id": house_id, "parent_id": parent_id or None}
+            same = c.execute("SELECT id FROM rooms WHERE house_id = ? AND name = ? COLLATE NOCASE",
+                             (house_id, name)).fetchone()
+            rid = same[0] if same else c.execute("INSERT INTO rooms (house_id, name, note) VALUES (?, ?, ?)",
+                                                 (house_id, name, clean(note, TEXT_MAX))).lastrowid
+        return {"id": rid, "house_id": house_id, "name": name}
+
+    def update_room(self, rid: int, body: dict) -> None:
+        with self.lock, self.conn() as c:
+            r = c.execute("SELECT * FROM rooms WHERE id = ?", (rid,)).fetchone()
+            if not r:
+                raise Problem("not_found", 404)
+            c.execute("UPDATE rooms SET name = ?, note = ? WHERE id = ?", (
+                clean(body.get("name", r["name"]), NAME_MAX, True), clean(body.get("note", r["note"]), TEXT_MAX), rid))
+
+    def delete_room(self, rid: int) -> None:
+        """Only an empty room: no places in it and no item."""
+        with self.lock, self.conn() as c:
+            if not c.execute("SELECT 1 FROM rooms WHERE id = ?", (rid,)).fetchone():
+                raise Problem("not_found", 404)
+            if c.execute("SELECT 1 FROM places WHERE room_id = ?", (rid,)).fetchone():
+                raise Problem("room_has_places", 409)
+            if c.execute("SELECT 1 FROM item_places WHERE room_id = ?", (rid,)).fetchone():
+                raise Problem("room_has_items", 409)
+            c.execute("DELETE FROM rooms WHERE id = ?", (rid,))
+
+    def add_place(self, room_id: int, name: str, note: str = "") -> dict:
+        name = clean(name, NAME_MAX, True)
+        with self.lock, self.conn() as c:
+            room = c.execute("SELECT house_id FROM rooms WHERE id = ?", (room_id,)).fetchone()
+            if not room:
+                raise Problem("not_found", 404)
+            same = c.execute("SELECT id FROM places WHERE room_id = ? AND name = ? COLLATE NOCASE",
+                             (room_id, name)).fetchone()
+            pid = same[0] if same else c.execute("INSERT INTO places (room_id, name, note) VALUES (?, ?, ?)",
+                                                 (room_id, name, clean(note, TEXT_MAX))).lastrowid
+        return {"id": pid, "room_id": room_id, "house_id": room[0], "name": name}
 
     def update_place(self, pid: int, body: dict) -> None:
+        """Rename, or move to another room (also of another house): its items move with it."""
         with self.lock, self.conn() as c:
-            p = self._place(c, pid)
+            p = c.execute("SELECT * FROM places WHERE id = ?", (pid,)).fetchone()
             if not p:
                 raise Problem("not_found", 404)
-            name = clean(body.get("name", p["name"]), NAME_MAX, True)
-            note = clean(body.get("note", p["note"]), TEXT_MAX)
-            parent_id = body.get("parent_id", p["parent_id"]) or None
-            if parent_id:
-                parent = self._place(c, parent_id)
-                if not parent or parent["house_id"] != p["house_id"]:
-                    raise Problem("bad_parent")
-                walk = parent_id  # a place cannot go inside itself or one of its own places
-                while walk:
-                    if walk == pid:
-                        raise Problem("bad_parent")
-                    walk = c.execute("SELECT parent_id FROM places WHERE id = ?", (walk,)).fetchone()[0]
-            c.execute("UPDATE places SET name = ?, note = ?, parent_id = ? WHERE id = ?", (name, note, parent_id, pid))
+            room_id = int(body.get("room_id") or p["room_id"])
+            room = c.execute("SELECT house_id FROM rooms WHERE id = ?", (room_id,)).fetchone()
+            if not room:
+                raise Problem("not_found", 404)
+            c.execute("UPDATE places SET name = ?, note = ?, room_id = ? WHERE id = ?", (
+                clean(body.get("name", p["name"]), NAME_MAX, True), clean(body.get("note", p["note"]), TEXT_MAX),
+                room_id, pid))
+            c.execute("UPDATE item_places SET room_id = ?, house_id = ? WHERE place_id = ?", (room_id, room[0], pid))
 
     def delete_place(self, pid: int) -> None:
-        """Only an empty place: no places inside it and no items in it."""
+        """Only an empty place."""
         with self.lock, self.conn() as c:
-            if not self._place(c, pid):
+            if not c.execute("SELECT 1 FROM places WHERE id = ?", (pid,)).fetchone():
                 raise Problem("not_found", 404)
-            if c.execute("SELECT 1 FROM places WHERE parent_id = ?", (pid,)).fetchone():
-                raise Problem("place_has_places", 409)
             if c.execute("SELECT 1 FROM item_places WHERE place_id = ?", (pid,)).fetchone():
                 raise Problem("place_has_items", 409)
             c.execute("DELETE FROM places WHERE id = ?", (pid,))
 
     # ---------- items
     def _locations(self, c, body_locations) -> list[tuple]:
+        """Each location must name a place; its room and house come from the place (and must match if given)."""
         if not isinstance(body_locations, list) or not body_locations:
             raise Problem("location_required")
         out = []
@@ -226,18 +300,18 @@ class Store:
             if not isinstance(loc, dict):
                 raise Problem("bad_request")
             try:
-                hid = int(loc.get("house_id") or 0)
-                pid = int(loc.get("place_id") or 0) or None
+                pid = int(loc.get("place_id") or 0)
+                given_room, given_house = int(loc.get("room_id") or 0), int(loc.get("house_id") or 0)
                 qty = max(1, min(100000, int(loc.get("quantity") or 1)))
             except (TypeError, ValueError):
                 raise Problem("bad_request") from None
-            if not c.execute("SELECT 1 FROM houses WHERE id = ?", (hid,)).fetchone():
-                raise Problem("location_required")
-            if pid:
-                p = self._place(c, pid)
-                if not p or p["house_id"] != hid:
-                    raise Problem("bad_place")
-            out.append((hid, pid, qty, clean(loc.get("note"), 300)))
+            row = c.execute("SELECT p.id, p.room_id, r.house_id FROM places p JOIN rooms r ON r.id = p.room_id "
+                            "WHERE p.id = ?", (pid,)).fetchone() if pid else None
+            if not row:
+                raise Problem("location_incomplete")
+            if (given_room and given_room != row["room_id"]) or (given_house and given_house != row["house_id"]):
+                raise Problem("bad_place")
+            out.append((row["house_id"], row["room_id"], pid, qty, clean(loc.get("note"), 300)))
         return out
 
     def save_item(self, body: dict, who: str, item_id: int | None = None) -> int:
@@ -257,8 +331,8 @@ class Store:
                                  (name, kind, details, tags, now(), who, item_id)).rowcount:
                     raise Problem("not_found", 404)
                 c.execute("DELETE FROM item_places WHERE item_id = ?", (item_id,))
-            c.executemany("INSERT INTO item_places (item_id, house_id, place_id, quantity, note) VALUES (?, ?, ?, ?, ?)",
-                          [(item_id, *loc) for loc in locs])
+            c.executemany("INSERT INTO item_places (item_id, house_id, room_id, place_id, quantity, note) "
+                          "VALUES (?, ?, ?, ?, ?, ?)", [(item_id, *loc) for loc in locs])
         return item_id
 
     def delete_item(self, item_id: int) -> None:
@@ -269,22 +343,12 @@ class Store:
         for ph in photos:
             self._unlink(ph)
 
-    def _paths(self, c) -> tuple[dict, dict]:
-        houses = {r["id"]: r["name"] for r in c.execute("SELECT id, name FROM houses")}
-        places = {r["id"]: dict(r) for r in c.execute("SELECT id, house_id, parent_id, name FROM places")}
-
-        def path(pid):
-            names, seen = [], set()
-            while pid and pid in places and pid not in seen:
-                seen.add(pid)
-                names.append(places[pid]["name"])
-                pid = places[pid]["parent_id"]
-            return list(reversed(names))
-        return houses, {pid: path(pid) for pid in places}
-
-    def items(self, q: str = "", house: int = 0, kind: str = "", place: int = 0, item_id: int = 0) -> list[dict]:
+    def items(self, q: str = "", house: int = 0, kind: str = "", room: int = 0, place: int = 0,
+              item_id: int = 0) -> list[dict]:
         with self.conn() as c:
-            houses, paths = self._paths(c)
+            houses = {r["id"]: r["name"] for r in c.execute("SELECT id, name FROM houses")}
+            rooms = {r["id"]: r["name"] for r in c.execute("SELECT id, name FROM rooms")}
+            places = {r["id"]: r["name"] for r in c.execute("SELECT id, name FROM places")}
             rows = c.execute("SELECT * FROM items" + (" WHERE id = ?" if item_id else ""),
                              (item_id,) if item_id else ()).fetchall()
             locs, photos = {}, {}
@@ -292,35 +356,24 @@ class Store:
                 locs.setdefault(r["item_id"], []).append(dict(r))
             for r in c.execute("SELECT id, item_id FROM photos ORDER BY position, id"):
                 photos.setdefault(r["item_id"], []).append(r["id"])
-            children = {}
-            for r in c.execute("SELECT id, parent_id FROM places"):
-                children.setdefault(r["parent_id"], []).append(r["id"])
-        inside = set()
-        if place:  # the place and every place inside it
-            todo = [place]
-            while todo:
-                p = todo.pop()
-                if p not in inside:
-                    inside.add(p)
-                    todo += children.get(p, [])
         words = fold(q).split()
         out = []
         for r in rows:
             item = dict(r)
             item["locations"] = [{
-                "house_id": loc["house_id"], "house": houses.get(loc["house_id"], "?"), "place_id": loc["place_id"],
-                "path": paths.get(loc["place_id"], []) if loc["place_id"] else [],
+                "house_id": loc["house_id"], "house": houses.get(loc["house_id"], "?"),
+                "room_id": loc["room_id"], "room": rooms.get(loc["room_id"], ""),
+                "place_id": loc["place_id"], "place": places.get(loc["place_id"], ""),
                 "quantity": loc["quantity"], "note": loc["note"]} for loc in locs.get(item["id"], [])]
             item["photos"] = photos.get(item["id"], [])
-            if house and not any(loc["house_id"] == house for loc in item["locations"]):
-                continue
-            if kind in KINDS and item["kind"] != kind:
-                continue
-            if place and not any(loc["place_id"] in inside for loc in item["locations"]):
+            ls = item["locations"]
+            if (house and not any(x["house_id"] == house for x in ls)) or (kind in KINDS and item["kind"] != kind) \
+                    or (room and not any(x["room_id"] == room for x in ls)) \
+                    or (place and not any(x["place_id"] == place for x in ls)):
                 continue
             if words:
                 hay = fold(" ".join([item["name"], item["details"], item["tags"]]
-                                    + [" ".join([loc["house"], *loc["path"], loc["note"]]) for loc in item["locations"]]))
+                                    + [" ".join([x["house"], x["room"], x["place"], x["note"]]) for x in ls]))
                 if not all(w in hay for w in words):
                     continue
                 item["_score"] = sum(3 if w in fold(item["name"]) else 1 for w in words)
@@ -373,7 +426,7 @@ class Store:
 
 # ------------------------------------------------------------------ web
 
-ROUTE = re.compile(r"^/api/(houses|places|items|photos)(?:/(\d+))?(?:/(photos|first))?$")
+ROUTE = re.compile(r"^/api/(houses|rooms|places|items|photos)(?:/(\d+))?(?:/(photos|first))?$")
 
 
 def make_handler(folder: Path, store: Store, dev: bool = False):
@@ -456,8 +509,8 @@ def make_handler(folder: Path, store: Store, dev: bool = False):
                 if url.path == "/api/state":
                     return self._json(store.state())
                 if url.path == "/api/items":
-                    return self._json({"items": store.items(q.get("q", ""), int(q.get("house") or 0),
-                                                            q.get("kind", ""), int(q.get("place") or 0))})
+                    return self._json({"items": store.items(q.get("q", ""), int(q.get("house") or 0), q.get("kind", ""),
+                                                            int(q.get("room") or 0), int(q.get("place") or 0))})
                 m = ROUTE.match(url.path)
                 if m and m.group(1) == "items" and m.group(2) and not m.group(3):
                     found = store.items(item_id=int(m.group(2)))
@@ -485,12 +538,19 @@ def make_handler(folder: Path, store: Store, dev: bool = False):
                 if what == "houses" and method == "DELETE" and ident:
                     store.delete_house(ident)
                     return self._json({"ok": True})
+                if what == "rooms" and method == "POST" and not ident:
+                    return self._json(store.add_room(int(body.get("house_id") or 0), body.get("name"),
+                                                     body.get("note", "")), 201)
+                if what == "rooms" and method == "PUT" and ident:
+                    store.update_room(ident, body)
+                    return self._json({"ok": True})
+                if what == "rooms" and method == "DELETE" and ident:
+                    store.delete_room(ident)
+                    return self._json({"ok": True})
                 if what == "places" and method == "POST" and not ident:
-                    return self._json(store.add_place(int(body.get("house_id") or 0), int(body.get("parent_id") or 0),
-                                                      body.get("name"), body.get("note", "")), 201)
+                    return self._json(store.add_place(int(body.get("room_id") or 0), body.get("name"),
+                                                      body.get("note", "")), 201)
                 if what == "places" and method == "PUT" and ident:
-                    if "parent_id" in body:
-                        body["parent_id"] = int(body["parent_id"] or 0)
                     store.update_place(ident, body)
                     return self._json({"ok": True})
                 if what == "places" and method == "DELETE" and ident:
