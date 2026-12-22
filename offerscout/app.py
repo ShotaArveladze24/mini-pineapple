@@ -31,7 +31,7 @@ STATIC = HERE / "static"
 TZ = ZoneInfo("Europe/Zurich")
 MAX_BODY = 64 * 1024
 KEYS = {"anthropic_key": "ANTHROPIC_API_KEY", "gemini_key": "GEMINI_API_KEY"}
-DEFAULTS = {"provider": "claude", "claude_model": "claude-opus-5-6", "gemini_model": "gemini-flash-latest",
+DEFAULTS = {"provider": "gemini", "claude_model": "claude-opus-5-6", "gemini_model": "gemini-flash-latest",
             "effort": "medium", "run_time": "07:00", "lang": "it"}
 FIRST_WATCH = {
     "product": "Lavatrice a carica dall'alto",
@@ -354,6 +354,10 @@ class Runner:
                 traceback.print_exc()
                 continue
             u = result["usage"]
+            if u.get("model") and u["model"] != model:  # Gemini: the set model was gone, another took its place
+                log.append(f"{name}: model {model} not found, now using {u['model']}")
+                model = u["model"]
+                self.store.save_settings({"gemini_model": model})
             for k in ("tokens_in", "tokens_out", "searches"):
                 usage[k] += u.get(k) or 0
             if u.get("cost_usd") is None:
@@ -434,7 +438,7 @@ def scheduler(store: Store, runner: Runner, stop: threading.Event) -> None:
 
 # ------------------------------------------------------------------ web
 
-ROUTE = re.compile(r"^/api/(watches|offers|settings|telegram-test)(?:/(\d+))?(?:/(run|enabled|hide))?$")
+ROUTE = re.compile(r"^/api/(watches|offers|settings|telegram-test|key-test)(?:/(\d+))?(?:/(run|enabled|hide))?$")
 
 
 def make_handler(folder: Path, store: Store, runner: Runner, dev: bool = False):
@@ -573,6 +577,19 @@ def make_handler(folder: Path, store: Store, runner: Runner, dev: bool = False):
                         elif value:
                             write_env(folder, env_key, value)
                     return self._json({"ok": True})
+                if what == "key-test" and method == "POST":
+                    if not admin:
+                        raise Problem("admin_only", 403)
+                    key = str(body.get("key") or "").strip() or read_env(folder).get("GEMINI_API_KEY", "")
+                    if not key:
+                        raise Problem("no_key", 409)
+                    wanted = store.settings()["gemini_model"]
+                    try:
+                        models = agents.gemini_models(key)
+                    except agents.AgentError as e:
+                        return self._json({"ok": False, "error": str(e)})
+                    return self._json({"ok": True, "model": wanted, "model_ok": wanted in models,
+                                       "suggested": agents.best_flash(models), "count": len(models)})
                 if what == "telegram-test" and method == "POST":
                     env = read_env(folder)
                     if not env.get("TELEGRAM_BOT_TOKEN"):

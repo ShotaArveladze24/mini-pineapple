@@ -48,6 +48,15 @@ class Fake(BaseHTTPRequestHandler):
         self.wfile.write(body)
 
     def do_GET(self):
+        if self.path.startswith("/v1beta/models?"):
+            if self.headers.get("x-goog-api-key") != "AIzaTEST":
+                return self._out(400, {"error": {"message": "API key not valid"}})
+            return self._out(200, {"models": [
+                {"name": "models/gemini-2.5-flash", "supportedGenerationMethods": ["generateContent"]},
+                {"name": "models/gemini-3.1-flash", "supportedGenerationMethods": ["generateContent", "countTokens"]},
+                {"name": "models/gemini-3.1-flash-lite", "supportedGenerationMethods": ["generateContent"]},
+                {"name": "models/gemini-3.5-flash-preview", "supportedGenerationMethods": ["generateContent"]},
+                {"name": "models/text-embedding-004", "supportedGenerationMethods": ["embedContent"]}]})
         if self.path == "/shop/electrolux":
             return self._out(200, "<html><span class=price>CHF&nbsp;749.–</span></html>".encode(), "text/html")
         if self.path == "/shop/aeg":
@@ -77,6 +86,8 @@ class Fake(BaseHTTPRequestHandler):
                                    "usage": {"input_tokens": 9000, "output_tokens": 900,
                                              "server_tool_use": {"web_search_requests": 3, "web_fetch_requests": 2}}})
         if "generateContent" in self.path:
+            if "gemini-old" in self.path:
+                return self._out(404, {"error": {"message": "model not found"}})
             SEEN["gemini"].append({"path": self.path, "body": body, "key": self.headers.get("x-goog-api-key")})
             text = "Ecco:\n```json\n" + offers_json(base) + "\n```"
             return self._out(200, {"candidates": [{"content": {"parts": [{"text": text}]},
@@ -179,7 +190,9 @@ def test_flow():
             assert store.runs(wid)[0]["status"] == "no_key" and not SEEN["anthropic"]
 
             assert call(base, "PUT", "/api/settings", {"anthropic_key": "sk-ant-test1234"})[0] == 403  # not Admin
-            assert call(base, "PUT", "/api/settings", {"anthropic_key": "sk-ant-test1234", "run_time": "06:45"},
+            assert st["settings"]["provider"] == "gemini"                         # the default
+            assert call(base, "PUT", "/api/settings", {"provider": "claude", "anthropic_key": "sk-ant-test1234",
+                                                       "run_time": "06:45"},
                         admin=True)[0] == 200
             assert call(base, "PUT", "/api/settings", {"run_time": "7am"}, admin=True)[1]["error"] == "bad_time"
             assert call(base, "PUT", "/api/settings", {"anthropic_key": "a b"}, admin=True)[1]["error"] == "bad_key"
@@ -221,10 +234,25 @@ def test_flow():
             assert call(base, "POST", f"/api/watches/{wid}/run")[0] == 202
             wait_idle(runner)
             assert len(SEEN["gemini"]) == 3 and SEEN["gemini"][0]["key"] == "AIzaTEST"
+            assert "/models/gemini-flash-latest:generateContent" in SEEN["gemini"][0]["path"]
             assert SEEN["gemini"][0]["body"]["tools"] == [{"google_search": {}}]
             run = store.runs(wid)[0]
             assert run["status"] == "ok" and run["new"] == 0 and run["provider"] == "gemini" and run["cost_usd"] is None
             assert len(SEEN["telegram"]) == sent
+
+            # the key test, and a model that disappeared
+            assert call(base, "POST", "/api/key-test", {})[0] == 403
+            r = call(base, "POST", "/api/key-test", {}, admin=True)[1]
+            assert r == {"ok": True, "model": "gemini-flash-latest", "model_ok": False, "suggested": "gemini-3.1-flash",
+                         "count": 4}, r
+            assert call(base, "POST", "/api/key-test", {"key": "wrong"}, admin=True)[1]["ok"] is False
+            assert agents.best_flash(["gemini-flash-latest", "gemini-3.1-flash"]) == "gemini-flash-latest"
+            call(base, "PUT", "/api/settings", {"gemini_model": "gemini-old"}, admin=True)
+            runner.run(wid, "manual")
+            run = store.runs(wid)[0]
+            assert run["status"] == "ok" and run["model"] == "gemini-3.1-flash" and "gemini-old not found" in run["log"]
+            assert store.settings()["gemini_model"] == "gemini-3.1-flash"
+            assert "/models/gemini-3.1-flash:generateContent" in SEEN["gemini"][-1]["path"]
 
             # a price drop is noticed
             with store.conn() as c:
@@ -292,7 +320,7 @@ def test_scheduler():
         stop.wait = fast_wait
         app.scheduler(store, runner, stop)
         assert ran == []                       # no key: waits, records nothing
-        (folder / ".env").write_text("ANTHROPIC_API_KEY=sk-ant-x\n")
+        (folder / ".env").write_text("GEMINI_API_KEY=AIza-x\n")
         calls = {"n": 0}
 
         def fast_wait(t):  # three ticks, then stop

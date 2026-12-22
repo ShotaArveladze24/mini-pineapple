@@ -77,7 +77,7 @@ fi
 cat <<'MSG'
 
 Done. Open the hub, then 🧰 Tools → 🏷️ Offer Scout:
-- ⚙️ Settings (Admin): paste an Anthropic API key (Claude, paid) or a Gemini key (free tier) and choose the AI.
+- ⚙️ Settings (Admin): paste a Gemini key (aistudio.google.com/apikey, free tier), then "Prova la chiave".
   Until a key is there, no search runs.
 - Telegram (optional): hub Admin → Apps → Offer Scout → Telegram bot (the hub's own bot works).
 - "Lavatrice a carica dall'alto" (max 1000 CHF) is already there and runs every morning at 07:00.

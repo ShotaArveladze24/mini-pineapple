@@ -32,16 +32,19 @@ The agents' summaries, every search (cost, number of web searches, errors per ag
 ⚙️ Settings in the app; only the Admin sees and changes them. The keys go into `~/Webapp_PNC/offer-scout/.env`
 (private file) and never reach the browser again (only their last 4 characters).
 
-- **Claude (Anthropic), paid**: an API key from the Claude Console (platform.claude.com → API keys). Default model
+- **Gemini (Google), free tier — the default**: a key from aistudio.google.com/apikey (the same kind DeutschPath
+  uses). Model `gemini-flash-latest` with Google Search grounding; free within Google's daily limits. "Test the key"
+  checks the key and that the model exists for it. If Google retires the set model, the app moves to the newest
+  stable Flash model the key can use, by itself, and notes it in the search's log. Gemini is less careful with prices
+  and links than Claude, which the Pi's link check helps with.
+- **Claude (Anthropic), paid**, if you switch to it: an API key from the Claude Console (platform.claude.com →
+  API keys). Default model
   `claude-opus-5-6` with web search and web fetch; effort *medium* (low is cheaper, high more thorough). Opus 5.6
   needs the organization's default 30-day data retention. Prices: $4 per million input tokens, $20 per million output
   tokens and $10 per 1,000 web searches; each agent uses at most 8 searches and 8 page reads. Estimate, not measured:
   roughly $0.50–1.50 for one product's morning search (three agents), so $15–45 a month per active product.
   Lower effort, fewer agents or Gemini cost less. The real cost of every search is in its history, and the
   month's total is on the product's card.
-- **Gemini (Google), free tier**: a key from aistudio.google.com/apikey (the same kind DeutschPath uses). Model
-  `gemini-flash-latest` with Google Search. Free within Google's daily limits; less careful with prices and links
-  than Claude, which the link check helps with.
 - Search time, and the language of the agents' summaries.
 
 Without a key the morning search waits and nothing is sent anywhere; once the Admin saves a key, today's search

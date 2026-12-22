@@ -105,10 +105,13 @@ const T = IT ? {
   clear: "Cancella la chiave salvata", claudeModel: "Modello Claude", geminiModel: "Modello Gemini", effort: "Impegno degli agenti (Claude)",
   efforts: { low: "basso (più economico)", medium: "medio", high: "alto (più accurato, più caro)" }, runTime: "Ora della ricerca (Ginevra)",
   lang: "Lingua dei riassunti", telegram: "Telegram", tgOk: "Bot configurato.", tgNo: "Nessun bot: l'Admin lo imposta nel hub, Admin → App → Offer Scout → Bot Telegram (può usare lo stesso bot del hub).",
+  test: "Prova la chiave", testOk: m => `Chiave valida, modello ${m} disponibile.`,
+  testOther: (m, s) => s ? `Chiave valida, ma ${m} non esiste: uso ${s} (premi Salva).` : `Chiave valida, ma ${m} non esiste e non trovo un modello Flash.`,
+  geminiNote: "Gratis entro i limiti giornalieri di Google. Se il modello impostato sparisce, l'app passa da sola al Flash più recente.",
   tgTest: "Mandami un messaggio di prova", tgSent: "Messaggio inviato", costNote: "Claude: circa 4 $ per milione di token in entrata, 20 $ in uscita (Opus 5.6) più 10 $ ogni 1000 ricerche web. Il costo di ogni ricerca è mostrato nella cronologia.",
   errors: { product_required: "Scrivi cosa cerchi.", price_required: "Indica un prezzo massimo.", agents_required: "Scegli almeno un agente.",
     busy: "C'è già una ricerca in corso.", admin_only: "Solo l'Admin.", bad_model: "Nome del modello non valido.", bad_time: "Ora non valida (HH:MM).",
-    bad_key: "Chiave non valida.", no_telegram: "Nessun bot Telegram configurato.", not_found: "Non trovato.", network: "Il Raspberry non risponde.", other: "Errore" },
+    bad_key: "Chiave non valida.", no_key: "Incolla prima la chiave.", no_telegram: "Nessun bot Telegram configurato.", not_found: "Non trovato.", network: "Il Raspberry non risponde.", other: "Errore" },
 } : {
   app: "Offer Scout", list: "🏷️ Products", settings: "⚙️ Settings", add: "＋ Product",
   intro: h => `Every morning at ${h} the agents look for offers on the active products: online shops that deliver to Switzerland and shops in Geneva. Switch a product off when you no longer need it.`,
@@ -134,10 +137,13 @@ const T = IT ? {
   clear: "Delete the saved key", claudeModel: "Claude model", geminiModel: "Gemini model", effort: "Agent effort (Claude)",
   efforts: { low: "low (cheaper)", medium: "medium", high: "high (more thorough, costs more)" }, runTime: "Search time (Geneva)",
   lang: "Language of the summaries", telegram: "Telegram", tgOk: "Bot set up.", tgNo: "No bot: the Admin sets it in the hub, Admin → Apps → Offer Scout → Telegram bot (the hub's own bot works).",
+  test: "Test the key", testOk: m => `Key valid, model ${m} available.`,
+  testOther: (m, s) => s ? `Key valid, but ${m} does not exist: using ${s} (press Save).` : `Key valid, but ${m} does not exist and no Flash model was found.`,
+  geminiNote: "Free within Google's daily limits. If the set model disappears, the app moves to the newest Flash on its own.",
   tgTest: "Send me a test message", tgSent: "Message sent", costNote: "Claude: about $4 per million input tokens, $20 output (Opus 5.6) plus $10 per 1,000 web searches. Each search's cost shows in the history.",
   errors: { product_required: "Say what you are looking for.", price_required: "Give a maximum price.", agents_required: "Choose at least one agent.",
     busy: "A search is already running.", admin_only: "Admin only.", bad_model: "Not a valid model name.", bad_time: "Not a valid time (HH:MM).",
-    bad_key: "Not a valid key.", no_telegram: "No Telegram bot set up.", not_found: "Not found.", network: "The Raspberry does not answer.", other: "Error" },
+    bad_key: "Not a valid key.", no_key: "Paste the key first.", no_telegram: "No Telegram bot set up.", not_found: "Not found.", network: "The Raspberry does not answer.", other: "Error" },
 };
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -323,7 +329,9 @@ function showSettings() {
       <div id="geminiBox">
         ${a ? `<label class="field"><span>${T.geminiKey}</span><input id="sGk" type="password" autocomplete="off" placeholder="${esc(T.keyPh(s.gemini_key))}"></label>
         ${s.gemini_key ? `<label class="check small"><input type="checkbox" id="sGkClear">${T.clear}</label>` : ""}` : ""}
-        <label class="field"><span>${T.geminiModel}</span><input id="sGm" value="${esc(s.gemini_model)}" ${dis}></label></div>
+        <label class="field"><span>${T.geminiModel}</span><input id="sGm" value="${esc(s.gemini_model)}" ${dis}></label>
+        ${a ? `<div class="row"><button class="btn" id="sTest">${T.test}</button><span class="small" id="sTestOut"></span></div>` : ""}
+        <p class="small muted">${T.geminiNote}</p></div>
       <label class="field"><span>${T.runTime}</span><input id="sTime" type="time" value="${esc(s.run_time)}" ${dis}></label>
       <label class="field"><span>${T.lang}</span><select id="sLang" ${dis}>${[["it", "Italiano"], ["en", "English"], ["fr", "Français"], ["de", "Deutsch"]].map(([k, l]) =>
         `<option value="${k}" ${s.lang === k ? "selected" : ""}>${l}</option>`).join("")}</select></label>
@@ -332,6 +340,16 @@ function showSettings() {
       ${S.telegram ? `<button class="btn" id="tgTest">${T.tgTest}</button>` : ""}</div>`;
   const sync = () => { $("claudeBox").hidden = $("sProvider").value !== "claude"; $("geminiBox").hidden = $("sProvider").value !== "gemini"; };
   $("sProvider").onchange = sync; sync();
+  if ($("sTest")) $("sTest").onclick = async () => {
+    const out = $("sTestOut"); out.textContent = "…";
+    try {
+      const r = await api("POST", "/api/key-test", { key: $("sGk").value.trim() });
+      if (!r.ok) { out.innerHTML = `<span style="color:var(--bad)">✕ ${esc(r.error)}</span>`; return; }
+      if (r.model_ok) { out.innerHTML = `<span style="color:var(--ok)">✓ ${esc(T.testOk(r.model))}</span>`; return; }
+      out.innerHTML = `<span style="color:var(--warn)">${esc(T.testOther(r.model, r.suggested))}</span>`;
+      if (r.suggested) $("sGm").value = r.suggested;
+    } catch (e) { out.textContent = e.message; }
+  };
   if ($("tgTest")) $("tgTest").onclick = async () => { try { await api("POST", "/api/telegram-test"); toast(T.tgSent); } catch (e) { fail(e); } };
   if (a) $("sSave").onclick = async () => {
     const body = { provider: $("sProvider").value, claude_model: $("sCm").value.trim(), gemini_model: $("sGm").value.trim(),

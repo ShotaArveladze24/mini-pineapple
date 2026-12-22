@@ -185,9 +185,65 @@ def run_claude(key: str, model: str, effort: str, agent: str, prompt: str) -> di
         return {"summary": data.get("summary", ""), "offers": data.get("offers", []), "usage": usage}
 
 
+GEMINI_BASE = "https://generativelanguage.googleapis.com"
+
+
+def _gemini_get(key: str, path: str) -> dict:
+    base = os.environ.get("OFFERSCOUT_GEMINI_URL", GEMINI_BASE)
+    req = urllib.request.Request(f"{base}/v1beta/{path}", headers={"x-goog-api-key": key})
+    with urllib.request.urlopen(req, timeout=30) as resp:
+        return json.loads(resp.read())
+
+
+def gemini_models(key: str) -> list[str]:
+    """The models this key may use for generateContent (raises AgentError if the key is refused)."""
+    names, token = [], ""
+    try:
+        for _ in range(10):
+            data = _gemini_get(key, "models?pageSize=1000" + (f"&pageToken={urllib.parse.quote(token)}" if token else ""))
+            names += [m["name"].removeprefix("models/") for m in data.get("models", [])
+                      if "generateContent" in (m.get("supportedGenerationMethods") or [])]
+            token = data.get("nextPageToken") or ""
+            if not token:
+                break
+    except urllib.error.HTTPError as e:
+        raise AgentError(f"Gemini: key refused (error {e.code})" if e.code in (400, 401, 403)
+                         else f"Gemini: error {e.code}") from None
+    except (urllib.error.URLError, TimeoutError, OSError, ValueError) as e:
+        raise AgentError(f"Gemini: cannot reach the API ({e})") from None
+    return names
+
+
+def best_flash(models: list[str]) -> str | None:
+    """The model to use when the set one is gone: the "latest" Flash alias, else the newest stable Flash."""
+    if "gemini-flash-latest" in models:
+        return "gemini-flash-latest"
+    skip = ("lite", "image", "tts", "audio", "live", "thinking", "exp", "preview", "embedding", "robotics", "computer")
+    flash = [m for m in models if re.fullmatch(r"gemini-[\d.]+-flash(-\d+)?", m) and not any(s in m for s in skip)]
+    version = lambda m: [int(x) for x in re.findall(r"\d+", m.split("-flash")[0])]
+    return max(flash, key=version) if flash else None
+
+
 def run_gemini(key: str, model: str, effort: str, agent: str, prompt: str) -> dict:
-    """One agent = one generateContent request with Google Search grounding (JSON asked for in the prompt)."""
-    base = os.environ.get("OFFERSCOUT_GEMINI_URL", "https://generativelanguage.googleapis.com")
+    """One agent = one generateContent request with Google Search grounding (JSON asked for in the prompt).
+    If the set model no longer exists, the newest Flash model this key can use takes its place."""
+    try:
+        return _gemini_once(key, model, prompt)
+    except _ModelGone:
+        other = best_flash(gemini_models(key))
+        if not other or other == model:
+            raise AgentError(f"Gemini: model {model} not found and no Flash model to use instead") from None
+        result = _gemini_once(key, other, prompt)
+        result["usage"]["model"] = other
+        return result
+
+
+class _ModelGone(Exception):
+    pass
+
+
+def _gemini_once(key: str, model: str, prompt: str) -> dict:
+    base = os.environ.get("OFFERSCOUT_GEMINI_URL", GEMINI_BASE)
     url = f"{base}/v1beta/models/{urllib.parse.quote(model)}:generateContent"
     body = {
         "systemInstruction": {"parts": [{"text": SYSTEM}]},
@@ -202,6 +258,8 @@ def run_gemini(key: str, model: str, effort: str, agent: str, prompt: str) -> di
         with urllib.request.urlopen(req, timeout=300) as resp:
             data = json.loads(resp.read())
     except urllib.error.HTTPError as e:
+        if e.code == 404:
+            raise _ModelGone() from None
         detail = ""
         try:
             detail = json.loads(e.read()).get("error", {}).get("message", "")[:200]
