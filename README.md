@@ -209,7 +209,9 @@ saves them as MP3 (`bash deploy/ttsreader/install.sh`, see [docs/TTSREADER.md](d
 Pi builds) has Italian and French card games, chess, Sudoku, solitaires and daily puzzles against the computer
 (`bash deploy/gameslobby/install.sh`, see [docs/GAMESLOBBY.md](docs/GAMESLOBBY.md)). In 🧰 Tools, **☁️ Nextcloud**
 ([nextcloud](https://github.com/nextcloud)) is your own cloud on the Pi: files, photos, calendar, contacts and sharing, in
-Docker (`bash deploy/nextcloud/install.sh`, see [docs/NEXTCLOUD.md](docs/NEXTCLOUD.md)).
+Docker (`bash deploy/nextcloud/install.sh`, see [docs/NEXTCLOUD.md](docs/NEXTCLOUD.md)). Also in 🧰 Tools, **🏠 Home
+Organizer** (ours, in `homeorg/`) tells where things are kept: objects and documents with photos and details, in the
+rooms, furniture and drawers of each house (GVA, TVK…) (`bash deploy/homeorg/install.sh`, see [docs/HOMEORG.md](docs/HOMEORG.md)).
 
 **🔄 Auto-update:** once installed on the Pi (`bash deploy/autoupdate/install.sh`), what is pushed to GitHub is
 pulled every 5 minutes and only the apps it changed are restarted: see [docs/AUTOUPDATE.md](docs/AUTOUPDATE.md).

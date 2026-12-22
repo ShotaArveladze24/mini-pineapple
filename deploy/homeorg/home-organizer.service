@@ -1,0 +1,13 @@
+# Home Organizer (mini-pineapple homeorg/), behind Pineapple Hub on 127.0.0.1:8019.
+# Installed by deploy/homeorg/install.sh (__CODE__ and __DIR__ are filled in there).
+[Unit]
+Description=Home Organizer: where things are kept, behind Pineapple Hub
+
+[Service]
+ExecStart=/usr/bin/python3 __CODE__/app.py __DIR__ 8019
+WorkingDirectory=__DIR__
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=default.target

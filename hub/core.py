@@ -639,6 +639,10 @@ LATER_APPS = [
     # its logo goes back to the hub
     ("nextcloud", "Nextcloud", "☁️", N_("Your own cloud: files, photos, calendar, contacts and sharing, on the Pi"),
      "http://127.0.0.1:8018", "nextcloud", "user:nextcloud", "TELEGRAM_BOT_TOKEN", "tools", 0),
+    # Ours: homeorg/ in this repo. Where things are kept (objects and documents, photos, details) in the places of
+    # the houses GVA, TVK…: deploy/homeorg/install.sh. Its page has its own 🍍 Hub bar, so no floating button
+    ("homeorg", "Home Organizer", "🏠", N_("Where did I put it? Objects and documents, with photos, in every room and drawer"),
+     "http://127.0.0.1:8019", "home-organizer", "user:home-organizer", "TELEGRAM_BOT_TOKEN", "tools", 0),
 ]
 
 # Settings in each app's .env that list who its bot allowed before the hub (shown in Admin → Access)
