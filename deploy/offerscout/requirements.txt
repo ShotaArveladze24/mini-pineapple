@@ -1,0 +1,2 @@
+# Offer Scout's venv (~/Webapp_PNC/offer-scout/venv): the official Anthropic SDK for the Claude agents.
+anthropic>=2.25,<3

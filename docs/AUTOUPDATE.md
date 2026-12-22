@@ -23,8 +23,8 @@ a restart). When GitHub has new commits it pulls them and restarts **only the ap
 | `hub/` | restart `pineapple-hub` |
 | `app/` | restart `mini-pineapple` (system service, through the sudo rule) |
 | `requirements.txt` | update the packages of `.venv`, restart the hub and Mini Pineapple |
-| `tpgjourney/`, `docscan/`, `tgtghistory/`, `ytaudio/`, `homeorg/` | restart that app (`tpg-journey`, `docscan`, `tgtg-history`, `yt-audio`, `home-organizer`) |
-| `deploy/<one of those five>/` or their `requirements.txt`, `deploy/ttsreader/`, `deploy/gameslobby/` | run that app's `install.sh` again (it restarts it) |
+| `tpgjourney/`, `docscan/`, `tgtghistory/`, `ytaudio/`, `homeorg/`, `offerscout/` | restart that app (`tpg-journey`, `docscan`, `tgtg-history`, `yt-audio`, `home-organizer`, `offer-scout`) |
+| `deploy/<one of those six>/` or their `requirements.txt`, `deploy/ttsreader/`, `deploy/gameslobby/` | run that app's `install.sh` again (it restarts it) |
 | other setups (Mini Pineapple's own install, Docker apps, …) | not done: the log says **TO DO BY HAND** |
 
 An app that is not installed on this Pi is left alone. Nothing new on GitHub: nothing happens, nothing is logged.

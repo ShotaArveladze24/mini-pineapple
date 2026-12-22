@@ -1,0 +1,351 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Offer Scout</title>
+<link rel="icon" href="/favicon.ico">
+<style>
+  *{box-sizing:border-box}
+  [hidden]{display:none!important}
+  :root{--accent:#c2410c;--bg:#f6f4f2;--card:#fff;--text:#1f2937;--muted:#6b7280;--line:#e7e2dd;--ok:#15803d;--warn:#b45309;--bad:#b91c1c}
+  @media (prefers-color-scheme:dark){:root{--accent:#fb923c;--bg:#151311;--card:#1f1c19;--text:#ece7e2;--muted:#a49c94;--line:#34302b;--ok:#4ade80;--warn:#fbbf24;--bad:#f87171}}
+  body{margin:0;font:16px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--text)}
+  .bar{position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:.5rem;padding:.5rem .7rem;background:#17110c;color:#fff}
+  .bar a.hub{background:#d97706;color:#fff;text-decoration:none;padding:.3rem .7rem;border-radius:999px;font-weight:600;white-space:nowrap}
+  .bar .name{font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .bar nav{margin-left:auto;display:flex;gap:.3rem}
+  .bar nav button{background:transparent;color:#e5e7eb;border:1px solid #3b3128;border-radius:999px;padding:.3rem .7rem;font:inherit;font-size:.92rem;cursor:pointer}
+  .bar nav button.on{background:#fff;color:#17110c}
+  main{max-width:860px;margin:0 auto;padding:.8rem .8rem 5rem}
+  input,textarea,select,button{font:inherit;color:inherit}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:.9rem;padding:.9rem;margin:.7rem 0}
+  .card h2{margin:0 0 .2rem;font-size:1.25rem} .card h3{margin:0 0 .5rem;font-size:1rem}
+  .muted{color:var(--muted)} .small{font-size:.85rem}
+  .row{display:flex;gap:.5rem;align-items:center;flex-wrap:wrap} .row.end{justify-content:flex-end}
+  .btn{border:1px solid var(--line);background:var(--card);border-radius:.6rem;padding:.5rem .9rem;cursor:pointer;text-decoration:none;display:inline-block}
+  .btn.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:650}
+  @media (prefers-color-scheme:dark){.btn.primary{color:#1a0d04}}
+  .btn.danger{color:var(--bad)} .btn:disabled{opacity:.5;cursor:default}
+  .watch{cursor:pointer}
+  .watch .top{display:flex;gap:.6rem;align-items:flex-start}
+  .watch .top h2{flex:1}
+  .price{font-weight:750;font-size:1.15rem;white-space:nowrap}
+  .pill{display:inline-block;border-radius:999px;padding:.05rem .55rem;font-size:.78rem;border:1px solid currentColor;margin-right:.25rem;white-space:nowrap}
+  .pill.ok{color:var(--ok)} .pill.warn{color:var(--warn)} .pill.bad{color:var(--bad)} .pill.mut{color:var(--muted)} .pill.acc{color:var(--accent)}
+  .switch{position:relative;width:3rem;height:1.7rem;flex:none}
+  .switch input{opacity:0;width:0;height:0}
+  .switch span{position:absolute;inset:0;background:#9ca3af;border-radius:999px;transition:.2s;cursor:pointer}
+  .switch span:before{content:"";position:absolute;height:1.3rem;width:1.3rem;left:.2rem;top:.2rem;background:#fff;border-radius:50%;transition:.2s}
+  .switch input:checked+span{background:var(--ok)} .switch input:checked+span:before{transform:translateX(1.3rem)}
+  .offer{display:flex;gap:.7rem;padding:.65rem 0;border-top:1px solid var(--line)}
+  .offer:first-of-type{border-top:0}
+  .offer .p{min-width:5.5rem;text-align:right}
+  .offer .p s{color:var(--muted);font-size:.85rem;display:block}
+  .offer .b{flex:1;min-width:0}
+  .offer .t{font-weight:600}
+  .offer .x{border:0;background:none;cursor:pointer;color:var(--muted);align-self:flex-start;font-size:1rem}
+  .old{opacity:.55}
+  .summary{white-space:pre-wrap}
+  .running{display:flex;gap:.6rem;align-items:center;background:#fff7ed;border:1px solid #fdba74;color:#9a3412;border-radius:.7rem;padding:.6rem .8rem;margin:.5rem 0}
+  @media (prefers-color-scheme:dark){.running{background:#2a1a0e;border-color:#7c2d12;color:#fdba74}}
+  .spin{width:1rem;height:1rem;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:s 1s linear infinite;flex:none}
+  @keyframes s{to{transform:rotate(360deg)}}
+  label.field{display:block;margin:.6rem 0}
+  label.field>span{display:block;font-size:.85rem;color:var(--muted);margin-bottom:.15rem}
+  label.field input,label.field textarea,label.field select{width:100%;padding:.55rem .65rem;border:1px solid var(--line);border-radius:.55rem;background:var(--card)}
+  textarea{min-height:5rem;resize:vertical}
+  .check{display:flex;gap:.5rem;align-items:center;padding:.3rem 0}
+  .check input{width:1.15rem;height:1.15rem}
+  table.runs{width:100%;border-collapse:collapse;font-size:.85rem}
+  table.runs td{border-top:1px solid var(--line);padding:.35rem .25rem;vertical-align:top}
+  details summary{cursor:pointer}
+  .fab{position:fixed;right:1rem;bottom:1rem;z-index:15;border:0;border-radius:999px;background:var(--accent);color:#fff;padding:.85rem 1.2rem;font-weight:700;box-shadow:0 4px 14px rgba(0,0,0,.25);cursor:pointer}
+  .toast{position:fixed;left:50%;bottom:5rem;transform:translateX(-50%);background:#111827;color:#fff;padding:.55rem 1rem;border-radius:.6rem;z-index:60;max-width:90vw}
+  .notice{border-left:4px solid var(--warn);padding:.5rem .7rem;background:var(--card);border-radius:.4rem;margin:.6rem 0}
+  .empty{color:var(--muted);text-align:center;padding:1.5rem 1rem}
+  @media (max-width:440px){.bar .name .txt{display:none}}
+</style>
+</head>
+<body>
+<div class="bar">
+  <a class="hub" href="/hub" target="_top">🍍 Hub</a>
+  <span class="name">🏷️ <span class="txt" id="appName"></span></span>
+  <nav><button id="navList"></button><button id="navSettings"></button></nav>
+</div>
+<main id="main"></main>
+<button class="fab" id="fab" hidden></button>
+<div class="toast" id="toast" hidden></div>
+<script>
+"use strict";
+const IT = (navigator.language || "it").toLowerCase().startsWith("it");
+if (!IT) document.documentElement.lang = "en";
+const T = IT ? {
+  app: "Caccia all'offerta", list: "🏷️ Prodotti", settings: "⚙️ Impostazioni", add: "＋ Prodotto",
+  intro: h => `Ogni mattina alle ${h} gli agenti cercano offerte per i prodotti attivi: negozi online che consegnano in Svizzera e negozi a Ginevra. Disattiva un prodotto quando non ti serve più.`,
+  max: "max", active: "Attivo", paused: "In pausa", offers: n => n === 1 ? "1 offerta" : `${n} offerte`, best: "migliore",
+  never: "Mai cercato", lastRun: "Ultima ricerca", noOffers: "Nessuna offerta sotto il prezzo massimo.",
+  runNow: "🔎 Cerca adesso", running: a => `Ricerca in corso${a ? " · " + a : ""}… (qualche minuto)`, busy: "C'è già una ricerca in corso.",
+  started: "Ricerca avviata", edit: "✏️ Modifica", del: "🗑 Elimina", delAsk: p => `Eliminare «${p}» con le sue offerte?`,
+  back: "← Indietro", current: "Offerte di oggi", older: "Viste nei giorni scorsi (non più trovate)",
+  summary: "Cosa dicono gli agenti", history: "Ricerche", hidden: "Nascoste", hide: "Nascondi", unhide: "Mostra",
+  newB: "nuova", drop: "ribasso", lowest: "minimo visto", verified: { found: "✓ prezzo sulla pagina", not_found: "prezzo non confermato", unreachable: "pagina non aperta", none: "" },
+  online: "🛒 online", store: "📍 negozio", since: d => `dal ${d}`, seen: d => `visto il ${d}`, open: "Apri ↗",
+  status: { ok: "ok", partial: "in parte", error: "errore", running: "in corso", no_key: "chiave mancante" },
+  cost: "costo", month: "questo mese", searches: "ricerche web", free: "gratis",
+  form: "Prodotto", product: "Cosa cerchi", productPh: "es. Lavatrice a carica dall'alto", details: "Requisiti e dettagli",
+  detailsPh: "Tipo, misure, marca, capacità, colore, nuovo o usato…", maxPrice: "Prezzo massimo (CHF)",
+  agents: "Agenti", notify: "Messaggio Telegram", notifyOpts: { news: "Solo se c'è qualcosa di nuovo o un ribasso", always: "Ogni mattina", never: "Mai" },
+  enabled: "Cerca ogni mattina", save: "Salva", cancel: "Annulla", saved: "Salvato",
+  noKey: "Manca la chiave API: l'Admin la inserisce in ⚙️ Impostazioni. Fino ad allora le ricerche non partono.",
+  noKeyUser: "Manca la chiave API: chiedi all'Admin di inserirla.",
+  sTitle: "Impostazioni", adminOnly: "Solo l'Admin può cambiare le impostazioni.", provider: "Intelligenza artificiale degli agenti",
+  providers: { claude: "Claude (Anthropic) con ricerca web · a pagamento", gemini: "Gemini (Google) con Google Search · piano gratuito" },
+  claudeKey: "Chiave API Anthropic", geminiKey: "Chiave API Gemini (aistudio.google.com/apikey)", keyPh: s => s ? `salvata (${s}): lascia vuoto per tenerla` : "incolla la chiave",
+  clear: "Cancella la chiave salvata", claudeModel: "Modello Claude", geminiModel: "Modello Gemini", effort: "Impegno degli agenti (Claude)",
+  efforts: { low: "basso (più economico)", medium: "medio", high: "alto (più accurato, più caro)" }, runTime: "Ora della ricerca (Ginevra)",
+  lang: "Lingua dei riassunti", telegram: "Telegram", tgOk: "Bot configurato.", tgNo: "Nessun bot: l'Admin lo imposta nel hub, Admin → App → Offer Scout → Bot Telegram (può usare lo stesso bot del hub).",
+  tgTest: "Mandami un messaggio di prova", tgSent: "Messaggio inviato", costNote: "Claude: circa 4 $ per milione di token in entrata, 20 $ in uscita (Opus 5.6) più 10 $ ogni 1000 ricerche web. Il costo di ogni ricerca è mostrato nella cronologia.",
+  errors: { product_required: "Scrivi cosa cerchi.", price_required: "Indica un prezzo massimo.", agents_required: "Scegli almeno un agente.",
+    busy: "C'è già una ricerca in corso.", admin_only: "Solo l'Admin.", bad_model: "Nome del modello non valido.", bad_time: "Ora non valida (HH:MM).",
+    bad_key: "Chiave non valida.", no_telegram: "Nessun bot Telegram configurato.", not_found: "Non trovato.", network: "Il Raspberry non risponde.", other: "Errore" },
+} : {
+  app: "Offer Scout", list: "🏷️ Products", settings: "⚙️ Settings", add: "＋ Product",
+  intro: h => `Every morning at ${h} the agents look for offers on the active products: online shops that deliver to Switzerland and shops in Geneva. Switch a product off when you no longer need it.`,
+  max: "max", active: "Active", paused: "Paused", offers: n => n === 1 ? "1 offer" : `${n} offers`, best: "best",
+  never: "Never searched", lastRun: "Last search", noOffers: "No offers under the maximum price.",
+  runNow: "🔎 Search now", running: a => `Searching${a ? " · " + a : ""}… (a few minutes)`, busy: "A search is already running.",
+  started: "Search started", edit: "✏️ Edit", del: "🗑 Delete", delAsk: p => `Delete «${p}» and its offers?`,
+  back: "← Back", current: "Today's offers", older: "Seen on earlier days (not found any more)",
+  summary: "What the agents say", history: "Searches", hidden: "Hidden", hide: "Hide", unhide: "Show",
+  newB: "new", drop: "price drop", lowest: "lowest seen", verified: { found: "✓ price on the page", not_found: "price not confirmed", unreachable: "page not opened", none: "" },
+  online: "🛒 online", store: "📍 store", since: d => `since ${d}`, seen: d => `seen ${d}`, open: "Open ↗",
+  status: { ok: "ok", partial: "partly", error: "error", running: "running", no_key: "no key" },
+  cost: "cost", month: "this month", searches: "web searches", free: "free",
+  form: "Product", product: "What you are looking for", productPh: "e.g. Top loader washing machine", details: "Requirements and details",
+  detailsPh: "Type, size, brand, capacity, colour, new or used…", maxPrice: "Maximum price (CHF)",
+  agents: "Agents", notify: "Telegram message", notifyOpts: { news: "Only when there is something new or a price drop", always: "Every morning", never: "Never" },
+  enabled: "Search every morning", save: "Save", cancel: "Cancel", saved: "Saved",
+  noKey: "The API key is missing: the Admin enters it in ⚙️ Settings. Until then no search runs.",
+  noKeyUser: "The API key is missing: ask the Admin to enter it.",
+  sTitle: "Settings", adminOnly: "Only the Admin can change the settings.", provider: "AI of the agents",
+  providers: { claude: "Claude (Anthropic) with web search · paid", gemini: "Gemini (Google) with Google Search · free tier" },
+  claudeKey: "Anthropic API key", geminiKey: "Gemini API key (aistudio.google.com/apikey)", keyPh: s => s ? `saved (${s}): leave empty to keep it` : "paste the key",
+  clear: "Delete the saved key", claudeModel: "Claude model", geminiModel: "Gemini model", effort: "Agent effort (Claude)",
+  efforts: { low: "low (cheaper)", medium: "medium", high: "high (more thorough, costs more)" }, runTime: "Search time (Geneva)",
+  lang: "Language of the summaries", telegram: "Telegram", tgOk: "Bot set up.", tgNo: "No bot: the Admin sets it in the hub, Admin → Apps → Offer Scout → Telegram bot (the hub's own bot works).",
+  tgTest: "Send me a test message", tgSent: "Message sent", costNote: "Claude: about $4 per million input tokens, $20 output (Opus 5.6) plus $10 per 1,000 web searches. Each search's cost shows in the history.",
+  errors: { product_required: "Say what you are looking for.", price_required: "Give a maximum price.", agents_required: "Choose at least one agent.",
+    busy: "A search is already running.", admin_only: "Admin only.", bad_model: "Not a valid model name.", bad_time: "Not a valid time (HH:MM).",
+    bad_key: "Not a valid key.", no_telegram: "No Telegram bot set up.", not_found: "Not found.", network: "The Raspberry does not answer.", other: "Error" },
+};
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const chf = n => n == null ? "" : `${Number(n).toLocaleString("de-CH", { minimumFractionDigits: n % 1 ? 2 : 0, maximumFractionDigits: 2 })} CHF`;
+const when = iso => iso ? new Date(iso).toLocaleString(IT ? "it-CH" : "en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "";
+const dayOf = d => d ? new Date(d + "T12:00").toLocaleDateString(IT ? "it-CH" : "en-GB", { day: "numeric", month: "short" }) : "";
+const agentName = k => S.agents[k] ? `${S.agents[k].icon} ${IT ? S.agents[k].it : S.agents[k].en}` : k;
+const S = { agents: {}, watches: [], settings: {}, me: {}, running: null };
+let poll = null;
+
+async function api(method, path, body) {
+  let r;
+  try { r = await fetch(path, { method, headers: body ? { "Content-Type": "application/json" } : {}, body: body ? JSON.stringify(body) : undefined }); }
+  catch (_) { throw new Error(T.errors.network); }
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(T.errors[data.error] || `${T.errors.other} ${r.status}`);
+  return data;
+}
+function toast(msg, ms = 2600) { const t = $("toast"); t.textContent = msg; t.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => { t.hidden = true; }, ms); }
+const fail = e => toast(e.message || String(e), 4000);
+async function loadState() { Object.assign(S, await api("GET", "/api/state")); }
+function runBox(r) {
+  if (!r) return "";
+  const a = r.agent === "verify" ? (IT ? "controllo i link" : "checking links") : r.agent ? agentName(r.agent) : "";
+  return `<div class="running"><span class="spin"></span>${esc(T.running(a))}</div>`;
+}
+function costText(run) {
+  if (!run) return "";
+  if (run.provider === "gemini") return T.free;
+  return run.cost_usd != null ? `$${run.cost_usd.toFixed(2)}` : "";
+}
+function keepPolling(on) {
+  clearInterval(poll); poll = null;
+  if (on) poll = setInterval(() => route(true), 5000);
+}
+
+// ---------------------------------------------------------------- routing
+function go(h) { if (location.hash === h) route(); else location.hash = h; }
+window.addEventListener("hashchange", () => route());
+async function route(quiet) {
+  const h = location.hash.slice(1) || "/";
+  $("navList").classList.toggle("on", !h.startsWith("/settings"));
+  $("navSettings").classList.toggle("on", h.startsWith("/settings"));
+  $("fab").hidden = h !== "/";
+  try {
+    let m;
+    if ((m = h.match(/^\/watch\/(\d+)$/))) return await showWatch(+m[1], quiet);
+    await loadState();
+    if (h === "/new") return showForm(null);
+    if ((m = h.match(/^\/edit\/(\d+)$/))) return showForm(S.watches.find(w => w.id === +m[1]));
+    if (h === "/settings") return showSettings();
+    return showList();
+  } catch (e) { if (!quiet) $("main").innerHTML = `<p class="empty">${esc(e.message)}</p>`; }
+}
+
+// ---------------------------------------------------------------- list
+function showList() {
+  keepPolling(!!S.running);
+  $("main").innerHTML = `
+    <p class="muted small">${esc(T.intro(S.settings.run_time))}</p>
+    ${S.has_key ? "" : `<div class="notice">${S.me.admin ? T.noKey : T.noKeyUser}</div>`}
+    ${S.running ? runBox(S.running) : ""}
+    ${S.watches.map(w => `<div class="card watch" data-id="${w.id}">
+      <div class="top"><h2>${esc(w.product)}</h2>
+        <label class="switch" title="${esc(w.enabled ? T.active : T.paused)}"><input type="checkbox" data-toggle="${w.id}" ${w.enabled ? "checked" : ""}><span></span></label></div>
+      <div class="row small"><span class="pill acc">${T.max} ${chf(w.max_price)}</span>
+        <span class="pill ${w.enabled ? "ok" : "mut"}">${w.enabled ? T.active : T.paused}</span>
+        ${w.last_run ? `<span class="pill ${w.last_run.status === "ok" ? "ok" : w.last_run.status === "partial" ? "warn" : w.last_run.status === "running" ? "acc" : "bad"}">${esc(T.status[w.last_run.status] || w.last_run.status)}</span>` : ""}</div>
+      <div class="row" style="margin-top:.5rem">
+        <span>${w.last_run ? `${T.offers(w.offers)}${w.best_price != null ? ` · ${T.best} <span class="price">${chf(w.best_price)}</span>` : ""}` : `<span class="muted">${T.never}</span>`}</span></div>
+      ${w.last_run ? `<div class="muted small">${T.lastRun}: ${when(w.last_run.started_at)}${w.month_cost ? ` · ${T.cost} ${T.month} $${w.month_cost.toFixed(2)}` : ""}</div>` : ""}
+    </div>`).join("") || `<p class="empty">${T.noOffers}</p>`}`;
+  $("main").onclick = async e => {
+    const tg = e.target.closest("[data-toggle]");
+    if (tg) { e.stopPropagation(); try { await api("POST", `/api/watches/${tg.dataset.toggle}/enabled`, { enabled: tg.checked }); route(true); } catch (er) { fail(er); } return; }
+    if (e.target.closest(".switch")) return;
+    const c = e.target.closest("[data-id]"); if (c) go(`#/watch/${c.dataset.id}`);
+  };
+}
+
+// ---------------------------------------------------------------- one product
+async function showWatch(id, quiet) {
+  const [d] = await Promise.all([api("GET", `/api/watches/${id}`), quiet ? null : loadState()]);
+  const w = d.watch, runs = d.runs, last = runs[0];
+  const runningHere = d.running && d.running.watch_id === id;
+  keepPolling(!!d.running);
+  const visible = d.offers.filter(o => !o.hidden);
+  const current = visible.filter(o => last && o.last_run_id === last.id);
+  const older = visible.filter(o => !(last && o.last_run_id === last.id));
+  const hidden = d.offers.filter(o => o.hidden);
+  const offer = (o, isOld) => {
+    const isNew = last && o.first_seen === o.last_seen && o.last_run_id === last.id && o.history.length === 1;
+    const dropped = o.prev_price && o.price < o.prev_price;
+    const v = T.verified[o.verified] || "";
+    return `<div class="offer ${isOld ? "old" : ""}">
+      <div class="p"><div class="price">${chf(o.price)}</div>${dropped ? `<s>${chf(o.prev_price)}</s>` : o.regular_price ? `<s>${chf(o.regular_price)}</s>` : ""}</div>
+      <div class="b"><div class="t">${esc(o.title)}</div>
+        <div class="small"><b>${esc(o.shop)}</b> · ${o.channel === "store" ? T.store : T.online}${o.store_address ? ` · ${esc(o.store_address)}` : ""}</div>
+        <div class="small" style="margin-top:.2rem">
+          ${isNew ? `<span class="pill acc">${T.newB}</span>` : ""}${dropped ? `<span class="pill ok">↘ ${T.drop}</span>` : ""}
+          ${v ? `<span class="pill ${o.verified === "found" ? "ok" : "mut"}">${esc(v)}</span>` : ""}
+          ${o.lowest_price && o.lowest_price < o.price ? `<span class="pill mut">${T.lowest} ${chf(o.lowest_price)}</span>` : ""}
+          <span class="muted">${isOld ? T.seen(dayOf(o.last_seen)) : T.since(dayOf(o.first_seen))} · ${esc(S.agents[o.agent]?.icon || "")}</span></div>
+        ${o.availability || o.delivery ? `<div class="small muted">${esc([o.availability, o.delivery].filter(Boolean).join(" · "))}</div>` : ""}
+        ${o.notes ? `<div class="small muted">${esc(o.notes)}</div>` : ""}
+        ${o.url ? `<a class="btn small" style="margin-top:.35rem;padding:.25rem .7rem" href="${esc(o.url)}" target="_blank" rel="noopener noreferrer">${T.open}</a>` : ""}</div>
+      <button class="x" data-hide="${o.id}" data-h="${o.hidden ? 0 : 1}" title="${o.hidden ? T.unhide : T.hide}">${o.hidden ? "↩" : "✕"}</button></div>`;
+  };
+  $("main").innerHTML = `
+    <button class="btn" id="back">${T.back}</button>
+    <div class="card"><div class="row"><h2 style="flex:1">${esc(w.product)}</h2>
+      <label class="switch"><input type="checkbox" id="tg" ${w.enabled ? "checked" : ""}><span></span></label></div>
+      <div class="row small"><span class="pill acc">${T.max} ${chf(w.max_price)}</span><span class="pill ${w.enabled ? "ok" : "mut"}">${w.enabled ? T.active : T.paused}</span></div>
+      ${w.details ? `<p class="small muted" style="margin:.5rem 0 0">${esc(w.details)}</p>` : ""}
+      <div class="small muted" style="margin-top:.3rem">${w.agents.map(agentName).map(esc).join(" · ")}</div>
+      <div class="row end" style="margin-top:.6rem"><button class="btn danger" id="del">${T.del}</button><button class="btn" id="edit">${T.edit}</button>
+        <button class="btn primary" id="run" ${d.running ? "disabled" : ""}>${T.runNow}</button></div></div>
+    ${!S.has_key ? `<div class="notice">${S.me.admin ? T.noKey : T.noKeyUser}</div>` : ""}
+    ${runningHere ? runBox(d.running) : ""}
+    ${last && last.summary ? `<div class="card"><h3>${T.summary}</h3><div class="summary small">${esc(last.summary)}</div></div>` : ""}
+    <div class="card"><h3>${T.current} · ${T.offers(current.length)}</h3>
+      ${current.map(o => offer(o, false)).join("") || `<p class="muted small">${last ? T.noOffers : T.never}</p>`}</div>
+    ${older.length ? `<div class="card"><details><summary><b>${T.older}</b> (${older.length})</summary>${older.map(o => offer(o, true)).join("")}</details></div>` : ""}
+    ${hidden.length ? `<div class="card"><details><summary><b>${T.hidden}</b> (${hidden.length})</summary>${hidden.map(o => offer(o, true)).join("")}</details></div>` : ""}
+    ${runs.length ? `<div class="card"><details><summary><b>${T.history}</b> (${runs.length})</summary><table class="runs">${runs.map(r => `<tr>
+      <td>${when(r.started_at)}<br><span class="muted">${esc(r.trigger === "schedule" ? "⏰" : "👆")} ${esc(r.model || "")}</span></td>
+      <td><span class="pill ${r.status === "ok" ? "ok" : r.status === "partial" ? "warn" : r.status === "running" ? "acc" : "bad"}">${esc(T.status[r.status] || r.status)}</span>
+        ${r.status !== "running" && r.status !== "no_key" ? `<br>${T.offers(r.found)} · ${r.searches} ${T.searches}${costText(r) ? ` · ${costText(r)}` : ""}` : ""}
+        ${r.log ? `<div class="muted" style="white-space:pre-wrap">${esc(r.log)}</div>` : ""}</td></tr>`).join("")}</table></details></div>` : ""}`;
+  $("back").onclick = () => go("#/");
+  $("edit").onclick = () => go(`#/edit/${id}`);
+  $("tg").onchange = async e => { try { await api("POST", `/api/watches/${id}/enabled`, { enabled: e.target.checked }); route(true); } catch (er) { fail(er); } };
+  $("del").onclick = async () => { if (!confirm(T.delAsk(w.product))) return; try { await api("DELETE", `/api/watches/${id}`); go("#/"); } catch (e) { fail(e); } };
+  $("run").onclick = async () => { try { await api("POST", `/api/watches/${id}/run`); toast(T.started); route(true); } catch (e) { fail(e); } };
+  $("main").onclick = async e => {
+    const h = e.target.closest("[data-hide]"); if (!h) return;
+    try { await api("POST", `/api/offers/${h.dataset.hide}/hide`, { hidden: h.dataset.h === "1" }); route(true); } catch (er) { fail(er); }
+  };
+}
+
+// ---------------------------------------------------------------- add / edit
+function showForm(w) {
+  keepPolling(false);
+  const chosen = new Set(w ? w.agents : Object.keys(S.agents));
+  $("main").innerHTML = `
+    <div class="card"><h3>${T.form}</h3>
+      <label class="field"><span>${T.product}</span><input id="fProduct" maxlength="120" placeholder="${esc(T.productPh)}" value="${esc(w?.product)}"></label>
+      <label class="field"><span>${T.details}</span><textarea id="fDetails" maxlength="2000" placeholder="${esc(T.detailsPh)}">${esc(w?.details)}</textarea></label>
+      <label class="field"><span>${T.maxPrice}</span><input id="fMax" type="number" min="1" step="1" inputmode="decimal" value="${w ? w.max_price : ""}"></label>
+      <div class="field"><span class="muted small">${T.agents}</span>${Object.keys(S.agents).map(k => `
+        <label class="check"><input type="checkbox" data-agent="${k}" ${chosen.has(k) ? "checked" : ""}>${esc(agentName(k))}</label>`).join("")}</div>
+      <label class="field"><span>${T.notify}</span><select id="fNotify">${Object.entries(T.notifyOpts).map(([k, l]) =>
+        `<option value="${k}" ${(w?.notify || "news") === k ? "selected" : ""}>${esc(l)}</option>`).join("")}</select></label>
+      <label class="check"><input type="checkbox" id="fEnabled" ${!w || w.enabled ? "checked" : ""}>${T.enabled}</label>
+      <div class="row end"><button class="btn" id="cancel">${T.cancel}</button><button class="btn primary" id="save">${T.save}</button></div></div>`;
+  $("cancel").onclick = () => history.back();
+  $("save").onclick = async () => {
+    const body = { product: $("fProduct").value, details: $("fDetails").value, max_price: +$("fMax").value || 0,
+      agents: [...document.querySelectorAll("[data-agent]:checked")].map(x => x.dataset.agent), notify: $("fNotify").value, enabled: $("fEnabled").checked };
+    try {
+      const r = w ? await api("PUT", `/api/watches/${w.id}`, body) : await api("POST", "/api/watches", body);
+      toast(T.saved); location.replace(`#/watch/${w ? w.id : r.id}`);
+    } catch (e) { fail(e); }
+  };
+  if (!w) $("fProduct").focus();
+}
+
+// ---------------------------------------------------------------- settings
+function showSettings() {
+  keepPolling(false);
+  const s = S.settings, a = S.me.admin, dis = a ? "" : "disabled";
+  $("main").innerHTML = `
+    <div class="card"><h3>${T.sTitle}</h3>${a ? "" : `<p class="notice">${T.adminOnly}</p>`}
+      <label class="field"><span>${T.provider}</span><select id="sProvider" ${dis}>${Object.entries(T.providers).map(([k, l]) =>
+        `<option value="${k}" ${s.provider === k ? "selected" : ""}>${esc(l)}</option>`).join("")}</select></label>
+      <div id="claudeBox">
+        ${a ? `<label class="field"><span>${T.claudeKey}</span><input id="sAk" type="password" autocomplete="off" placeholder="${esc(T.keyPh(s.anthropic_key))}"></label>
+        ${s.anthropic_key ? `<label class="check small"><input type="checkbox" id="sAkClear">${T.clear}</label>` : ""}` : ""}
+        <label class="field"><span>${T.claudeModel}</span><input id="sCm" value="${esc(s.claude_model)}" ${dis}></label>
+        <label class="field"><span>${T.effort}</span><select id="sEffort" ${dis}>${Object.entries(T.efforts).map(([k, l]) =>
+          `<option value="${k}" ${s.effort === k ? "selected" : ""}>${esc(l)}</option>`).join("")}</select></label>
+        <p class="small muted">${T.costNote}</p></div>
+      <div id="geminiBox">
+        ${a ? `<label class="field"><span>${T.geminiKey}</span><input id="sGk" type="password" autocomplete="off" placeholder="${esc(T.keyPh(s.gemini_key))}"></label>
+        ${s.gemini_key ? `<label class="check small"><input type="checkbox" id="sGkClear">${T.clear}</label>` : ""}` : ""}
+        <label class="field"><span>${T.geminiModel}</span><input id="sGm" value="${esc(s.gemini_model)}" ${dis}></label></div>
+      <label class="field"><span>${T.runTime}</span><input id="sTime" type="time" value="${esc(s.run_time)}" ${dis}></label>
+      <label class="field"><span>${T.lang}</span><select id="sLang" ${dis}>${[["it", "Italiano"], ["en", "English"], ["fr", "Français"], ["de", "Deutsch"]].map(([k, l]) =>
+        `<option value="${k}" ${s.lang === k ? "selected" : ""}>${l}</option>`).join("")}</select></label>
+      ${a ? `<div class="row end"><button class="btn primary" id="sSave">${T.save}</button></div>` : ""}</div>
+    <div class="card"><h3>${T.telegram}</h3><p class="small ${S.telegram ? "" : "muted"}">${S.telegram ? T.tgOk : T.tgNo}</p>
+      ${S.telegram ? `<button class="btn" id="tgTest">${T.tgTest}</button>` : ""}</div>`;
+  const sync = () => { $("claudeBox").hidden = $("sProvider").value !== "claude"; $("geminiBox").hidden = $("sProvider").value !== "gemini"; };
+  $("sProvider").onchange = sync; sync();
+  if ($("tgTest")) $("tgTest").onclick = async () => { try { await api("POST", "/api/telegram-test"); toast(T.tgSent); } catch (e) { fail(e); } };
+  if (a) $("sSave").onclick = async () => {
+    const body = { provider: $("sProvider").value, claude_model: $("sCm").value.trim(), gemini_model: $("sGm").value.trim(),
+      effort: $("sEffort").value, run_time: $("sTime").value, lang: $("sLang").value,
+      anthropic_key: $("sAk").value.trim(), gemini_key: $("sGk").value.trim(),
+      clear_anthropic_key: !!$("sAkClear")?.checked, clear_gemini_key: !!$("sGkClear")?.checked };
+    try { await api("PUT", "/api/settings", body); toast(T.saved); route(); } catch (e) { fail(e); }
+  };
+}
+
+$("appName").textContent = T.app; document.title = T.app;
+$("navList").textContent = T.list; $("navSettings").textContent = T.settings; $("fab").textContent = T.add;
+$("navList").onclick = () => go("#/"); $("navSettings").onclick = () => go("#/settings"); $("fab").onclick = () => go("#/new");
+route();
+</script>
+</body>
+</html>

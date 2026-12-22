@@ -1,0 +1,312 @@
+"""Tests for Offer Scout, against local fakes of the Anthropic API, Gemini, Telegram and shop pages (no key, no cost).
+
+    <venv with anthropic>/bin/python offerscout/tests/test_offerscout.py
+"""
+import json
+import os
+import sys
+import tempfile
+import threading
+import time
+import urllib.error
+import urllib.request
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+os.environ["OFFERSCOUT_ALLOW_LOCAL"] = "1"
+import agents  # noqa: E402
+import app  # noqa: E402
+
+SEEN = {"anthropic": [], "gemini": [], "telegram": []}
+
+
+def offers_json(base):
+    return json.dumps({"summary": "Trovate due lavatrici sotto i 1000 CHF.", "offers": [
+        {"title": "Electrolux EW6T4262", "brand": "Electrolux", "model": "EW6T4262", "price_chf": 749.0,
+         "regular_price_chf": 999.0, "shop": "Galaxus", "url": f"{base}/shop/electrolux", "channel": "online",
+         "store_address": None, "availability": "in stock", "delivery": "free", "notes": None},
+        {"title": "AEG L6TB41270", "brand": "AEG", "model": "L6TB41270", "price_chf": 1099.0,
+         "regular_price_chf": None, "shop": "Fust", "url": f"{base}/shop/aeg", "channel": "online",
+         "store_address": None, "availability": None, "delivery": None, "notes": "above budget"},
+        {"title": "Bauknecht WAT 6513", "brand": "Bauknecht", "model": "WAT6513", "price_chf": 899.0,
+         "regular_price_chf": None, "shop": "MediaMarkt", "url": f"{base}/shop/missing", "channel": "store",
+         "store_address": "Centre Balexert, Genève", "availability": None, "delivery": None, "notes": None},
+    ]})
+
+
+class Fake(BaseHTTPRequestHandler):
+    def log_message(self, *a):
+        pass
+
+    def _out(self, code, data, ctype="application/json"):
+        body = data if isinstance(data, bytes) else json.dumps(data).encode()
+        self.send_response(code)
+        self.send_header("Content-Type", ctype)
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def do_GET(self):
+        if self.path == "/shop/electrolux":
+            return self._out(200, "<html><span class=price>CHF&nbsp;749.–</span></html>".encode(), "text/html")
+        if self.path == "/shop/aeg":
+            return self._out(200, b"<html>1'099.-</html>", "text/html")
+        return self._out(404, b"no", "text/html")
+
+    def do_POST(self):
+        body = json.loads(self.rfile.read(int(self.headers.get("Content-Length") or 0)) or b"{}")
+        base = f"http://127.0.0.1:{self.server.server_address[1]}"
+        if self.path.startswith("/v1/messages"):
+            SEEN["anthropic"].append({"path": self.path, "body": body, "beta": self.headers.get("anthropic-beta"),
+                                      "key": self.headers.get("x-api-key") or
+                                      (self.headers.get("authorization") or "").removeprefix("Bearer ")})
+            if body.get("x_fail"):
+                return self._out(401, {"type": "error", "error": {"type": "authentication_error", "message": "bad"}})
+            msg = {"id": "msg_1", "type": "message", "role": "assistant", "model": body["model"],
+                   "stop_sequence": None, "container": None}
+            if len(body["messages"]) == 1:  # first call of an agent: the search loop pauses
+                return self._out(200, {**msg, "stop_reason": "pause_turn",
+                                       "container": {"id": "cont_1", "expires_at": "2026-12-23T00:00:00Z"},
+                                       "content": [{"type": "server_tool_use", "id": "srvtoolu_1", "name": "web_search",
+                                                    "input": {"query": "lavatrice carica dall'alto"}}],
+                                       "usage": {"input_tokens": 1000, "output_tokens": 100,
+                                                 "server_tool_use": {"web_search_requests": 2, "web_fetch_requests": 0}}})
+            return self._out(200, {**msg, "stop_reason": "end_turn",
+                                   "content": [{"type": "text", "text": offers_json(base)}],
+                                   "usage": {"input_tokens": 9000, "output_tokens": 900,
+                                             "server_tool_use": {"web_search_requests": 3, "web_fetch_requests": 2}}})
+        if "generateContent" in self.path:
+            SEEN["gemini"].append({"path": self.path, "body": body, "key": self.headers.get("x-goog-api-key")})
+            text = "Ecco:\n```json\n" + offers_json(base) + "\n```"
+            return self._out(200, {"candidates": [{"content": {"parts": [{"text": text}]},
+                                                   "groundingMetadata": {"webSearchQueries": ["a", "b"]}}],
+                                   "usageMetadata": {"promptTokenCount": 500, "candidatesTokenCount": 300}})
+        if "/sendMessage" in self.path or self.path.startswith("/bot"):
+            return self._out(404, {})
+        return self._out(404, {})
+
+
+class FakeTelegram(Fake):
+    def do_POST(self):
+        from urllib.parse import parse_qs
+        data = parse_qs(self.rfile.read(int(self.headers.get("Content-Length") or 0)).decode())
+        SEEN["telegram"].append({"path": self.path, "chat": data["chat_id"][0], "text": data["text"][0]})
+        return self._out(200, {"ok": True})
+
+
+def serve(handler):
+    srv = ThreadingHTTPServer(("127.0.0.1", 0), handler)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    return srv, f"http://127.0.0.1:{srv.server_address[1]}"
+
+
+def test_units():
+    for price, page, ok in ((749, "CHF 749.–", True), (749, "CHF 1749.–", False), (749, "749.00", True),
+                            (749, "7490", False), (1099, "1'099.-", True), (1099, "1’099.–", True),
+                            (1099, "1 099", True), (899.9, "899.90", True), (899.9, "899.95", False)):
+        import re
+        assert any(re.search(p, page) for p in agents.price_patterns(price)) == ok, (price, page)
+    o = agents.clean_offer({"title": "x", "price_chf": "950", "shop": "Brack", "url": "javascript:alert(1)",
+                            "model": "WT-12", "channel": "weird"}, 1000, "stores")
+    assert o["url"] == "" and o["channel"] == "store" and o["price"] == 950 and o["key"] == "brack|wt12|store"
+    assert agents.clean_offer({"title": "x", "price_chf": 1001, "shop": "s"}, 1000, "online") is None
+    assert agents.clean_offer({"title": "x", "price_chf": None, "shop": "s"}, 1000, "online") is None
+    assert agents.parse_json_answer('blah {"offers": [], "summary": "s"} end') == {"offers": [], "summary": "s"}
+    os.environ.pop("OFFERSCOUT_ALLOW_LOCAL")
+    try:
+        assert agents.verify("http://127.0.0.1:1/x", 1) == "unreachable"      # never the Pi's own network
+        assert agents.verify("http://192.168.1.1/x", 1) == "unreachable"
+    finally:
+        os.environ["OFFERSCOUT_ALLOW_LOCAL"] = "1"
+    p = agents.prompt_for("stores", {"product": "Lavatrice", "details": "carica dall'alto", "max_price": 1000},
+                          "2026-12-22", "it")
+    assert "1000 CHF" in p and "Geneva" in p and "Italian" in p
+
+
+def call(base, method, path, body=None, admin=False, user="111"):
+    headers = {"X-Hub-Secret": "s3cret", "X-Hub-User": user, "X-Hub-Name": "Anna%20B", "X-Hub-Admin": "1" if admin else "0",
+               "Content-Type": "application/json"}
+    req = urllib.request.Request(base + path, method=method, headers=headers,
+                                 data=json.dumps(body).encode() if body is not None else None)
+    try:
+        with urllib.request.urlopen(req) as r:
+            return r.status, json.loads(r.read() or b"{}") if "json" in r.headers["Content-Type"] else None
+    except urllib.error.HTTPError as e:
+        return e.code, json.loads(e.read() or b"{}") if "json" in (e.headers["Content-Type"] or "") else None
+
+
+def wait_idle(runner):
+    for _ in range(100):
+        if not runner.busy.locked():
+            return
+        time.sleep(0.1)
+    raise AssertionError("run did not finish")
+
+
+def test_flow():
+    fake, fbase = serve(Fake)
+    tg, tbase = serve(FakeTelegram)
+    os.environ["ANTHROPIC_BASE_URL"] = fbase
+    os.environ["OFFERSCOUT_GEMINI_URL"] = fbase
+    os.environ["OFFERSCOUT_TELEGRAM_URL"] = tbase
+    with tempfile.TemporaryDirectory() as tmp:
+        folder = Path(tmp)
+        (folder / ".env").write_text("HUB_SECRET=s3cret\nTELEGRAM_BOT_TOKEN=123:abc\nHUB_URL=https://pi.example\n")
+        store = app.Store(folder)
+        runner = app.Runner(folder, store)
+        srv = ThreadingHTTPServer(("127.0.0.1", 0), app.make_handler(folder, store, runner))
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        base = f"http://127.0.0.1:{srv.server_address[1]}"
+        try:
+            req = urllib.request.Request(base + "/api/state")
+            try:
+                urllib.request.urlopen(req)
+                raise AssertionError("no secret accepted")
+            except urllib.error.HTTPError as e:
+                assert e.code == 403
+            code, st = call(base, "GET", "/api/state")
+            assert code == 200 and len(st["watches"]) == 1 and st["watches"][0]["max_price"] == 1000
+            assert st["watches"][0]["owner_id"] is None and "anthropic_key" not in st["settings"]
+            assert st["has_key"] is False and st["telegram"] is True
+            code, st = call(base, "GET", "/api/state", admin=True)   # the first Admin gets the seeded product
+            wid = st["watches"][0]["id"]
+            assert st["watches"][0]["owner_id"] == "111" and st["settings"]["anthropic_key"] == ""
+
+            # no key yet: a run records it and calls nothing
+            assert call(base, "POST", f"/api/watches/{wid}/run")[0] == 202
+            wait_idle(runner)
+            assert store.runs(wid)[0]["status"] == "no_key" and not SEEN["anthropic"]
+
+            assert call(base, "PUT", "/api/settings", {"anthropic_key": "sk-ant-test1234"})[0] == 403  # not Admin
+            assert call(base, "PUT", "/api/settings", {"anthropic_key": "sk-ant-test1234", "run_time": "06:45"},
+                        admin=True)[0] == 200
+            assert call(base, "PUT", "/api/settings", {"run_time": "7am"}, admin=True)[1]["error"] == "bad_time"
+            assert call(base, "PUT", "/api/settings", {"anthropic_key": "a b"}, admin=True)[1]["error"] == "bad_key"
+            env = (folder / ".env").read_text()
+            assert "HUB_SECRET=s3cret" in env and "ANTHROPIC_API_KEY=sk-ant-test1234" in env
+            assert oct((folder / ".env").stat().st_mode)[-3:] == "600"
+            st = call(base, "GET", "/api/state", admin=True)[1]
+            assert st["settings"]["anthropic_key"] == "…1234" and st["has_key"] and st["settings"]["run_time"] == "06:45"
+            assert "sk-ant" not in json.dumps(call(base, "GET", "/api/state")[1])  # never sent to the browser
+
+            # a Claude run: 3 agents, each pauses once and resumes on the same container
+            assert call(base, "POST", f"/api/watches/{wid}/run")[0] == 202
+            assert call(base, "POST", f"/api/watches/{wid}/run")[1]["error"] == "busy"
+            wait_idle(runner)
+            reqs = SEEN["anthropic"]
+            assert len(reqs) == 6 and all(r["key"] == "sk-ant-test1234" for r in reqs)
+            first, second = reqs[0]["body"], reqs[1]["body"]
+            assert first["model"] == "claude-opus-5-6" and first["fallbacks"] == "default"
+            assert "server-side-fallback-2026-07-01" in reqs[0]["beta"]
+            assert [t["type"] for t in first["tools"]] == ["web_search_20260318", "web_fetch_20260318"]
+            assert first["output_config"]["format"]["type"] == "json_schema" and first["output_config"]["effort"] == "medium"
+            assert "container" not in first and second["container"] == "cont_1"
+            assert [m["role"] for m in second["messages"]] == ["user", "assistant"]
+            assert second["messages"][1]["content"][0]["type"] == "server_tool_use"
+            run = store.runs(wid)[0]
+            assert run["status"] == "ok" and run["found"] == 2 and run["new"] == 2 and run["searches"] == 15, run
+            assert abs(run["cost_usd"] - 3 * (10000 / 1e6 * 4 + 1000 / 1e6 * 20 + 5 * 0.01)) < 1e-6
+            offers = {o["shop"]: o for o in store.offers(wid)}
+            assert set(offers) == {"Galaxus", "MediaMarkt"}                       # 1099 CHF dropped
+            assert offers["Galaxus"]["verified"] == "found" and offers["MediaMarkt"]["verified"] == "unreachable"
+            assert offers["MediaMarkt"]["store_address"] == "Centre Balexert, Genève"
+            msg = SEEN["telegram"][-1]
+            assert msg["chat"] == "111" and "/bot123:abc/" in msg["path"] and "749 CHF" in msg["text"] and "🆕" in msg["text"]
+            assert "https://pi.example/hub" in msg["text"]
+            sent = len(SEEN["telegram"])
+
+            # same offers again: nothing new, so no message ("news" mode); Gemini this time
+            call(base, "PUT", "/api/settings", {"provider": "gemini", "gemini_key": "AIzaTEST"}, admin=True)
+            assert call(base, "POST", f"/api/watches/{wid}/run")[0] == 202
+            wait_idle(runner)
+            assert len(SEEN["gemini"]) == 3 and SEEN["gemini"][0]["key"] == "AIzaTEST"
+            assert SEEN["gemini"][0]["body"]["tools"] == [{"google_search": {}}]
+            run = store.runs(wid)[0]
+            assert run["status"] == "ok" and run["new"] == 0 and run["provider"] == "gemini" and run["cost_usd"] is None
+            assert len(SEEN["telegram"]) == sent
+
+            # a price drop is noticed
+            with store.conn() as c:
+                c.execute("UPDATE offers SET price = 799 WHERE shop = 'Galaxus'")
+            runner.run(wid, "manual")
+            run = store.runs(wid)[0]
+            assert run["drops"] == 1 and "↘️ 799→" in SEEN["telegram"][-1]["text"]
+            g = {o["shop"]: o for o in store.offers(wid)}["Galaxus"]
+            assert g["prev_price"] == 799 and g["lowest_price"] == 749
+
+            # edit, pause, hide, new product, delete
+            assert call(base, "PUT", f"/api/watches/{wid}", {"product": "Lavatrice", "max_price": 800,
+                                                             "agents": ["online"]})[0] == 200
+            assert [o["shop"] for o in call(base, "GET", f"/api/watches/{wid}")[1]["offers"]] == ["Galaxus"]
+            assert call(base, "PUT", f"/api/watches/{wid}", {"product": "x", "max_price": 800,
+                                                             "agents": []})[1]["error"] == "agents_required"
+            assert call(base, "POST", f"/api/watches/{wid}/enabled", {"enabled": False})[0] == 200
+            assert store.watch(wid)["enabled"] == 0
+            oid = store.offers(wid)[0]["id"]
+            assert call(base, "POST", f"/api/offers/{oid}/hide", {"hidden": True})[0] == 200
+            assert store.offers(wid)[0]["hidden"] == 1
+            code, r = call(base, "POST", "/api/watches", {"product": "Frigorifero", "max_price": 600,
+                                                          "agents": ["stores", "nope"]}, user="222")
+            assert code == 201 and store.watch(r["id"])["agents"] == ["stores"] and store.watch(r["id"])["owner_id"] == "222"
+            assert call(base, "DELETE", f"/api/watches/{r['id']}")[0] == 200
+            assert call(base, "GET", f"/api/watches/{r['id']}")[0] == 404
+
+            # a failing agent is reported, the others go on
+            def broken(*a):
+                raise agents.AgentError("Gemini: error 429 quota")
+            agents.PROVIDERS["gemini"], real = broken, agents.PROVIDERS["gemini"]
+            try:
+                call(base, "PUT", f"/api/watches/{wid}", {"product": "Lavatrice", "max_price": 1000,
+                                                          "agents": ["online", "stores"], "notify": "news"})
+                runner.run(wid, "manual")
+            finally:
+                agents.PROVIDERS["gemini"] = real
+            run = store.runs(wid)[0]
+            assert run["status"] == "error" and "429" in run["log"] and "⚠️" in SEEN["telegram"][-1]["text"]
+        finally:
+            srv.shutdown()
+            fake.shutdown()
+            tg.shutdown()
+
+
+def test_scheduler():
+    with tempfile.TemporaryDirectory() as tmp:
+        folder = Path(tmp)
+        store = app.Store(folder)
+        ran = []
+
+        class R(app.Runner):
+            def run(self, wid, trigger):
+                ran.append((wid, trigger))
+                store.start_run(wid, trigger, "claude", "m")
+        runner = R(folder, store)
+        stop = threading.Event()
+        store.save_settings({"run_time": "00:00"})
+        orig = stop.wait
+        calls = {"n": 0}
+
+        def fast_wait(t):  # three ticks, then stop
+            calls["n"] += 1
+            return calls["n"] > 3
+        stop.wait = fast_wait
+        app.scheduler(store, runner, stop)
+        assert ran == []                       # no key: waits, records nothing
+        (folder / ".env").write_text("ANTHROPIC_API_KEY=sk-ant-x\n")
+        calls = {"n": 0}
+
+        def fast_wait(t):  # three ticks, then stop
+            calls["n"] += 1
+            return calls["n"] > 3
+        stop.wait = fast_wait
+        app.scheduler(store, runner, stop)
+        stop.wait = orig
+        assert ran == [(1, "schedule")]        # once a day only
+        store.save_settings({"run_time": "23:59"})
+
+
+if __name__ == "__main__":
+    test_units()
+    test_flow()
+    test_scheduler()
+    print("ALL OK")

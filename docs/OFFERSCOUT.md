@@ -1,0 +1,69 @@
+# 🏷️ Offer Scout ("Caccia all'offerta")
+
+AI agents look every morning for offers on the products you set, until you switch a product off. Each product has a
+**maximum price** and three agents, each a separate search with live web search:
+
+| Agent | Looks at |
+|---|---|
+| 🛒 Online shops | Swiss online shops (Galaxus/Digitec, Brack, Microspot, Interdiscount, MediaMarkt, Fust, Conforama, Manor…), and foreign shops only if they deliver to Switzerland |
+| 📍 Geneva stores | physical shops in the canton of Geneva, with their address (never France or other cantons) |
+| 🏷️ Promotions | toppreise.ch, daily deals, discounts, outlet and ex-display offers, this week's flyers |
+
+The first product is there from the start: **Lavatrice a carica dall'alto, max 1000 CHF**, all three agents.
+
+## What happens every morning
+
+At the set time (default 07:00, Geneva time) each active product is searched once, one after the other. If the Pi
+was off then, the search runs when it is back the same day. Then the app:
+
+1. drops every offer above the maximum price and anything without a usable price;
+2. opens each shop link itself (from the Pi) and checks the price is on the page: **✓ price on the page**, *price
+   not confirmed* (many shops build the page with JavaScript, so this is not proof of a wrong price) or *page not
+   opened*. Links to the Pi's own network are never opened;
+3. compares with the earlier days: 🆕 new offers, ↘ price drops, the lowest price seen, offers no longer found;
+4. sends a Telegram message to the product's owner (only when something is new or cheaper, every morning, or never:
+   set per product).
+
+The agents' summaries, every search (cost, number of web searches, errors per agent) and the offers stay in the app.
+✕ hides an offer you are not interested in. "🔎 Search now" runs a search at once.
+
+## Settings (Admin)
+
+⚙️ Settings in the app; only the Admin sees and changes them. The keys go into `~/Webapp_PNC/offer-scout/.env`
+(private file) and never reach the browser again (only their last 4 characters).
+
+- **Claude (Anthropic), paid**: an API key from the Claude Console (platform.claude.com → API keys). Default model
+  `claude-opus-5-6` with web search and web fetch; effort *medium* (low is cheaper, high more thorough). Opus 5.6
+  needs the organization's default 30-day data retention. Prices: $4 per million input tokens, $20 per million output
+  tokens and $10 per 1,000 web searches; each agent uses at most 8 searches and 8 page reads. Estimate, not measured:
+  roughly $0.50–1.50 for one product's morning search (three agents), so $15–45 a month per active product.
+  Lower effort, fewer agents or Gemini cost less. The real cost of every search is in its history, and the
+  month's total is on the product's card.
+- **Gemini (Google), free tier**: a key from aistudio.google.com/apikey (the same kind DeutschPath uses). Model
+  `gemini-flash-latest` with Google Search. Free within Google's daily limits; less careful with prices and links
+  than Claude, which the link check helps with.
+- Search time, and the language of the agents' summaries.
+
+Without a key the morning search waits and nothing is sent anywhere; once the Admin saves a key, today's search
+starts within a minute.
+
+**Telegram** (optional): hub → Admin → Apps → Offer Scout → Telegram bot. The hub's own bot works, since everyone has
+already started it. Messages go to the person who added the product (the first product goes to the first Admin who
+opens the app). Settings → "Send me a test message" checks it.
+
+## Install, update
+
+Auto-update installs it once (task `deploy/autoupdate/tasks/2026-12-22-install-offerscout.sh`), restarts it when
+`offerscout/` changes and runs the install again when `deploy/offerscout/` changes. By hand, on the Pi:
+
+    bash ~/Webapp_PNC/mini-pineapple/deploy/offerscout/install.sh
+
+| What | Where |
+|---|---|
+| Code | `offerscout/` in this repo: `app.py` (web, schedule, storage), `agents.py` (the agents and checks) |
+| Data | `~/Webapp_PNC/offer-scout/`: `offerscout.db` (SQLite), `.env` (secret, keys, bot), `venv/` (`anthropic` SDK) |
+| Service | user unit `offer-scout` → `127.0.0.1:8020`, only through the hub |
+| Hub | 🧰 Tools → 🏷️ Offer Scout; others than the Admin need it ticked in Admin → Access |
+
+Logs: `journalctl --user -u offer-scout -n 50`. Tests (no key, no cost: local fakes of the APIs and shops):
+`~/Webapp_PNC/offer-scout/venv/bin/python offerscout/tests/test_offerscout.py`.

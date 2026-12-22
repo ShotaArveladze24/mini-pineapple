@@ -1,0 +1,15 @@
+# Offer Scout (mini-pineapple offerscout/), behind Pineapple Hub on 127.0.0.1:8020.
+# Installed by deploy/offerscout/install.sh (__CODE__ and __DIR__ are filled in there).
+[Unit]
+Description=Offer Scout: daily offer search agents, behind Pineapple Hub
+After=network-online.target
+
+[Service]
+ExecStart=__DIR__/venv/bin/python __CODE__/app.py __DIR__ 8020
+WorkingDirectory=__DIR__
+Environment=PYTHONUNBUFFERED=1
+Restart=on-failure
+RestartSec=10
+
+[Install]
+WantedBy=default.target

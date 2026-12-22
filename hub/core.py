@@ -643,6 +643,11 @@ LATER_APPS = [
     # place (GVA, TVK…): deploy/homeorg/install.sh. Its page has its own 🍍 Hub bar, so no floating button
     ("homeorg", "Home Organizer", "🏠", N_("Where did I put it? Objects and documents, with photos, in every room and drawer"),
      "http://127.0.0.1:8019", "home-organizer", "user:home-organizer", "TELEGRAM_BOT_TOKEN", "tools", 0),
+    # Ours: offerscout/ in this repo. AI agents (Claude or Gemini, with web search) look every morning for offers on
+    # the products set in it: online shops delivering to Switzerland and shops in Geneva. deploy/offerscout/install.sh.
+    # Its page has its own 🍍 Hub bar; its Telegram bot (optional) sends the morning digest
+    ("offerscout", "Offer Scout", "🏷️", N_("Agents that look every morning for offers on what you want to buy, online in Switzerland and in Geneva shops"),
+     "http://127.0.0.1:8020", "offer-scout", "user:offer-scout", "TELEGRAM_BOT_TOKEN", "tools", 0),
 ]
 
 # Settings in each app's .env that list who its bot allowed before the hub (shown in Admin → Access)

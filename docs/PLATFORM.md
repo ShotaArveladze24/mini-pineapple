@@ -23,7 +23,8 @@ phone ──https──▶ Tailscale Funnel ──▶ Hub 127.0.0.1:8100 ──�
                                                           ──▶ TTS Reader     127.0.0.1:8017 (text-to-speech, Edge and Piper voices)
                                                           ──▶ Nextcloud      127.0.0.1:8018 (Docker: Nextcloud, PostgreSQL, Redis)
                                                           ──▶ Home Organizer 127.0.0.1:8019 (where things are kept: houses, places, photos)
-                                                          ──▶ next app       127.0.0.1:8020 …
+                                                          ──▶ Offer Scout    127.0.0.1:8020 (daily offer search agents)
+                                                          ──▶ next app       127.0.0.1:8021 …
 ```
 
 - The hub owns every path under `/hub`. Every other path goes to the app the user is in,
@@ -33,7 +34,7 @@ phone ──https──▶ Tailscale Funnel ──▶ Hub 127.0.0.1:8100 ──�
   is kept on the person, not on the browser, so all their tabs and devices follow it. Different
   people can use different apps at the same time.
 - **The apps page is a 3 × 3 grid**: up to 6 apps, then a row of three folders (`/hub/folder/<name>`):
-  **🧰 Tools** (PNC Organizer, DocScan, PomodoroClock, YT Audio, TPG Journey, TTS Reader, Nextcloud, Home Organizer and, for the Admin, the **Admin menu**), **📚 Knowledge** (GitHub Trending,
+  **🧰 Tools** (PNC Organizer, DocScan, PomodoroClock, YT Audio, TPG Journey, TTS Reader, Nextcloud, Home Organizer, Offer Scout and, for the Admin, the **Admin menu**), **📚 Knowledge** (GitHub Trending,
   World Monitor, OHLC Patterns, DeutschPath, Note_Taker) and **📁 Other** (Fitness Coach, TGTG History, GamesLobby, and any app beyond the first 6).
   Each app's place is "Where on the apps page" in Admin → Apps & bots. `/hub/other` still leads to Other.
 - **No service workers.** All the apps share one address, so a service worker installed by one app (World
@@ -139,7 +140,7 @@ the people the bots already allow, for the apps they already use:
   `TELEGRAM_ALLOWED_CHAT_IDS`;
 - the diet bot: `OWNER_TELEGRAM_ID` and `EXTRA_TELEGRAM_IDS`.
 
-Apps added to the hub later (`LATER_APPS` in `hub/core.py`: PNC Organizer, GitHub Trending, World Monitor, OHLC Patterns, DeutschPath, Fitness Coach, Baby Buddy, DocScan, PomodoroClock, Note_Taker, TGTG History, YT Audio, TPG Journey, TTS Reader, GamesLobby, Nextcloud, Home Organizer) are
+Apps added to the hub later (`LATER_APPS` in `hub/core.py`: PNC Organizer, GitHub Trending, World Monitor, OHLC Patterns, DeutschPath, Fitness Coach, Baby Buddy, DocScan, PomodoroClock, Note_Taker, TGTG History, YT Audio, TPG Journey, TTS Reader, GamesLobby, Nextcloud, Home Organizer, Offer Scout) are
 registered once, at the first start after their folder appears next to the hub, with a new link
 key in their `.env` and access for the people their bot's `.env` already allows. An app the Admin
 deletes is not added back.

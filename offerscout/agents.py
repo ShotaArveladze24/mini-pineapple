@@ -1,0 +1,353 @@
+"""The search agents of Offer Scout, the checks on what they bring back, and the Telegram digest.
+
+Each agent is one request to an AI with live web search and its own brief (online shops delivering to Switzerland,
+shops in Geneva, promotions). Two providers:
+- Claude (Anthropic API, paid): official `anthropic` SDK, server-side web search + web fetch, JSON output schema.
+- Gemini (Google AI Studio key, free tier): REST, Google Search grounding, JSON read from the answer.
+The app never trusts a price blindly: every offer above the maximum is dropped, and the Pi opens each link itself to
+see whether the page answers and shows that price (verified / not confirmed / unreachable).
+"""
+import ipaddress
+import json
+import os
+import re
+import socket
+import urllib.error
+import urllib.parse
+import urllib.request
+
+AGENTS = {
+    "online": {
+        "icon": "🛒", "it": "Negozi online (consegna in Svizzera)", "en": "Online shops (delivery to Switzerland)",
+        "brief": (
+            "You are the ONLINE SHOPS agent. Find offers in online shops that deliver to an address in Switzerland. "
+            "Look first at Swiss online shops (for example Galaxus/Digitec, Brack, Microspot, Interdiscount, "
+            "MediaMarkt.ch, Fust, Conforama.ch, Manor, Melectronics, Steg, Mediamarkt, specialised appliance shops) "
+            "and include a foreign shop only if its page says it delivers to Switzerland (then put the delivery and "
+            "customs costs it states in 'delivery'). Open the product pages to read today's price. channel = online."),
+    },
+    "stores": {
+        "icon": "📍", "it": "Negozi fisici a Ginevra", "en": "Physical shops in Geneva",
+        "brief": (
+            "You are the GENEVA STORES agent. Find the product in physical shops located in the canton of Geneva, "
+            "Switzerland (for example Fust, MediaMarkt, Interdiscount, Conforama, Manor, Melectronics and independent "
+            "appliance dealers in Geneva). Never include shops in France or in another canton. For each offer give the "
+            "store's street address in Geneva in 'store_address', say in 'availability' whether stock in that store "
+            "is shown, and in 'notes' whether the price is the store price or the chain's online price. "
+            "channel = store."),
+    },
+    "deals": {
+        "icon": "🏷️", "it": "Promozioni e confronto prezzi", "en": "Promotions and price comparison",
+        "brief": (
+            "You are the DEALS agent. Look for promotions valid today: Swiss price comparison (toppreise.ch), daily "
+            "deals (for example the Galaxus daily deal), discount, clearance, outlet and ex-display offers of Swiss "
+            "retailers, and this week's flyers of shops in Geneva. Only offers that deliver to Switzerland "
+            "(channel = online) or are in a shop in the canton of Geneva (channel = store, with its address). "
+            "Put the normal price in 'regular_price_chf' when the page shows one."),
+    },
+}
+
+OFFER_SCHEMA = {
+    "type": "object", "additionalProperties": False, "required": ["summary", "offers"],
+    "properties": {
+        "summary": {"type": "string"},
+        "offers": {"type": "array", "items": {
+            "type": "object", "additionalProperties": False,
+            "required": ["title", "brand", "model", "price_chf", "regular_price_chf", "shop", "url", "channel",
+                         "store_address", "availability", "delivery", "notes"],
+            "properties": {
+                "title": {"type": "string"},
+                "brand": {"type": ["string", "null"]},
+                "model": {"type": ["string", "null"]},
+                "price_chf": {"type": "number"},
+                "regular_price_chf": {"type": ["number", "null"]},
+                "shop": {"type": "string"},
+                "url": {"type": "string"},
+                "channel": {"type": "string", "enum": ["online", "store"]},
+                "store_address": {"type": ["string", "null"]},
+                "availability": {"type": ["string", "null"]},
+                "delivery": {"type": ["string", "null"]},
+                "notes": {"type": ["string", "null"]},
+            }}},
+    },
+}
+
+SYSTEM = ("You are a careful shopping research agent for a household in Geneva, Switzerland. You search the web, open "
+          "shop pages and report only offers you actually saw. You never invent a shop, a price or a link: when you "
+          "cannot confirm a price, you leave the offer out. Prices are in Swiss francs (CHF) including VAT.")
+
+LANGS = {"it": "Italian", "en": "English", "fr": "French", "de": "German"}
+
+# Estimates only (USD per million tokens, input/output); web search costs USD 10 per 1,000 searches.
+CLAUDE_PRICES = {"claude-opus-5-6": (4, 20), "claude-opus-5-5": (4, 20), "claude-sonnet-5-6": (2, 10),
+                 "claude-sonnet-5-5": (2, 10), "claude-haiku-5-5": (0.1, 0.5), "claude-fable-5-2": (8, 40)}
+SEARCH_PRICE = 10 / 1000
+FALLBACK_MODELS = ("claude-opus-5", "claude-sonnet-5", "claude-fable-5")  # these take server-side refusal fallbacks
+
+
+class AgentError(Exception):
+    pass
+
+
+def prompt_for(agent: str, watch: dict, today: str, lang: str) -> str:
+    details = (watch.get("details") or "").strip()
+    return "\n".join([
+        f"Today is {today}.",
+        f"Product wanted: {watch['product']}",
+        f"Requirements: {details}" if details else "",
+        f"Maximum price: {watch['max_price']:g} CHF including VAT (delivery costs go in 'delivery').",
+        "",
+        AGENTS[agent]["brief"],
+        "",
+        "Rules:",
+        "- Only new products that meet the requirements, unless the requirements allow used ones.",
+        f"- Only offers at or below {watch['max_price']:g} CHF. Leave out anything above it.",
+        "- url: the product page at the shop, not a search or category page; \"\" for an in-store offer with no page.",
+        "- One entry per shop and model, at most 12 entries, cheapest first. An empty list is a fine answer.",
+        f"- summary: two or three sentences in {LANGS.get(lang, 'Italian')}: what you found, the price range, "
+        "the best deal, and anything to watch out for.",
+    ]).replace("\n\n\n", "\n\n")
+
+
+# ------------------------------------------------------------------ providers
+
+def run_claude(key: str, model: str, effort: str, agent: str, prompt: str) -> dict:
+    """One agent = one Messages API request with server-side web search and fetch. Returns offers, summary, usage."""
+    import anthropic  # in the app's venv (deploy/offerscout/install.sh)
+    client = anthropic.Anthropic(api_key=key, max_retries=2, timeout=900)
+    tools = [
+        {"type": "web_search_20260318", "name": "web_search", "max_uses": 8,
+         "user_location": {"type": "approximate", "city": "Geneva", "region": "Geneva", "country": "CH",
+                           "timezone": "Europe/Zurich"}},
+        {"type": "web_fetch_20260318", "name": "web_fetch", "max_uses": 8},
+    ]
+    messages = [{"role": "user", "content": prompt}]
+    kwargs = {"model": model, "max_tokens": 16000, "system": SYSTEM, "tools": tools,
+              "output_config": {"effort": effort, "format": {"type": "json_schema", "schema": OFFER_SCHEMA}}}
+    if model.startswith(FALLBACK_MODELS):
+        kwargs.update(betas=["server-side-fallback-2026-07-01"], fallbacks="default")
+    usage = {"tokens_in": 0, "tokens_out": 0, "searches": 0, "fetches": 0}
+    container = None
+    retried = False
+    resumes = 0
+    while True:
+        if container:
+            kwargs["container"] = container
+        try:
+            r = client.beta.messages.create(messages=messages, **kwargs)
+        except anthropic.AuthenticationError:
+            raise AgentError("Anthropic: API key not accepted") from None
+        except anthropic.PermissionDeniedError as e:
+            raise AgentError(f"Anthropic: not allowed ({e.message})") from None
+        except anthropic.NotFoundError:
+            raise AgentError(f"Anthropic: model {model} not found") from None
+        except anthropic.RateLimitError:
+            raise AgentError("Anthropic: rate limit, still after retries") from None
+        except anthropic.APIStatusError as e:
+            raise AgentError(f"Anthropic: error {e.status_code}: {e.message}") from None
+        except anthropic.APIConnectionError:
+            raise AgentError("Anthropic: cannot reach the API") from None
+        u = r.usage
+        usage["tokens_in"] += (u.input_tokens or 0) + (getattr(u, "cache_read_input_tokens", 0) or 0) \
+            + (getattr(u, "cache_creation_input_tokens", 0) or 0)
+        usage["tokens_out"] += u.output_tokens or 0
+        stu = getattr(u, "server_tool_use", None)
+        if stu:
+            usage["searches"] += getattr(stu, "web_search_requests", 0) or 0
+            usage["fetches"] += getattr(stu, "web_fetch_requests", 0) or 0
+        if getattr(r, "container", None) and getattr(r.container, "id", None):
+            container = r.container.id
+        if r.stop_reason == "pause_turn":  # the server's search loop paused: send it back unchanged to resume
+            resumes += 1
+            if resumes > 5:
+                raise AgentError("Anthropic: the search was still paused after 5 resumes")
+            messages.append({"role": "assistant", "content": r.content})
+            continue
+        if r.stop_reason == "schema_enforcement_failed" and not retried:
+            retried = True  # discard it; a resend can succeed
+            messages, container, resumes = [{"role": "user", "content": prompt}], None, 0
+            kwargs.pop("container", None)
+            continue
+        if r.stop_reason == "refusal":
+            raise AgentError("Anthropic: the model declined this search")
+        if r.stop_reason != "end_turn":
+            raise AgentError(f"Anthropic: the answer stopped early ({r.stop_reason})")
+        texts = [b.text for b in r.content if b.type == "text"]
+        if not texts:
+            raise AgentError("Anthropic: no answer")
+        try:
+            data = json.loads(texts[-1])
+        except ValueError:
+            raise AgentError("Anthropic: the answer was not valid JSON") from None
+        price_in, price_out = CLAUDE_PRICES.get(model, (0, 0))
+        usage["cost_usd"] = round(usage["tokens_in"] / 1e6 * price_in + usage["tokens_out"] / 1e6 * price_out
+                                  + usage["searches"] * SEARCH_PRICE, 4) if price_in else None
+        return {"summary": data.get("summary", ""), "offers": data.get("offers", []), "usage": usage}
+
+
+def run_gemini(key: str, model: str, effort: str, agent: str, prompt: str) -> dict:
+    """One agent = one generateContent request with Google Search grounding (JSON asked for in the prompt)."""
+    base = os.environ.get("OFFERSCOUT_GEMINI_URL", "https://generativelanguage.googleapis.com")
+    url = f"{base}/v1beta/models/{urllib.parse.quote(model)}:generateContent"
+    body = {
+        "systemInstruction": {"parts": [{"text": SYSTEM}]},
+        "contents": [{"role": "user", "parts": [{"text": prompt + "\n\nAnswer with one JSON object only, in a ```json "
+                                                 "block, that follows this JSON schema:\n" + json.dumps(OFFER_SCHEMA)}]}],
+        "tools": [{"google_search": {}}],
+        "generationConfig": {"temperature": 0.2},
+    }
+    req = urllib.request.Request(url, data=json.dumps(body).encode(), method="POST",
+                                 headers={"Content-Type": "application/json", "x-goog-api-key": key})
+    try:
+        with urllib.request.urlopen(req, timeout=300) as resp:
+            data = json.loads(resp.read())
+    except urllib.error.HTTPError as e:
+        detail = ""
+        try:
+            detail = json.loads(e.read()).get("error", {}).get("message", "")[:200]
+        except ValueError:
+            pass
+        raise AgentError(f"Gemini: error {e.code} {detail}".strip()) from None
+    except (urllib.error.URLError, TimeoutError, OSError) as e:
+        raise AgentError(f"Gemini: cannot reach the API ({e})") from None
+    cands = data.get("candidates") or []
+    if not cands:
+        raise AgentError("Gemini: no answer (" + str(data.get("promptFeedback", {}).get("blockReason", "?")) + ")")
+    text = "".join(p.get("text", "") for p in (cands[0].get("content") or {}).get("parts", []))
+    parsed = parse_json_answer(text)
+    if parsed is None:
+        raise AgentError("Gemini: the answer was not valid JSON")
+    um = data.get("usageMetadata") or {}
+    queries = (cands[0].get("groundingMetadata") or {}).get("webSearchQueries") or []
+    usage = {"tokens_in": um.get("promptTokenCount", 0), "tokens_out": um.get("candidatesTokenCount", 0),
+             "searches": len(queries), "fetches": 0, "cost_usd": None}
+    return {"summary": parsed.get("summary", ""), "offers": parsed.get("offers", []), "usage": usage}
+
+
+PROVIDERS = {"claude": run_claude, "gemini": run_gemini}
+
+
+def parse_json_answer(text: str):
+    """The JSON object in an answer: in a ```json block, or the outermost {...}."""
+    m = re.search(r"```(?:json)?\s*(\{.*?\})\s*```", text, re.S)
+    for chunk in ([m.group(1)] if m else []) + [text[text.find("{"):text.rfind("}") + 1]]:
+        try:
+            value = json.loads(chunk)
+        except ValueError:
+            continue
+        if isinstance(value, dict):
+            return value
+    return None
+
+
+# ------------------------------------------------------------------ checks
+
+def clean_offer(raw, max_price: float, agent: str):
+    """A checked, trimmed offer, or None when it is unusable or above the maximum price."""
+    if not isinstance(raw, dict):
+        return None
+    try:
+        price = float(raw.get("price_chf"))
+    except (TypeError, ValueError):
+        return None
+    if not 0 < price <= max_price:
+        return None
+    text = lambda k, n=200: re.sub(r"\s+", " ", str(raw.get(k) or "")).strip()[:n] or None
+    url = (raw.get("url") or "").strip()
+    if not re.match(r"^https?://[^\s/$.?#][^\s]*$", url, re.I) or len(url) > 1000:
+        url = ""
+    try:
+        regular = float(raw.get("regular_price_chf")) if raw.get("regular_price_chf") is not None else None
+    except (TypeError, ValueError):
+        regular = None
+    channel = raw.get("channel") if raw.get("channel") in ("online", "store") else (
+        "store" if agent == "stores" else "online")
+    offer = {"title": text("title", 200) or "?", "brand": text("brand", 60), "model": text("model", 80),
+             "price": round(price, 2), "regular_price": regular if regular and regular > price else None,
+             "shop": text("shop", 80) or "?", "url": url, "channel": channel,
+             "store_address": text("store_address", 200), "availability": text("availability", 160),
+             "delivery": text("delivery", 160), "notes": text("notes", 400), "agent": agent}
+    offer["key"] = offer_key(offer)
+    return offer
+
+
+def offer_key(o: dict) -> str:
+    """The same offer seen again (another day, another agent): shop + model, else the page."""
+    norm = lambda s: re.sub(r"[^a-z0-9]", "", (s or "").lower())
+    if o.get("model") and len(norm(o["model"])) >= 3:
+        return f"{norm(o['shop'])}|{norm(o['model'])}|{o['channel']}"
+    if o.get("url"):
+        u = urllib.parse.urlsplit(o["url"])
+        return f"url|{u.netloc.lower().removeprefix('www.')}{u.path.rstrip('/')}"
+    return f"{norm(o['shop'])}|{norm(o['title'])}|{o['channel']}"
+
+
+def _public(host: str) -> bool:
+    if os.environ.get("OFFERSCOUT_ALLOW_LOCAL") == "1":  # tests only
+        return True
+    try:
+        infos = socket.getaddrinfo(host, None)
+    except (socket.gaierror, UnicodeError):
+        return False
+    return bool(infos) and all(ipaddress.ip_address(i[4][0].split("%")[0]).is_global for i in infos)
+
+
+class _SafeRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        u = urllib.parse.urlsplit(newurl)
+        if u.scheme not in ("http", "https") or not u.hostname or not _public(u.hostname):
+            raise urllib.error.URLError("redirect to a private address")
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
+_OPENER = urllib.request.build_opener(_SafeRedirect)
+UA = "Mozilla/5.0 (X11; Linux aarch64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36"
+
+
+def price_patterns(price: float) -> list[str]:
+    whole = int(price)
+    cents = round((price - whole) * 100)
+    groups = [f"{whole:,}".replace(",", sep) for sep in ("'", "’", " ", "\u202f", ".", "")] if whole >= 1000 else [str(whole)]
+    out = []
+    for g in dict.fromkeys(groups):
+        g = re.escape(g)
+        if cents:
+            out.append(rf"(?<![\d'’.,]){g}[.,]{cents:02d}(?!\d)")
+        else:
+            out.append(rf"(?<![\d'’.,]){g}(?:[.,](?:00|-|–)|\.—|(?![\d.,]))")
+    return out
+
+
+def verify(url: str, price: float) -> str:
+    """The Pi opens the shop page: 'found' (the price is on it), 'not_found', 'unreachable' or 'none' (no page)."""
+    if not url:
+        return "none"
+    u = urllib.parse.urlsplit(url)
+    if u.scheme not in ("http", "https") or not u.hostname or not _public(u.hostname):
+        return "unreachable"
+    req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept": "text/html,*/*;q=0.8",
+                                               "Accept-Language": "fr-CH,de-CH;q=0.9,it-CH;q=0.8,en;q=0.7"})
+    try:
+        with _OPENER.open(req, timeout=15) as resp:
+            if resp.status >= 400:
+                return "unreachable"
+            page = resp.read(3_000_000).decode(resp.headers.get_content_charset() or "utf-8", "replace")
+    except (urllib.error.URLError, TimeoutError, OSError, ValueError):
+        return "unreachable"
+    page = re.sub(r"&nbsp;|&#160;", " ", page)
+    return "found" if any(re.search(p, page) for p in price_patterns(price)) else "not_found"
+
+
+# ------------------------------------------------------------------ Telegram
+
+def telegram_send(token: str, chat_id: str, text: str) -> bool:
+    if not token or not chat_id:
+        return False
+    data = urllib.parse.urlencode({"chat_id": chat_id, "text": text[:4000], "parse_mode": "HTML",
+                                   "disable_web_page_preview": "true"}).encode()
+    base = os.environ.get("OFFERSCOUT_TELEGRAM_URL", "https://api.telegram.org")
+    try:
+        with urllib.request.urlopen(f"{base}/bot{token}/sendMessage", data=data, timeout=20) as resp:
+            return json.loads(resp.read()).get("ok", False)
+    except (urllib.error.URLError, TimeoutError, OSError, ValueError):
+        return False
