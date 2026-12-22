@@ -207,7 +207,9 @@ for your saved journeys, with platforms, and the best connection (`bash deploy/t
 saves them as MP3 (`bash deploy/ttsreader/install.sh`, see [docs/TTSREADER.md](docs/TTSREADER.md)). In 📁 Other,
 **🎲 GamesLobby** ([zDarius21/GamesLobby](https://github.com/zDarius21/GamesLobby), a phone app whose web version the
 Pi builds) has Italian and French card games, chess, Sudoku, solitaires and daily puzzles against the computer
-(`bash deploy/gameslobby/install.sh`, see [docs/GAMESLOBBY.md](docs/GAMESLOBBY.md)).
+(`bash deploy/gameslobby/install.sh`, see [docs/GAMESLOBBY.md](docs/GAMESLOBBY.md)). In 🧰 Tools, **☁️ Nextcloud**
+([nextcloud](https://github.com/nextcloud)) is your own cloud on the Pi: files, photos, calendar, contacts and sharing, in
+Docker (`bash deploy/nextcloud/install.sh`, see [docs/NEXTCLOUD.md](docs/NEXTCLOUD.md)).
 
 **🔄 Auto-update:** once installed on the Pi (`bash deploy/autoupdate/install.sh`), what is pushed to GitHub is
 pulled every 5 minutes and only the apps it changed are restarted: see [docs/AUTOUPDATE.md](docs/AUTOUPDATE.md).

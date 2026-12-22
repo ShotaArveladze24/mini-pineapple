@@ -634,6 +634,11 @@ LATER_APPS = [
     # No floating button: it would cover the cards in the games
     ("gameslobby", "GamesLobby", "🎲", N_("Card games, chess, Sudoku, solitaires and daily puzzles, against the computer"),
      "http://127.0.0.1:8016", "gameslobby", "user:gameslobby", "TELEGRAM_BOT_TOKEN", "other", 0),
+    # Third-party app (github.com/nextcloud, AGPL-3.0), the official Docker images with PostgreSQL and Redis:
+    # deploy/nextcloud/install.sh. Keeps its own login. No floating button (it would cover Nextcloud's menu):
+    # its logo goes back to the hub
+    ("nextcloud", "Nextcloud", "☁️", N_("Your own cloud: files, photos, calendar, contacts and sharing, on the Pi"),
+     "http://127.0.0.1:8018", "nextcloud", "user:nextcloud", "TELEGRAM_BOT_TOKEN", "tools", 0),
 ]
 
 # Settings in each app's .env that list who its bot allowed before the hub (shown in Admin → Access)

@@ -1,0 +1,62 @@
+# Nextcloud (https://github.com/nextcloud, AGPL-3.0) as ☁️ Nextcloud behind Pineapple Hub: the official image
+# (github.com/nextcloud/docker), with PostgreSQL, Redis (cache and file locks) and its background jobs (cron).
+# Open on 127.0.0.1:8018 only (the hub is the way in). Everything is in folders of the project directory
+# (~/Webapp_PNC/nextcloud): nextcloud/ (program, settings, apps and the files themselves) and db/ (database).
+# Run by the user service "nextcloud" (deploy/nextcloud/install.sh) with --project-directory ~/Webapp_PNC/nextcloud,
+# whose .env holds the settings below.
+name: nextcloud
+x-nextcloud: &nextcloud
+  image: "nextcloud:${NC_VERSION:-35}-apache"
+  restart: unless-stopped
+  volumes:
+    - ./nextcloud:/var/www/html
+  depends_on:
+    - db
+    - redis
+services:
+  db:
+    image: "postgres:17-alpine"
+    container_name: nextcloud-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: nextcloud
+      POSTGRES_USER: nextcloud
+      POSTGRES_PASSWORD: "${NC_DB_PASSWORD:?Set NC_DB_PASSWORD in ~/Webapp_PNC/nextcloud/.env}"
+    volumes:
+      - ./db:/var/lib/postgresql/data
+    mem_limit: 512m
+    security_opt:
+      - no-new-privileges:true
+  redis:
+    image: "redis:7-alpine"
+    container_name: nextcloud-redis
+    restart: unless-stopped
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
+    mem_limit: 128m
+    security_opt:
+      - no-new-privileges:true
+  app:
+    <<: *nextcloud
+    container_name: nextcloud
+    ports:
+      - "127.0.0.1:8018:80"
+    environment:
+      POSTGRES_HOST: db
+      POSTGRES_DB: nextcloud
+      POSTGRES_USER: nextcloud
+      POSTGRES_PASSWORD: "${NC_DB_PASSWORD}"
+      REDIS_HOST: redis
+      NEXTCLOUD_ADMIN_USER: "${NC_ADMIN_USER:-admin}"
+      NEXTCLOUD_ADMIN_PASSWORD: "${NC_ADMIN_PASSWORD:?Set NC_ADMIN_PASSWORD in ~/Webapp_PNC/nextcloud/.env}"
+      NEXTCLOUD_TRUSTED_DOMAINS: "${NC_DOMAINS:-localhost}"
+      # the hub reaches the container through Docker's network: trust its X-Forwarded-* (https, the client's IP)
+      TRUSTED_PROXIES: "172.16.0.0/12 192.168.0.0/16 10.0.0.0/8 127.0.0.1"
+      APACHE_DISABLE_REWRITE_IP: "1"
+      PHP_MEMORY_LIMIT: "512M"
+      PHP_UPLOAD_LIMIT: "16G"
+    mem_limit: 1536m
+  cron:
+    <<: *nextcloud
+    container_name: nextcloud-cron
+    entrypoint: /cron.sh
+    mem_limit: 512m

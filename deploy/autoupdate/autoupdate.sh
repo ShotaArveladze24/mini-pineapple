@@ -88,7 +88,7 @@ main() {  # in a function, so bash reads the whole script before "git merge" may
   fi
   # setups that need a person (sudo, Docker, big downloads): only said in the log
   local manual
-  manual="$(grep -E '^deploy/(install\.sh|mini-pineapple\.service|hub-install\.sh|pineapple-hub\.service|(babybuddy|deutschpath|edgeever|ohlcpattern|pomodoro|wger|worldmonitor)/)' <<<"$changed" \
+  manual="$(grep -E '^deploy/(install\.sh|mini-pineapple\.service|hub-install\.sh|pineapple-hub\.service|(babybuddy|deutschpath|edgeever|nextcloud|ohlcpattern|pomodoro|wger|worldmonitor)/)' <<<"$changed" \
             | sed -E 's#^deploy/([^/]+)/.*#\1#; s#^deploy/##' | sort -u | tr '\n' ' ')"
   [ -n "$manual" ] && say "TO DO BY HAND (setup changed): $manual— see the docs of each"
   run_tasks
