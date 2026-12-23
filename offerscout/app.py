@@ -233,10 +233,11 @@ class Store:
                 w["agents"] = json.loads(w["agents"])
                 last = c.execute("SELECT * FROM runs WHERE watch_id = ? ORDER BY id DESC LIMIT 1", (w["id"],)).fetchone()
                 w["last_run"] = dict(last) if last else None
-                cur = c.execute("SELECT COUNT(*), MIN(price) FROM offers WHERE watch_id = ? AND hidden = 0 AND "
-                                "price <= ? AND last_run_id = ?", (w["id"], w["max_price"],
-                                                                   last["id"] if last else -1)).fetchone()
-                w["offers"], w["best_price"] = cur[0], cur[1]
+                cur = [r["price"] for r in c.execute(
+                    "SELECT brand, title, price FROM offers WHERE watch_id = ? AND hidden = 0 AND price <= ? "
+                    "AND last_run_id = ?", (w["id"], w["max_price"], last["id"] if last else -1))
+                    if not agents.excluded_brand(dict(r))]
+                w["offers"], w["best_price"] = len(cur), min(cur, default=None)
                 w["month_cost"] = c.execute("SELECT SUM(cost_usd) FROM runs WHERE watch_id = ? AND started_at >= ?",
                                             (w["id"], datetime.now(UTC).strftime("%Y-%m-01"))).fetchone()[0]
         return rows
@@ -246,6 +247,7 @@ class Store:
         with self.conn() as c:
             rows = [dict(r) for r in c.execute("SELECT * FROM offers WHERE watch_id = ? AND price <= ? "
                                                "ORDER BY price", (wid, w["max_price"]))]
+        rows = [o for o in rows if not agents.excluded_brand(o)]  # also those stored before the brand was excluded
         for o in rows:
             o["history"] = json.loads(o["history"])
         return rows

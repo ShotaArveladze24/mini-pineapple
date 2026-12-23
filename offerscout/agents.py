@@ -18,6 +18,7 @@ import urllib.request
 
 DELIVERY_ZIP = "1202"  # where the goods are delivered (Genève): used for delivery costs, dates and nearby stores
 DELIVERY = f"{DELIVERY_ZIP} Genève, Switzerland"
+EXCLUDED_BRANDS = ("Candy",)  # brands never wanted, in any search: asked for in the prompts, dropped from the results
 
 AGENTS = {
     "online": {
@@ -110,11 +111,12 @@ def prompt_for(agent: str, watch: dict, today: str, lang: str) -> str:
         "Rules:",
         "- Only new products that meet the requirements, unless the requirements allow used ones.",
         f"- Only offers at or below {watch['max_price']:g} CHF. Leave out anything above it.",
+        f"- Never include these brands: {', '.join(EXCLUDED_BRANDS)}." if EXCLUDED_BRANDS else "",
         "- url: the product page at the shop, not a search or category page; \"\" for an in-store offer with no page.",
         "- One entry per shop and model, at most 12 entries, cheapest first. An empty list is a fine answer.",
         f"- summary: two or three sentences in {LANGS.get(lang, 'Italian')}: what you found, the price range, "
         "the best deal, and anything to watch out for.",
-    ]).replace("\n\n\n", "\n\n")
+    ]).replace("\n\n\n", "\n\n").replace("\n\n- ", "\n- ")
 
 
 # ------------------------------------------------------------------ providers
@@ -308,9 +310,17 @@ def parse_json_answer(text: str):
 
 # ------------------------------------------------------------------ checks
 
-def clean_offer(raw, max_price: float, agent: str):
-    """A checked, trimmed offer, or None when it is unusable or above the maximum price."""
+def excluded_brand(raw) -> bool:
+    """True for an offer of a brand in EXCLUDED_BRANDS (by its brand, or by its title when no brand is given)."""
     if not isinstance(raw, dict):
+        return False
+    name = str(raw.get("brand") or raw.get("title") or "")
+    return any(re.search(rf"\b{re.escape(b)}\b", name, re.I) for b in EXCLUDED_BRANDS)
+
+
+def clean_offer(raw, max_price: float, agent: str):
+    """A checked, trimmed offer, or None when it is unusable, of an excluded brand or above the maximum price."""
+    if not isinstance(raw, dict) or excluded_brand(raw):
         return None
     try:
         price = float(raw.get("price_chf"))
@@ -450,6 +460,7 @@ Rules:
 - Always search Galaxus (galaxus.ch) for this product, whatever else you search. Include every Galaxus offer that meets the requirements at or below the maximum price, and say in the summary what Galaxus has (or that it has nothing suitable today).
 - Only offers you actually saw today on the shop's own page or on a price comparison page. Never guess a price or a link: leave an offer out if you cannot confirm it.
 - Prices in CHF including VAT, at or below {watch['max_price']:g} CHF. New products meeting the requirements, unless the requirements allow used ones.
+{f"- Never include these brands, in any search or in the summary: {', '.join(EXCLUDED_BRANDS)}." if EXCLUDED_BRANDS else "- Any brand is fine."}
 - "url" is the product page at the shop (not a search page); "" for an in-store offer without a page. Stores must be in the canton of Geneva, with their address in "store_address".
 - "delivery": the cost and date of delivery to postcode {DELIVERY_ZIP} Genève. If the page only gives a general cost or date for Switzerland, write that and do not guess.
 - One entry per shop and model, cheapest first.
@@ -488,7 +499,7 @@ def parse_import(payload, watch: dict) -> dict:
     product = str(data.get("product") or "")
     if product and fold_ascii(product).lower()[:12] != fold_ascii(watch["product"]).lower()[:12]:
         notes.append(f"file for {product[:60]!r}, imported into {watch['product']!r}")
-    found, skipped, above = {}, 0, 0
+    found, skipped, above, brands = {}, 0, 0, 0
     for raw in data["offers"][:MAX_IMPORT_OFFERS]:
         if isinstance(raw, dict) and "price_chf" not in raw and "price" in raw:
             raw = {**raw, "price_chf": raw["price"]}
@@ -500,16 +511,19 @@ def parse_import(payload, watch: dict) -> dict:
                                                  else "online")
         o = clean_offer(raw, watch["max_price"], agent)
         if not o:
+            skipped += 1
+            if excluded_brand(raw):
+                brands += 1
+                continue
             try:
                 above += float(raw.get("price_chf")) > watch["max_price"]
             except (TypeError, ValueError, AttributeError):
                 pass
-            skipped += 1
             continue
         if o["key"] not in found or o["price"] < found[o["key"]]["price"]:
             found[o["key"]] = o
     if skipped:
-        notes.append(f"{skipped} offers left out ({above} above the maximum price)")
+        notes.append(f"{skipped} offers left out ({above} above the maximum price, {brands} of an excluded brand)")
     by = str(data.get("generated_by") or "")[:60]
     when = str(data.get("searched_at") or "")[:40]
     return {"offers": list(found.values()), "summary": str(data.get("summary") or "").strip()[:2000],

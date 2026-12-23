@@ -133,6 +133,32 @@ def test_units():
     p = agents.prompt_for("stores", {"product": "Lavatrice", "details": "carica dall'alto", "max_price": 1000},
                           "2026-12-22", "it")
     assert "1000 CHF" in p and "Geneva" in p and "Italian" in p and "1202" in p
+    assert "Never include these brands: Candy" in p
+    offer = {"title": "Candy TCAS275", "price_chf": 290, "shop": "s", "url": "https://shop.ch/1"}
+    assert agents.clean_offer(offer, 1000, "online") is None                          # by title, no brand given
+    assert agents.clean_offer({**offer, "brand": "CANDY"}, 1000, "online") is None
+    assert agents.clean_offer({**offer, "title": "Haier X", "brand": "Haier"}, 1000, "online")
+    watch = {"product": "Lavatrice", "details": "", "max_price": 1000, "agents": ["online", "stores", "deals"]}
+    assert "Never include these brands, in any search or in the summary: Candy" in agents.external_prompt(
+        watch, "2026-12-23", "it")
+    r = agents.parse_import({"offers": [offer, {**offer, "title": "Haier X", "brand": "Haier"}]}, watch)
+    assert [o["brand"] for o in r["offers"]] == ["Haier"] and "1 of an excluded brand" in r["notes"][0]
+
+
+def test_excluded_brand_already_stored():
+    with tempfile.TemporaryDirectory() as tmp:
+        store = app.Store(Path(tmp))
+        wid = store.watches()[0]["id"]
+        rid = store.start_run(wid, "import", "import", "file")
+        mk = lambda brand, price: agents.clean_offer({"title": brand, "brand": brand, "model": brand + "123",
+                                                      "price_chf": price, "shop": "s"}, 1000, "online")
+        found = [{**mk("Haier", 200), "brand": "Candy", "title": "Candy", "key": "s|candy|online"}, mk("Haier", 300)]
+        for o in found:
+            o["verified"] = "none"
+        store.merge_offers(wid, rid, found)
+        assert [o["brand"] for o in store.offers(wid)] == ["Haier"]
+        w = store.watches()[0]
+        assert (w["offers"], w["best_price"]) == (1, 300)
 
 
 def call(base, method, path, body=None, admin=False, user="111"):
@@ -359,6 +385,7 @@ def test_scheduler():
 
 if __name__ == "__main__":
     test_units()
+    test_excluded_brand_already_stored()
     test_flow()
     test_scheduler()
     print("ALL OK")

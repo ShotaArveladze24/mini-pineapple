@@ -12,6 +12,9 @@ AI agents look every morning for offers on the products you set, until you switc
 Delivery costs, delivery dates and the nearest store are looked up for postcode **1202 Genève** (`DELIVERY_ZIP` in
 `offerscout/agents.py`).
 
+**Excluded brands** (`EXCLUDED_BRANDS`, same file; now **Candy**) are left out of every search and every import, and
+offers of them already stored are no longer shown.
+
 The first product is there from the start: **Lavatrice a carica dall'alto, max 1000 CHF**, all three agents.
 
 ## Import results from another AI session (the default)
