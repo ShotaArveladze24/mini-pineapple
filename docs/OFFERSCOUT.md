@@ -9,6 +9,9 @@ AI agents look every morning for offers on the products you set, until you switc
 | 📍 Geneva stores | physical shops in the canton of Geneva, with their address (never France or other cantons) |
 | 🏷️ Promotions | toppreise.ch, daily deals, discounts, outlet and ex-display offers, this week's flyers |
 
+Delivery costs, delivery dates and the nearest store are looked up for postcode **1202 Genève** (`DELIVERY_ZIP` in
+`offerscout/agents.py`).
+
 The first product is there from the start: **Lavatrice a carica dall'alto, max 1000 CHF**, all three agents.
 
 ## Import results from another AI session (the default)

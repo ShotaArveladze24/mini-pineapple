@@ -16,11 +16,16 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
+DELIVERY_ZIP = "1202"  # where the goods are delivered (Genève): used for delivery costs, dates and nearby stores
+DELIVERY = f"{DELIVERY_ZIP} Genève, Switzerland"
+
 AGENTS = {
     "online": {
         "icon": "🛒", "it": "Negozi online (consegna in Svizzera)", "en": "Online shops (delivery to Switzerland)",
         "brief": (
             "You are the ONLINE SHOPS agent. Find offers in online shops that deliver to an address in Switzerland. "
+            f"The delivery address is in {DELIVERY}: where a shop asks for a postcode, use {DELIVERY_ZIP}, and put the "
+            "delivery cost and date for that postcode in 'delivery'. "
             "Always search Galaxus (galaxus.ch) for the product, every time. "
             "Then look at the other Swiss online shops (for example Digitec, Brack, Microspot, Interdiscount, "
             "MediaMarkt.ch, Fust, Conforama.ch, Manor, Melectronics, Steg, Mediamarkt, specialised appliance shops) "
@@ -35,6 +40,7 @@ AGENTS = {
             "appliance dealers in Geneva). Never include shops in France or in another canton. For each offer give the "
             "store's street address in Geneva in 'store_address', say in 'availability' whether stock in that store "
             "is shown, and in 'notes' whether the price is the store price or the chain's online price. "
+            f"When a chain has several stores with it, give the one nearest to {DELIVERY_ZIP} Genève that has it in stock. "
             "channel = store."),
     },
     "deals": {
@@ -94,6 +100,7 @@ def prompt_for(agent: str, watch: dict, today: str, lang: str) -> str:
     details = (watch.get("details") or "").strip()
     return "\n".join([
         f"Today is {today}.",
+        f"Delivery address: {DELIVERY} (postcode {DELIVERY_ZIP}).",
         f"Product wanted: {watch['product']}",
         f"Requirements: {details}" if details else "",
         f"Maximum price: {watch['max_price']:g} CHF including VAT (delivery costs go in 'delivery').",
@@ -431,7 +438,7 @@ def external_prompt(watch: dict, today: str, lang: str) -> str:
                        for i, a in enumerate(watch["agents"], 1))
     return f"""Search the web for current offers and give me the result as a JSON file for my app "Offer Scout".
 
-Today is {today}. I live in Geneva, Switzerland.
+Today is {today}. I live in Geneva, Switzerland. Delivery postcode: {DELIVERY_ZIP} (Genève).
 Product wanted: {watch['product']}
 {('Requirements: ' + watch['details'].strip()) if (watch.get('details') or '').strip() else ''}
 Maximum price: {watch['max_price']:g} CHF including VAT (delivery costs go in "delivery").
@@ -444,6 +451,7 @@ Rules:
 - Only offers you actually saw today on the shop's own page or on a price comparison page. Never guess a price or a link: leave an offer out if you cannot confirm it.
 - Prices in CHF including VAT, at or below {watch['max_price']:g} CHF. New products meeting the requirements, unless the requirements allow used ones.
 - "url" is the product page at the shop (not a search page); "" for an in-store offer without a page. Stores must be in the canton of Geneva, with their address in "store_address".
+- "delivery": the cost and date of delivery to postcode {DELIVERY_ZIP} Genève. If the page only gives a general cost or date for Switzerland, write that and do not guess.
 - One entry per shop and model, cheapest first.
 - "summary": two or three sentences in {LANGS.get(lang, 'Italian')}: what you found, the price range, the best deal, anything to watch out for.
 

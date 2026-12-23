@@ -132,7 +132,7 @@ def test_units():
         os.environ["OFFERSCOUT_ALLOW_LOCAL"] = "1"
     p = agents.prompt_for("stores", {"product": "Lavatrice", "details": "carica dall'alto", "max_price": 1000},
                           "2026-12-22", "it")
-    assert "1000 CHF" in p and "Geneva" in p and "Italian" in p
+    assert "1000 CHF" in p and "Geneva" in p and "Italian" in p and "1202" in p
 
 
 def call(base, method, path, body=None, admin=False, user="111"):
@@ -245,7 +245,7 @@ def test_flow():
             tpl = _j.load(open(Path(__file__).parent.parent / "import" / "template.json"))
             assert tpl["format"] == agents.IMPORT_FORMAT
             r = call(base, "GET", f"/api/watches/{wid}/prompt")[1]
-            assert "Always search Galaxus" in r["prompt"] and agents.TEMPLATE_URL in r["prompt"] and "1000 CHF" in r["prompt"] and "Geneva" in r["prompt"]
+            assert "Always search Galaxus" in r["prompt"] and "Delivery postcode: 1202" in r["prompt"] and agents.TEMPLATE_URL in r["prompt"] and "1000 CHF" in r["prompt"] and "Geneva" in r["prompt"]
             assert call(base, "POST", f"/api/watches/{wid}/import", {"text": "hello"})[0] == 400
             assert call(base, "POST", f"/api/watches/{wid}/import", {"text": "{\"a\": 1}"})[0] == 400
             mine = dict(tpl, generated_by="Claude session", summary="Imported summary.", offers=tpl["offers"] + [
