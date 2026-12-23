@@ -11,6 +11,27 @@ AI agents look every morning for offers on the products you set, until you switc
 
 The first product is there from the start: **Lavatrice a carica dall'alto, max 1000 CHF**, all three agents.
 
+## Import results from another AI session (the default)
+
+Offer Scout starts with no AI of its own ("None: I import the results" in ⚙️ Settings). For each search:
+
+1. Open the product → **📥 Importa risultati** → **📋 Copia la richiesta**. This copies a ready request with the product,
+   the maximum price, the three searches above and the link to the template.
+2. Paste it into another Claude session with web search. It answers with a `.json` file in the format below.
+3. Back in the product: **📄 Scegli il file .json** (or paste the text, even with a ```json block around it) →
+   **Importa**.
+
+Format `offer-scout/1`, public links that the other session can fetch:
+
+- Template: https://raw.githubusercontent.com/ShotaArveladze24/mini-pineapple/main/offerscout/import/template.json
+- JSON Schema: https://raw.githubusercontent.com/ShotaArveladze24/mini-pineapple/main/offerscout/import/offer-scout.schema.json
+
+Each offer: `source` (online | stores | deals), `title`, `brand`, `model`, `price_chf`, `regular_price_chf`, `shop`,
+`url`, `channel` (online | store), `store_address`, `availability`, `delivery`, `notes`. The template's two sample
+offers (shop "Example…") are ignored if left in. An import goes through the same steps as a search of its own (next
+section): above the maximum dropped, links opened from the Pi, new offers and price drops marked. It sends no
+Telegram message; the history shows it with 📥.
+
 ## What happens every morning
 
 At the set time (default 07:00, Geneva time) each active product is searched once, one after the other. If the Pi
@@ -32,7 +53,7 @@ The agents' summaries, every search (cost, number of web searches, errors per ag
 ⚙️ Settings in the app; only the Admin sees and changes them. The keys go into `~/Webapp_PNC/offer-scout/.env`
 (private file) and never reach the browser again (only their last 4 characters).
 
-- **Gemini (Google), free tier — the default**: a key from aistudio.google.com/apikey (the same kind DeutschPath
+- **Gemini (Google), free tier**: needs a paid Google plan for the search part in practice (free keys were refused); a key from aistudio.google.com/apikey (the same kind DeutschPath
   uses). Model `gemini-flash-latest` with Google Search grounding; free within Google's daily limits. "Test the key"
   checks the key and that the model exists for it. If Google retires the set model, the app moves to the newest
   stable Flash model the key can use, by itself, and notes it in the search's log. Gemini is less careful with prices

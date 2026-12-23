@@ -77,8 +77,9 @@ fi
 cat <<'MSG'
 
 Done. Open the hub, then 🧰 Tools → 🏷️ Offer Scout:
-- ⚙️ Settings (Admin): paste a Gemini key (aistudio.google.com/apikey, free tier), then "Prova la chiave".
+- Open the product → 📥 Importa risultati: copy the request for another Claude session, import the .json it makes.
+  (Or, in ⚙️ Settings, choose Claude or Gemini with an API key for automatic morning searches.)
   Until a key is there, no search runs.
 - Telegram (optional): hub Admin → Apps → Offer Scout → Telegram bot (the hub's own bot works).
-- "Lavatrice a carica dall'alto" (max 1000 CHF) is already there and runs every morning at 07:00.
+- "Lavatrice a carica dall'alto" (max 1000 CHF) is already there.
 MSG

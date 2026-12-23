@@ -1,0 +1,130 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/ShotaArveladze24/mini-pineapple/main/offerscout/import/offer-scout.schema.json",
+  "title": "Offer Scout import (offer-scout/1)",
+  "description": "Offers found for one product, imported into Offer Scout. See template.json next to this file.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "format",
+    "product",
+    "offers"
+  ],
+  "properties": {
+    "format": {
+      "const": "offer-scout/1"
+    },
+    "product": {
+      "type": "string"
+    },
+    "max_price_chf": {
+      "type": "number"
+    },
+    "searched_at": {
+      "type": "string",
+      "description": "ISO 8601 date-time of the search"
+    },
+    "generated_by": {
+      "type": "string",
+      "description": "Who made the search, e.g. Claude (web search)"
+    },
+    "summary": {
+      "type": "string"
+    },
+    "offers": {
+      "type": "array",
+      "maxItems": 100,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "title",
+          "price_chf",
+          "shop",
+          "url",
+          "channel"
+        ],
+        "properties": {
+          "source": {
+            "type": "string",
+            "enum": [
+              "online",
+              "stores",
+              "deals"
+            ],
+            "description": "Which search found it: online shops delivering to Switzerland, Geneva stores, or promotions/price comparison"
+          },
+          "title": {
+            "type": "string",
+            "description": "Product name as the shop shows it"
+          },
+          "brand": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "model": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Model code, e.g. EW6T4262"
+          },
+          "price_chf": {
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "description": "Price today in CHF incl. VAT, at or below the maximum price"
+          },
+          "regular_price_chf": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "Price before the discount, if shown"
+          },
+          "shop": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string",
+            "description": "Product page at the shop (https://...); empty for an in-store offer without a page"
+          },
+          "channel": {
+            "type": "string",
+            "enum": [
+              "online",
+              "store"
+            ]
+          },
+          "store_address": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "For channel store: the shop's address in the canton of Geneva"
+          },
+          "availability": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "delivery": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Delivery cost and time to Switzerland"
+          },
+          "notes": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      }
+    }
+  }
+}

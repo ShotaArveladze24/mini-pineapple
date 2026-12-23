@@ -409,3 +409,98 @@ def telegram_send(token: str, chat_id: str, text: str) -> bool:
             return json.loads(resp.read()).get("ok", False)
     except (urllib.error.URLError, TimeoutError, OSError, ValueError):
         return False
+
+
+# ------------------------------------------------------------------ results made elsewhere (import)
+
+RAW = "https://raw.githubusercontent.com/ShotaArveladze24/mini-pineapple/main/offerscout/import"
+TEMPLATE_URL = f"{RAW}/template.json"
+SCHEMA_URL = f"{RAW}/offer-scout.schema.json"
+IMPORT_FORMAT = "offer-scout/1"
+MAX_IMPORT_OFFERS = 100
+
+
+class ImportError_(Exception):
+    pass
+
+
+def external_prompt(watch: dict, today: str, lang: str) -> str:
+    """The request to give another AI session (e.g. Claude with web search) whose answer is imported here."""
+    briefs = "\n".join(f"{i}. {AGENTS[a]['brief']} Put \"source\": \"{a}\" on these offers."
+                       for i, a in enumerate(watch["agents"], 1))
+    return f"""Search the web for current offers and give me the result as a JSON file for my app "Offer Scout".
+
+Today is {today}. I live in Geneva, Switzerland.
+Product wanted: {watch['product']}
+{('Requirements: ' + watch['details'].strip()) if (watch.get('details') or '').strip() else ''}
+Maximum price: {watch['max_price']:g} CHF including VAT (delivery costs go in "delivery").
+
+Cover these searches:
+{briefs}
+
+Rules:
+- Only offers you actually saw today on the shop's own page or on a price comparison page. Never guess a price or a link: leave an offer out if you cannot confirm it.
+- Prices in CHF including VAT, at or below {watch['max_price']:g} CHF. New products meeting the requirements, unless the requirements allow used ones.
+- "url" is the product page at the shop (not a search page); "" for an in-store offer without a page. Stores must be in the canton of Geneva, with their address in "store_address".
+- One entry per shop and model, cheapest first.
+- "summary": two or three sentences in {LANGS.get(lang, 'Italian')}: what you found, the price range, the best deal, anything to watch out for.
+
+Output: exactly the structure of this template (fetch it), "format": "{IMPORT_FORMAT}":
+{TEMPLATE_URL}
+(JSON Schema: {SCHEMA_URL})
+Save it as a file named offer-scout-{re.sub(r'[^a-z0-9]+', '-', fold_ascii(watch['product']).lower()).strip('-')[:40]}-{today}.json containing only the JSON. If you cannot create files, answer with only the JSON in one ```json block.
+""".replace("\n\n\n", "\n\n")
+
+
+def fold_ascii(text: str) -> str:
+    import unicodedata
+    return "".join(c for c in unicodedata.normalize("NFKD", text or "") if not unicodedata.combining(c))
+
+
+def parse_import(payload, watch: dict) -> dict:
+    """Read an imported result (the template's object, a bare list of offers, or text with a ```json block).
+    Returns the checked offers, the summary and notes for the log; raises ImportError_ when nothing is usable."""
+    data = payload
+    if isinstance(payload, str):
+        data = parse_json_answer(payload)
+        if data is None:
+            try:
+                data = json.loads(payload)
+            except ValueError:
+                raise ImportError_("not_json") from None
+    if isinstance(data, list):
+        data = {"offers": data}
+    if not isinstance(data, dict) or not isinstance(data.get("offers"), list):
+        raise ImportError_("no_offers")
+    notes = []
+    if data.get("format") not in (None, IMPORT_FORMAT):
+        notes.append(f"format {str(data.get('format'))[:30]!r} (expected {IMPORT_FORMAT})")
+    product = str(data.get("product") or "")
+    if product and fold_ascii(product).lower()[:12] != fold_ascii(watch["product"]).lower()[:12]:
+        notes.append(f"file for {product[:60]!r}, imported into {watch['product']!r}")
+    found, skipped, above = {}, 0, 0
+    for raw in data["offers"][:MAX_IMPORT_OFFERS]:
+        if isinstance(raw, dict) and "price_chf" not in raw and "price" in raw:
+            raw = {**raw, "price_chf": raw["price"]}
+        if isinstance(raw, dict) and re.search(r"example", f"{raw.get('shop', '')} {raw.get('url', '')}", re.I):
+            skipped += 1  # the template's sample line
+            continue
+        source = raw.get("source") if isinstance(raw, dict) else None
+        agent = source if source in AGENTS else ("stores" if isinstance(raw, dict) and raw.get("channel") == "store"
+                                                 else "online")
+        o = clean_offer(raw, watch["max_price"], agent)
+        if not o:
+            try:
+                above += float(raw.get("price_chf")) > watch["max_price"]
+            except (TypeError, ValueError, AttributeError):
+                pass
+            skipped += 1
+            continue
+        if o["key"] not in found or o["price"] < found[o["key"]]["price"]:
+            found[o["key"]] = o
+    if skipped:
+        notes.append(f"{skipped} offers left out ({above} above the maximum price)")
+    by = str(data.get("generated_by") or "")[:60]
+    when = str(data.get("searched_at") or "")[:40]
+    return {"offers": list(found.values()), "summary": str(data.get("summary") or "").strip()[:2000],
+            "notes": notes, "generated_by": by, "searched_at": when, "count": len(data["offers"])}

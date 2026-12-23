@@ -82,6 +82,7 @@ const IT = (navigator.language || "it").toLowerCase().startsWith("it");
 if (!IT) document.documentElement.lang = "en";
 const T = IT ? {
   app: "Caccia all'offerta", list: "🏷️ Prodotti", settings: "⚙️ Impostazioni", add: "＋ Prodotto",
+  introImport: "Apri un prodotto, copia la richiesta per un'altra sessione Claude e importa qui il file JSON che produce: il Raspberry controlla prezzi e link e segna le novità.",
   intro: h => `Ogni mattina alle ${h} gli agenti cercano offerte per i prodotti attivi: negozi online che consegnano in Svizzera e negozi a Ginevra. Disattiva un prodotto quando non ti serve più.`,
   max: "max", active: "Attivo", paused: "In pausa", offers: n => n === 1 ? "1 offerta" : `${n} offerte`, best: "migliore",
   never: "Mai cercato", lastRun: "Ultima ricerca", noOffers: "Nessuna offerta sotto il prezzo massimo.",
@@ -100,20 +101,24 @@ const T = IT ? {
   noKey: "Manca la chiave API: l'Admin la inserisce in ⚙️ Impostazioni. Fino ad allora le ricerche non partono.",
   noKeyUser: "Manca la chiave API: chiedi all'Admin di inserirla.",
   sTitle: "Impostazioni", adminOnly: "Solo l'Admin può cambiare le impostazioni.", provider: "Intelligenza artificiale degli agenti",
-  providers: { claude: "Claude (Anthropic) con ricerca web · a pagamento", gemini: "Gemini (Google) con Google Search · piano gratuito" },
+  providers: { none: "Nessuna: importo io i risultati (file JSON)", claude: "Claude (Anthropic) con ricerca web · a pagamento", gemini: "Gemini (Google) con Google Search · piano gratuito" },
   claudeKey: "Chiave API Anthropic", geminiKey: "Chiave API Gemini (aistudio.google.com/apikey)", keyPh: s => s ? `salvata (${s}): lascia vuoto per tenerla` : "incolla la chiave",
   clear: "Cancella la chiave salvata", claudeModel: "Modello Claude", geminiModel: "Modello Gemini", effort: "Impegno degli agenti (Claude)",
   efforts: { low: "basso (più economico)", medium: "medio", high: "alto (più accurato, più caro)" }, runTime: "Ora della ricerca (Ginevra)",
   lang: "Lingua dei riassunti", telegram: "Telegram", tgOk: "Bot configurato.", tgNo: "Nessun bot: l'Admin lo imposta nel hub, Admin → App → Offer Scout → Bot Telegram (può usare lo stesso bot del hub).",
+  imp: "📥 Importa risultati", impHelp: "1. Copia la richiesta e incollala in un'altra sessione Claude (con ricerca web). 2. Lei salva un file .json. 3. Caricalo qui, o incolla il testo.",
+  copyPrompt: "📋 Copia la richiesta", copied: "Richiesta copiata", template: "Modello JSON", pickFile: "📄 Scegli il file .json", pasteHere: "…oppure incolla qui il JSON",
+  doImport: "Importa", imported: (k, n) => `Importate ${k} offerte su ${n}: controllo i link…`, nothingToImport: "Scegli un file o incolla il JSON.",
   test: "Prova la chiave", testOk: m => `Chiave valida, modello ${m} disponibile.`,
   testOther: (m, s) => s ? `Chiave valida, ma ${m} non esiste: uso ${s} (premi Salva).` : `Chiave valida, ma ${m} non esiste e non trovo un modello Flash.`,
   geminiNote: "Gratis entro i limiti giornalieri di Google. Se il modello impostato sparisce, l'app passa da sola al Flash più recente.",
   tgTest: "Mandami un messaggio di prova", tgSent: "Messaggio inviato", costNote: "Claude: circa 4 $ per milione di token in entrata, 20 $ in uscita (Opus 5.6) più 10 $ ogni 1000 ricerche web. Il costo di ogni ricerca è mostrato nella cronologia.",
   errors: { product_required: "Scrivi cosa cerchi.", price_required: "Indica un prezzo massimo.", agents_required: "Scegli almeno un agente.",
     busy: "C'è già una ricerca in corso.", admin_only: "Solo l'Admin.", bad_model: "Nome del modello non valido.", bad_time: "Ora non valida (HH:MM).",
-    bad_key: "Chiave non valida.", no_key: "Incolla prima la chiave.", no_telegram: "Nessun bot Telegram configurato.", not_found: "Non trovato.", network: "Il Raspberry non risponde.", other: "Errore" },
+    not_json: "Il file non contiene JSON valido.", no_offers: "Nel JSON manca la lista \"offers\".", bad_key: "Chiave non valida.", no_key: "Incolla prima la chiave.", no_telegram: "Nessun bot Telegram configurato.", not_found: "Non trovato.", network: "Il Raspberry non risponde.", other: "Errore" },
 } : {
   app: "Offer Scout", list: "🏷️ Products", settings: "⚙️ Settings", add: "＋ Product",
+  introImport: "Open a product, copy the request for another Claude session and import here the JSON file it makes: the Raspberry checks prices and links and marks what is new.",
   intro: h => `Every morning at ${h} the agents look for offers on the active products: online shops that deliver to Switzerland and shops in Geneva. Switch a product off when you no longer need it.`,
   max: "max", active: "Active", paused: "Paused", offers: n => n === 1 ? "1 offer" : `${n} offers`, best: "best",
   never: "Never searched", lastRun: "Last search", noOffers: "No offers under the maximum price.",
@@ -132,18 +137,21 @@ const T = IT ? {
   noKey: "The API key is missing: the Admin enters it in ⚙️ Settings. Until then no search runs.",
   noKeyUser: "The API key is missing: ask the Admin to enter it.",
   sTitle: "Settings", adminOnly: "Only the Admin can change the settings.", provider: "AI of the agents",
-  providers: { claude: "Claude (Anthropic) with web search · paid", gemini: "Gemini (Google) with Google Search · free tier" },
+  providers: { none: "None: I import the results (JSON file)", claude: "Claude (Anthropic) with web search · paid", gemini: "Gemini (Google) with Google Search · free tier" },
   claudeKey: "Anthropic API key", geminiKey: "Gemini API key (aistudio.google.com/apikey)", keyPh: s => s ? `saved (${s}): leave empty to keep it` : "paste the key",
   clear: "Delete the saved key", claudeModel: "Claude model", geminiModel: "Gemini model", effort: "Agent effort (Claude)",
   efforts: { low: "low (cheaper)", medium: "medium", high: "high (more thorough, costs more)" }, runTime: "Search time (Geneva)",
   lang: "Language of the summaries", telegram: "Telegram", tgOk: "Bot set up.", tgNo: "No bot: the Admin sets it in the hub, Admin → Apps → Offer Scout → Telegram bot (the hub's own bot works).",
+  imp: "📥 Import results", impHelp: "1. Copy the request and paste it into another Claude session (with web search). 2. It saves a .json file. 3. Upload it here, or paste the text.",
+  copyPrompt: "📋 Copy the request", copied: "Request copied", template: "JSON template", pickFile: "📄 Choose the .json file", pasteHere: "…or paste the JSON here",
+  doImport: "Import", imported: (k, n) => `Imported ${k} of ${n} offers: checking the links…`, nothingToImport: "Choose a file or paste the JSON.",
   test: "Test the key", testOk: m => `Key valid, model ${m} available.`,
   testOther: (m, s) => s ? `Key valid, but ${m} does not exist: using ${s} (press Save).` : `Key valid, but ${m} does not exist and no Flash model was found.`,
   geminiNote: "Free within Google's daily limits. If the set model disappears, the app moves to the newest Flash on its own.",
   tgTest: "Send me a test message", tgSent: "Message sent", costNote: "Claude: about $4 per million input tokens, $20 output (Opus 5.6) plus $10 per 1,000 web searches. Each search's cost shows in the history.",
   errors: { product_required: "Say what you are looking for.", price_required: "Give a maximum price.", agents_required: "Choose at least one agent.",
     busy: "A search is already running.", admin_only: "Admin only.", bad_model: "Not a valid model name.", bad_time: "Not a valid time (HH:MM).",
-    bad_key: "Not a valid key.", no_key: "Paste the key first.", no_telegram: "No Telegram bot set up.", not_found: "Not found.", network: "The Raspberry does not answer.", other: "Error" },
+    not_json: "The file is not valid JSON.", no_offers: "The JSON has no \"offers\" list.", bad_key: "Not a valid key.", no_key: "Paste the key first.", no_telegram: "No Telegram bot set up.", not_found: "Not found.", network: "The Raspberry does not answer.", other: "Error" },
 };
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -203,7 +211,7 @@ async function route(quiet) {
 function showList() {
   keepPolling(!!S.running);
   $("main").innerHTML = `
-    <p class="muted small">${esc(T.intro(S.settings.run_time))}</p>
+    <p class="muted small">${esc(S.settings.provider === "none" ? T.introImport : T.intro(S.settings.run_time))}</p>
     ${S.has_key ? "" : `<div class="notice">${S.me.admin ? T.noKey : T.noKeyUser}</div>`}
     ${S.running ? runBox(S.running) : ""}
     ${S.watches.map(w => `<div class="card watch" data-id="${w.id}">
@@ -260,16 +268,24 @@ async function showWatch(id, quiet) {
       ${w.details ? `<p class="small muted" style="margin:.5rem 0 0">${esc(w.details)}</p>` : ""}
       <div class="small muted" style="margin-top:.3rem">${w.agents.map(agentName).map(esc).join(" · ")}</div>
       <div class="row end" style="margin-top:.6rem"><button class="btn danger" id="del">${T.del}</button><button class="btn" id="edit">${T.edit}</button>
-        <button class="btn primary" id="run" ${d.running ? "disabled" : ""}>${T.runNow}</button></div></div>
+        ${S.settings.provider === "none" ? "" : `<button class="btn primary" id="run" ${d.running ? "disabled" : ""}>${T.runNow}</button>`}</div></div>
     ${!S.has_key ? `<div class="notice">${S.me.admin ? T.noKey : T.noKeyUser}</div>` : ""}
     ${runningHere ? runBox(d.running) : ""}
+    <div class="card"><details id="impBox" ${S.settings.provider === "none" ? "open" : ""}><summary><b>${T.imp}</b></summary>
+      <p class="small muted">${T.impHelp}</p>
+      <div class="row"><button class="btn" id="cpPrompt">${T.copyPrompt}</button>
+        <a class="btn" href="${esc(S.template_url)}" target="_blank" rel="noopener noreferrer">${T.template} ↗</a></div>
+      <label class="btn" style="margin-top:.5rem;display:inline-block">${T.pickFile}<input type="file" id="impFile" accept=".json,application/json,text/plain" hidden></label>
+      <span class="small muted" id="impName"></span>
+      <label class="field"><textarea id="impText" rows="4" placeholder="${esc(T.pasteHere)}"></textarea></label>
+      <div class="row end"><button class="btn primary" id="doImp" ${d.running ? "disabled" : ""}>${T.doImport}</button></div></details></div>
     ${last && last.summary ? `<div class="card"><h3>${T.summary}</h3><div class="summary small">${esc(last.summary)}</div></div>` : ""}
     <div class="card"><h3>${T.current} · ${T.offers(current.length)}</h3>
       ${current.map(o => offer(o, false)).join("") || `<p class="muted small">${last ? T.noOffers : T.never}</p>`}</div>
     ${older.length ? `<div class="card"><details><summary><b>${T.older}</b> (${older.length})</summary>${older.map(o => offer(o, true)).join("")}</details></div>` : ""}
     ${hidden.length ? `<div class="card"><details><summary><b>${T.hidden}</b> (${hidden.length})</summary>${hidden.map(o => offer(o, true)).join("")}</details></div>` : ""}
     ${runs.length ? `<div class="card"><details><summary><b>${T.history}</b> (${runs.length})</summary><table class="runs">${runs.map(r => `<tr>
-      <td>${when(r.started_at)}<br><span class="muted">${esc(r.trigger === "schedule" ? "⏰" : "👆")} ${esc(r.model || "")}</span></td>
+      <td>${when(r.started_at)}<br><span class="muted">${esc(r.trigger === "schedule" ? "⏰" : r.trigger === "import" ? "📥" : "👆")} ${esc(r.model || "")}</span></td>
       <td><span class="pill ${r.status === "ok" ? "ok" : r.status === "partial" ? "warn" : r.status === "running" ? "acc" : "bad"}">${esc(T.status[r.status] || r.status)}</span>
         ${r.status !== "running" && r.status !== "no_key" ? `<br>${T.offers(r.found)} · ${r.searches} ${T.searches}${costText(r) ? ` · ${costText(r)}` : ""}` : ""}
         ${r.log ? `<div class="muted" style="white-space:pre-wrap">${esc(r.log)}</div>` : ""}</td></tr>`).join("")}</table></details></div>` : ""}`;
@@ -277,7 +293,18 @@ async function showWatch(id, quiet) {
   $("edit").onclick = () => go(`#/edit/${id}`);
   $("tg").onchange = async e => { try { await api("POST", `/api/watches/${id}/enabled`, { enabled: e.target.checked }); route(true); } catch (er) { fail(er); } };
   $("del").onclick = async () => { if (!confirm(T.delAsk(w.product))) return; try { await api("DELETE", `/api/watches/${id}`); go("#/"); } catch (e) { fail(e); } };
-  $("run").onclick = async () => { try { await api("POST", `/api/watches/${id}/run`); toast(T.started); route(true); } catch (e) { fail(e); } };
+  let impFileText = "";
+  $("impFile").onchange = async e => { const f = e.target.files[0]; if (!f) return; impFileText = await f.text(); $("impName").textContent = f.name; };
+  $("cpPrompt").onclick = async () => {
+    try { const r = await api("GET", `/api/watches/${id}/prompt`); await navigator.clipboard.writeText(r.prompt); toast(T.copied); }
+    catch (e) { const r = await api("GET", `/api/watches/${id}/prompt`).catch(() => null); if (r) { $("impText").value = r.prompt; $("impText").select(); } else fail(e); }
+  };
+  $("doImp").onclick = async () => {
+    const text = impFileText || $("impText").value.trim();
+    if (!text) return toast(T.nothingToImport);
+    try { const r = await api("POST", `/api/watches/${id}/import`, { text }); toast(T.imported(r.offers, r.count)); impFileText = ""; route(true); } catch (e) { fail(e); }
+  };
+  if ($("run")) $("run").onclick = async () => { try { await api("POST", `/api/watches/${id}/run`); toast(T.started); route(true); } catch (e) { fail(e); } };
   $("main").onclick = async e => {
     const h = e.target.closest("[data-hide]"); if (!h) return;
     try { await api("POST", `/api/offers/${h.dataset.hide}/hide`, { hidden: h.dataset.h === "1" }); route(true); } catch (er) { fail(er); }

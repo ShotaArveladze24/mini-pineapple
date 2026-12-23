@@ -179,18 +179,18 @@ def test_flow():
             code, st = call(base, "GET", "/api/state")
             assert code == 200 and len(st["watches"]) == 1 and st["watches"][0]["max_price"] == 1000
             assert st["watches"][0]["owner_id"] is None and "anthropic_key" not in st["settings"]
-            assert st["has_key"] is False and st["telegram"] is True
+            assert st["has_key"] is True and st["telegram"] is True             # no AI: imports only
             code, st = call(base, "GET", "/api/state", admin=True)   # the first Admin gets the seeded product
             wid = st["watches"][0]["id"]
             assert st["watches"][0]["owner_id"] == "111" and st["settings"]["anthropic_key"] == ""
 
-            # no key yet: a run records it and calls nothing
+            # no AI chosen: a run records it and calls nothing
             assert call(base, "POST", f"/api/watches/{wid}/run")[0] == 202
             wait_idle(runner)
             assert store.runs(wid)[0]["status"] == "no_key" and not SEEN["anthropic"]
 
             assert call(base, "PUT", "/api/settings", {"anthropic_key": "sk-ant-test1234"})[0] == 403  # not Admin
-            assert st["settings"]["provider"] == "gemini"                         # the default
+            assert st["settings"]["provider"] == "none" and st["has_key"]         # the default: imports only
             assert call(base, "PUT", "/api/settings", {"provider": "claude", "anthropic_key": "sk-ant-test1234",
                                                        "run_time": "06:45"},
                         admin=True)[0] == 200
@@ -239,6 +239,30 @@ def test_flow():
             run = store.runs(wid)[0]
             assert run["status"] == "ok" and run["new"] == 0 and run["provider"] == "gemini" and run["cost_usd"] is None
             assert len(SEEN["telegram"]) == sent
+
+            # import of a result made elsewhere
+            import json as _j
+            tpl = _j.load(open(Path(__file__).parent.parent / "import" / "template.json"))
+            assert tpl["format"] == agents.IMPORT_FORMAT
+            r = call(base, "GET", f"/api/watches/{wid}/prompt")[1]
+            assert agents.TEMPLATE_URL in r["prompt"] and "1000 CHF" in r["prompt"] and "Geneva" in r["prompt"]
+            assert call(base, "POST", f"/api/watches/{wid}/import", {"text": "hello"})[0] == 400
+            assert call(base, "POST", f"/api/watches/{wid}/import", {"text": "{\"a\": 1}"})[0] == 400
+            mine = dict(tpl, generated_by="Claude session", summary="Imported summary.", offers=tpl["offers"] + [
+                {"source": "online", "title": "Siemens WP12T227CH", "model": "WP12T227CH", "price_chf": 865,
+                 "shop": "Fust", "url": fbase + "/shop/electrolux", "channel": "online"},
+                {"source": "deals", "title": "Too expensive", "price_chf": 1450, "shop": "Brack", "url": "https://brack.ch/x",
+                 "channel": "online"}])
+            code, r = call(base, "POST", f"/api/watches/{wid}/import", {"text": "Here it is:\n```json\n" + _j.dumps(mine) + "\n```"})
+            assert code == 202 and r["offers"] == 1 and r["count"] == 4, r
+            for _ in range(100):
+                if not runner.busy.locked():
+                    break
+                time.sleep(0.05)
+            run = store.runs(wid)[0]
+            assert run["trigger"] == "import" and run["status"] == "ok" and run["summary"] == "Imported summary."
+            assert "1 above the maximum" in run["log"] and run["model"] == "Claude session", run
+            assert any(o["shop"] == "Fust" and o["last_run_id"] == run["id"] for o in store.offers(wid))
 
             # the key test, and a model that disappeared
             assert call(base, "POST", "/api/key-test", {})[0] == 403
@@ -310,7 +334,7 @@ def test_scheduler():
                 store.start_run(wid, trigger, "claude", "m")
         runner = R(folder, store)
         stop = threading.Event()
-        store.save_settings({"run_time": "00:00"})
+        store.save_settings({"run_time": "00:00", "provider": "gemini"})
         orig = stop.wait
         calls = {"n": 0}
 

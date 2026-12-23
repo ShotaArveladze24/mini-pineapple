@@ -1,0 +1,40 @@
+{
+  "format": "offer-scout/1",
+  "product": "Lavatrice a carica dall'alto",
+  "max_price_chf": 1000,
+  "searched_at": "2026-12-23T08:00:00+01:00",
+  "generated_by": "Claude (web search)",
+  "summary": "Two or three sentences: what was found, the price range, the best deal, anything to watch out for.",
+  "offers": [
+    {
+      "source": "online",
+      "title": "Example Brand TL6000 top loader washing machine, 6 kg, 40 cm",
+      "brand": "Example Brand",
+      "model": "TL6000",
+      "price_chf": 749.0,
+      "regular_price_chf": 999.0,
+      "shop": "Example Shop",
+      "url": "https://www.example-shop.ch/product/tl6000",
+      "channel": "online",
+      "store_address": null,
+      "availability": "in stock, delivery in 2-3 days",
+      "delivery": "free delivery in Switzerland",
+      "notes": "promotion until 31.12"
+    },
+    {
+      "source": "stores",
+      "title": "Example Brand TL7000 top loader washing machine, 7 kg",
+      "brand": "Example Brand",
+      "model": "TL7000",
+      "price_chf": 899.0,
+      "regular_price_chf": null,
+      "shop": "Example Store",
+      "url": "https://www.example-store.ch/tl7000",
+      "channel": "store",
+      "store_address": "Rue Example 1, 1200 Genève",
+      "availability": "available in this store",
+      "delivery": null,
+      "notes": null
+    }
+  ]
+}

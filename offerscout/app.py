@@ -29,9 +29,9 @@ import agents
 HERE = Path(__file__).resolve().parent
 STATIC = HERE / "static"
 TZ = ZoneInfo("Europe/Zurich")
-MAX_BODY = 64 * 1024
+MAX_BODY = 1024 * 1024  # an imported result file
 KEYS = {"anthropic_key": "ANTHROPIC_API_KEY", "gemini_key": "GEMINI_API_KEY"}
-DEFAULTS = {"provider": "gemini", "claude_model": "claude-opus-5-6", "gemini_model": "gemini-flash-latest",
+DEFAULTS = {"provider": "none", "claude_model": "claude-opus-5-6", "gemini_model": "gemini-flash-latest",
             "effort": "medium", "run_time": "07:00", "lang": "it"}
 FIRST_WATCH = {
     "product": "Lavatrice a carica dall'alto",
@@ -142,7 +142,7 @@ class Store:
     def save_settings(self, body: dict) -> None:
         clean = {}
         if "provider" in body:
-            if body["provider"] not in agents.PROVIDERS:
+            if body["provider"] not in (*agents.PROVIDERS, "none"):
                 raise Problem("bad_provider")
             clean["provider"] = body["provider"]
         for k in ("claude_model", "gemini_model"):
@@ -309,18 +309,44 @@ class Runner:
         self.busy = threading.Lock()  # one run at a time: costs and rate limits stay predictable
         self.current = None
 
-    def start(self, wid: int, trigger: str = "manual") -> bool:
+    def start(self, wid: int, trigger: str = "manual", imported: dict | None = None) -> bool:
         if not self.busy.acquire(blocking=False):
             return False
-        threading.Thread(target=self._run_locked, args=(wid, trigger), daemon=True).start()
+        threading.Thread(target=self._run_locked, args=(wid, trigger, imported), daemon=True).start()
         return True
 
-    def _run_locked(self, wid: int, trigger: str) -> None:
+    def _run_locked(self, wid: int, trigger: str, imported: dict | None = None) -> None:
         try:
-            self.run(wid, trigger)
+            if imported is not None:
+                self.run_import(wid, imported)
+            else:
+                self.run(wid, trigger)
         finally:
             self.current = None
             self.busy.release()
+
+    def run_import(self, wid: int, imported: dict) -> int:
+        """A result made elsewhere (another AI session) and imported: the same checks as a search of our own."""
+        watch = self.store.watch(wid)
+        rid = self.store.start_run(wid, "import", "import", imported["generated_by"] or "file")
+        self.current = {"watch_id": wid, "run_id": rid, "agent": "verify"}
+        log = [f"imported: {imported['count']} offers in the file, {len(imported['offers'])} kept"
+               + (f", searched {imported['searched_at']}" if imported["searched_at"] else "")] + imported["notes"]
+        self._finish(watch, rid, imported["offers"], [imported["summary"]] if imported["summary"] else [], log,
+                     status="ok", notify=False, provider="import", model=imported["generated_by"] or "file")
+        return rid
+
+    def _finish(self, watch, rid, offers, summaries, log, status, notify=True, **fields) -> None:
+        """Open each link from the Pi, store the offers (new ones, price drops), close the run, tell the owner."""
+        self.current["agent"] = "verify"
+        with ThreadPoolExecutor(4) as pool:
+            for o, v in zip(offers, pool.map(lambda o: agents.verify(o["url"], o["price"]), offers)):
+                o["verified"] = v
+        new, drops = self.store.merge_offers(watch["id"], rid, offers)
+        self.store.finish_run(rid, status=status, found=len(offers), new=len(new), drops=len(drops),
+                              summary="\n\n".join(summaries), log="\n".join(log), **fields)
+        if notify:
+            self.notify(watch, offers, new, drops, status, log)
 
     def run(self, wid: int, trigger: str) -> int:
         s = self.store.settings()
@@ -331,6 +357,9 @@ class Runner:
         watch = self.store.watch(wid)
         rid = self.store.start_run(wid, trigger, provider, model)
         self.current = {"watch_id": wid, "run_id": rid, "agent": None}
+        if provider == "none":
+            self.store.finish_run(rid, status="no_key", log="Automatic search is off (Settings): import results instead.")
+            return rid
         if not key:
             self.store.finish_run(rid, status="no_key", log=f"No {provider} API key: the Admin sets it in Settings.")
             return rid
@@ -374,19 +403,10 @@ class Runner:
                 summaries.append(f"{agents.AGENTS[name]['icon']} {result['summary'].strip()[:800]}")
             log.append(f"{name}: {len(result['offers'])} offers, {kept} kept, {u.get('searches', 0)} searches, "
                        f"{time.monotonic() - started:.0f}s")
-        self.current["agent"] = "verify"
-        offers = list(found.values())
-        with ThreadPoolExecutor(4) as pool:
-            for o, v in zip(offers, pool.map(lambda o: agents.verify(o["url"], o["price"]), offers)):
-                o["verified"] = v
-        new, drops = self.store.merge_offers(wid, rid, offers)
         status = "error" if failed == len(watch["agents"]) else "partial" if failed else "ok"
-        self.store.finish_run(rid, status=status, provider=provider, model=model,
-                              cost_usd=round(usage["cost_usd"], 4) if cost_known else None,
-                              searches=usage["searches"], tokens_in=usage["tokens_in"], tokens_out=usage["tokens_out"],
-                              found=len(offers), new=len(new), drops=len(drops), summary="\n\n".join(summaries),
-                              log="\n".join(log))
-        self.notify(watch, offers, new, drops, status, log)
+        self._finish(watch, rid, list(found.values()), summaries, log, status, provider=provider, model=model,
+                     cost_usd=round(usage["cost_usd"], 4) if cost_known else None, searches=usage["searches"],
+                     tokens_in=usage["tokens_in"], tokens_out=usage["tokens_out"])
         return rid
 
     def notify(self, watch, offers, new, drops, status, log) -> None:
@@ -423,7 +443,7 @@ def scheduler(store: Store, runner: Runner, stop: threading.Event) -> None:
         try:
             now = datetime.now(TZ)
             s = store.settings()
-            if now.strftime("%H:%M") < s["run_time"]:
+            if s["provider"] == "none" or now.strftime("%H:%M") < s["run_time"]:
                 continue
             if not read_env(runner.folder).get("ANTHROPIC_API_KEY" if s["provider"] == "claude" else "GEMINI_API_KEY"):
                 continue
@@ -438,7 +458,7 @@ def scheduler(store: Store, runner: Runner, stop: threading.Event) -> None:
 
 # ------------------------------------------------------------------ web
 
-ROUTE = re.compile(r"^/api/(watches|offers|settings|telegram-test|key-test)(?:/(\d+))?(?:/(run|enabled|hide))?$")
+ROUTE = re.compile(r"^/api/(watches|offers|settings|telegram-test|key-test)(?:/(\d+))?(?:/(run|enabled|hide|import|prompt))?$")
 
 
 def make_handler(folder: Path, store: Store, runner: Runner, dev: bool = False):
@@ -505,7 +525,9 @@ def make_handler(folder: Path, store: Store, runner: Runner, dev: bool = False):
             if admin:
                 settings.update({k: mask(env.get(v, "")) for k, v in KEYS.items()})
             return {"me": {"id": uid, "name": name, "admin": admin}, "settings": settings,
-                    "has_key": bool(env.get("ANTHROPIC_API_KEY" if s["provider"] == "claude" else "GEMINI_API_KEY")),
+                    "has_key": s["provider"] == "none" or bool(env.get("ANTHROPIC_API_KEY" if s["provider"] == "claude"
+                                                                       else "GEMINI_API_KEY")),
+                    "template_url": agents.TEMPLATE_URL,
                     "telegram": bool(env.get("TELEGRAM_BOT_TOKEN")),
                     "agents": {k: {"icon": v["icon"], "it": v["it"], "en": v["en"]} for k, v in agents.AGENTS.items()},
                     "watches": store.watches(), "running": runner.current}
@@ -529,6 +551,10 @@ def make_handler(folder: Path, store: Store, runner: Runner, dev: bool = False):
                 if url.path == "/api/state":
                     return self._json(self._state())
                 m = ROUTE.match(url.path)
+                if m and m.group(1) == "watches" and m.group(2) and m.group(3) == "prompt":
+                    w = store.watch(int(m.group(2)))
+                    return self._json({"prompt": agents.external_prompt(w, today(), store.settings()["lang"]),
+                                       "template_url": agents.TEMPLATE_URL})
                 if m and m.group(1) == "watches" and m.group(2) and not m.group(3):
                     wid = int(m.group(2))
                     return self._json({"watch": store.watch(wid), "offers": store.offers(wid), "runs": store.runs(wid),
@@ -563,6 +589,16 @@ def make_handler(folder: Path, store: Store, runner: Runner, dev: bool = False):
                     if not runner.start(ident, "manual"):
                         raise Problem("busy", 409)
                     return self._json({"ok": True}, 202)
+                if what == "watches" and method == "POST" and sub == "import":
+                    watch = store.watch(ident)
+                    try:
+                        imported = agents.parse_import(body.get("data", body.get("text")), watch)
+                    except agents.ImportError_ as e:
+                        raise Problem(str(e)) from None
+                    if not runner.start(ident, "import", imported):
+                        raise Problem("busy", 409)
+                    return self._json({"ok": True, "offers": len(imported["offers"]), "count": imported["count"],
+                                       "notes": imported["notes"]}, 202)
                 if what == "offers" and method == "POST" and sub == "hide":
                     store.hide_offer(ident, bool(body.get("hidden", True)))
                     return self._json({"ok": True})
