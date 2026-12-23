@@ -21,7 +21,8 @@ AGENTS = {
         "icon": "🛒", "it": "Negozi online (consegna in Svizzera)", "en": "Online shops (delivery to Switzerland)",
         "brief": (
             "You are the ONLINE SHOPS agent. Find offers in online shops that deliver to an address in Switzerland. "
-            "Look first at Swiss online shops (for example Galaxus/Digitec, Brack, Microspot, Interdiscount, "
+            "Always search Galaxus (galaxus.ch) for the product, every time. "
+            "Then look at the other Swiss online shops (for example Digitec, Brack, Microspot, Interdiscount, "
             "MediaMarkt.ch, Fust, Conforama.ch, Manor, Melectronics, Steg, Mediamarkt, specialised appliance shops) "
             "and include a foreign shop only if its page says it delivers to Switzerland (then put the delivery and "
             "customs costs it states in 'delivery'). Open the product pages to read today's price. channel = online."),
@@ -439,6 +440,7 @@ Cover these searches:
 {briefs}
 
 Rules:
+- Always search Galaxus (galaxus.ch) for this product, whatever else you search. Include every Galaxus offer that meets the requirements at or below the maximum price, and say in the summary what Galaxus has (or that it has nothing suitable today).
 - Only offers you actually saw today on the shop's own page or on a price comparison page. Never guess a price or a link: leave an offer out if you cannot confirm it.
 - Prices in CHF including VAT, at or below {watch['max_price']:g} CHF. New products meeting the requirements, unless the requirements allow used ones.
 - "url" is the product page at the shop (not a search page); "" for an in-store offer without a page. Stores must be in the canton of Geneva, with their address in "store_address".

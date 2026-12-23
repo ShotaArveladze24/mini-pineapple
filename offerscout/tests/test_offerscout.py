@@ -245,7 +245,7 @@ def test_flow():
             tpl = _j.load(open(Path(__file__).parent.parent / "import" / "template.json"))
             assert tpl["format"] == agents.IMPORT_FORMAT
             r = call(base, "GET", f"/api/watches/{wid}/prompt")[1]
-            assert agents.TEMPLATE_URL in r["prompt"] and "1000 CHF" in r["prompt"] and "Geneva" in r["prompt"]
+            assert "Always search Galaxus" in r["prompt"] and agents.TEMPLATE_URL in r["prompt"] and "1000 CHF" in r["prompt"] and "Geneva" in r["prompt"]
             assert call(base, "POST", f"/api/watches/{wid}/import", {"text": "hello"})[0] == 400
             assert call(base, "POST", f"/api/watches/{wid}/import", {"text": "{\"a\": 1}"})[0] == 400
             mine = dict(tpl, generated_by="Claude session", summary="Imported summary.", offers=tpl["offers"] + [

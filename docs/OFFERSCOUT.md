@@ -5,7 +5,7 @@ AI agents look every morning for offers on the products you set, until you switc
 
 | Agent | Looks at |
 |---|---|
-| 🛒 Online shops | Swiss online shops (Galaxus/Digitec, Brack, Microspot, Interdiscount, MediaMarkt, Fust, Conforama, Manor…), and foreign shops only if they deliver to Switzerland |
+| 🛒 Online shops | always Galaxus, then other Swiss online shops (Digitec, Brack, Microspot, Interdiscount, MediaMarkt, Fust, Conforama, Manor…), and foreign shops only if they deliver to Switzerland |
 | 📍 Geneva stores | physical shops in the canton of Geneva, with their address (never France or other cantons) |
 | 🏷️ Promotions | toppreise.ch, daily deals, discounts, outlet and ex-display offers, this week's flyers |
 
