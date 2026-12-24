@@ -124,6 +124,14 @@ class Store:
                 history TEXT NOT NULL DEFAULT '[]', UNIQUE (watch_id, key));
             """)
             cols = {r[1] for r in c.execute("PRAGMA table_info(watches)")}
+            ocols = {r[1] for r in c.execute("PRAGMA table_info(offers)")}
+            if "changed_run_id" not in ocols:  # added on 2026-12-24: the run in which the price last changed
+                c.execute("ALTER TABLE offers ADD COLUMN changed_run_id INTEGER")
+                c.execute("ALTER TABLE offers ADD COLUMN first_run_id INTEGER")
+            rcols = {r[1] for r in c.execute("PRAGMA table_info(runs)")}
+            if "rises" not in rcols:
+                c.execute("ALTER TABLE runs ADD COLUMN rises INTEGER DEFAULT 0")
+                c.execute("ALTER TABLE runs ADD COLUMN unchanged INTEGER DEFAULT 0")
             if "min_price" not in cols:  # added on 2026-12-24; the first product gets its limits from then
                 c.execute("ALTER TABLE watches ADD COLUMN min_price REAL NOT NULL DEFAULT 0")
                 c.execute("ALTER TABLE watches ADD COLUMN excluded_brands TEXT NOT NULL DEFAULT '[]'")
@@ -305,10 +313,14 @@ class Store:
         with self.lock, self.conn() as c:
             c.execute(f"UPDATE runs SET {', '.join(f'{k} = ?' for k in fields)} WHERE id = ?", (*fields.values(), rid))
 
-    def merge_offers(self, wid: int, rid: int, found: list[dict]) -> tuple[list[dict], list[dict]]:
-        """Store what this run found. Returns (new offers, offers whose price went down)."""
+    def merge_offers(self, wid: int, rid: int, found: list[dict], rises: list | None = None,
+                     same: list | None = None) -> tuple[list[dict], list[dict]]:
+        """Store what this run found, comparing each offer with its previous price. Returns (new offers, offers
+        whose price went down); offers whose price went up, or stayed the same, are added to rises and same."""
         day = today()
         new, drops = [], []
+        rises = [] if rises is None else rises
+        same = [] if same is None else same
         with self.lock, self.conn() as c:
             for o in found:
                 old = c.execute("SELECT * FROM offers WHERE watch_id = ? AND key = ?", (wid, o["key"])).fetchone()
@@ -316,21 +328,26 @@ class Store:
                         "delivery", "notes", "agent", "price", "regular_price", "verified")
                 if not old:
                     c.execute(f"INSERT INTO offers (watch_id, key, {', '.join(cols)}, lowest_price, first_seen, "
-                              f"last_seen, last_run_id, history) VALUES (?, ?, {', '.join('?' * len(cols))}, ?, ?, ?, "
-                              f"?, ?)", (wid, o["key"], *(o[k] for k in cols), o["price"], day, day, rid,
-                                         json.dumps([[day, o["price"]]])))
+                              f"last_seen, last_run_id, first_run_id, history) VALUES (?, ?, {', '.join('?' * len(cols))}, "
+                              f"?, ?, ?, ?, ?, ?)", (wid, o["key"], *(o[k] for k in cols), o["price"], day, day, rid,
+                                                     rid, json.dumps([[day, o["price"]]])))
                     new.append(o)
                     continue
                 history = json.loads(old["history"])
                 if not history or history[-1][1] != o["price"]:
                     history.append([day, o["price"]])
-                prev = old["price"] if o["price"] != old["price"] else old["prev_price"]
+                changed = o["price"] != old["price"]
+                prev = old["price"] if changed else old["prev_price"]
                 if o["price"] < old["price"]:
                     drops.append({**o, "prev_price": old["price"]})
+                elif o["price"] > old["price"]:
+                    rises.append({**o, "prev_price": old["price"]})
+                else:
+                    same.append(o)
                 c.execute(f"UPDATE offers SET {', '.join(f'{k} = ?' for k in cols)}, prev_price = ?, lowest_price = ?, "
-                          "last_seen = ?, last_run_id = ?, history = ? WHERE id = ?",
+                          "last_seen = ?, last_run_id = ?, history = ?, changed_run_id = ? WHERE id = ?",
                           (*(o[k] for k in cols), prev, min(o["price"], old["lowest_price"] or o["price"]), day, rid,
-                           json.dumps(history[-60:]), old["id"]))
+                           json.dumps(history[-60:]), rid if changed else old["changed_run_id"], old["id"]))
         return new, drops
 
 
@@ -375,9 +392,15 @@ class Runner:
         with ThreadPoolExecutor(4) as pool:
             for o, v in zip(offers, pool.map(lambda o: agents.verify(o["url"], o["price"]), offers)):
                 o["verified"] = v
-        new, drops = self.store.merge_offers(watch["id"], rid, offers)
-        self.store.finish_run(rid, status=status, found=len(offers), new=len(new), drops=len(drops),
-                              summary="\n\n".join(summaries), log="\n".join(log), **fields)
+        rises, same = [], []
+        new, drops = self.store.merge_offers(watch["id"], rid, offers, rises, same)
+        if drops or rises or same:
+            log.append(f"compared with the previous prices: {len(drops)} down, {len(rises)} up, {len(same)} the same, "
+                       f"{len(new)} new")
+            log += [f"  {'↘' if o in drops else '↗'} {o['shop']} {o.get('model') or o['title'][:40]}: "
+                    f"{o['prev_price']:g} → {o['price']:g} CHF" for o in drops + rises]
+        self.store.finish_run(rid, status=status, found=len(offers), new=len(new), drops=len(drops), rises=len(rises),
+                              unchanged=len(same), summary="\n\n".join(summaries), log="\n".join(log), **fields)
         if notify:
             self.notify(watch, offers, new, drops, status, log)
 

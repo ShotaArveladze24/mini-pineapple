@@ -90,7 +90,7 @@ const T = IT ? {
   started: "Ricerca avviata", edit: "✏️ Modifica", del: "🗑 Elimina", delAsk: p => `Eliminare «${p}» con le sue offerte?`,
   back: "← Indietro", current: "Offerte di oggi", older: "Viste nei giorni scorsi (non più trovate)",
   summary: "Cosa dicono gli agenti", history: "Ricerche", hidden: "Nascoste", hide: "Nascondi", unhide: "Mostra",
-  newB: "nuova", drop: "ribasso", lowest: "minimo visto", verified: { found: "✓ prezzo sulla pagina", not_found: "prezzo non confermato", unreachable: "pagina non aperta", none: "" },
+  newB: "nuova", drop: "ribasso", rise: "rincaro", was: "prima", changes: "Prezzi rispetto alla volta precedente", noChange: n => n === 1 ? "1 offerta allo stesso prezzo." : `${n} offerte allo stesso prezzo.`, nothingChanged: "Nessun prezzo cambiato.", lowest: "minimo visto", verified: { found: "✓ prezzo sulla pagina", not_found: "prezzo non confermato", unreachable: "pagina non aperta", none: "" },
   online: "🛒 online", store: "📍 negozio", since: d => `dal ${d}`, seen: d => `visto il ${d}`, open: "Apri ↗",
   status: { ok: "ok", partial: "in parte", error: "errore", running: "in corso", no_key: "chiave mancante" },
   cost: "costo", month: "questo mese", searches: "ricerche web", free: "gratis",
@@ -126,7 +126,7 @@ const T = IT ? {
   started: "Search started", edit: "✏️ Edit", del: "🗑 Delete", delAsk: p => `Delete «${p}» and its offers?`,
   back: "← Back", current: "Today's offers", older: "Seen on earlier days (not found any more)",
   summary: "What the agents say", history: "Searches", hidden: "Hidden", hide: "Hide", unhide: "Show",
-  newB: "new", drop: "price drop", lowest: "lowest seen", verified: { found: "✓ price on the page", not_found: "price not confirmed", unreachable: "page not opened", none: "" },
+  newB: "new", drop: "price drop", rise: "price up", was: "was", changes: "Prices compared with last time", noChange: n => n === 1 ? "1 offer at the same price." : `${n} offers at the same price.`, nothingChanged: "No price changed.", lowest: "lowest seen", verified: { found: "✓ price on the page", not_found: "price not confirmed", unreachable: "page not opened", none: "" },
   online: "🛒 online", store: "📍 store", since: d => `since ${d}`, seen: d => `seen ${d}`, open: "Open ↗",
   status: { ok: "ok", partial: "partly", error: "error", running: "running", no_key: "no key" },
   cost: "cost", month: "this month", searches: "web searches", free: "free",
@@ -244,15 +244,17 @@ async function showWatch(id, quiet) {
   const older = visible.filter(o => !(last && o.last_run_id === last.id));
   const hidden = d.offers.filter(o => o.hidden);
   const offer = (o, isOld) => {
-    const isNew = last && o.first_seen === o.last_seen && o.last_run_id === last.id && o.history.length === 1;
-    const dropped = o.prev_price && o.price < o.prev_price;
+    const isNew = last && o.last_run_id === last.id && (o.first_run_id ? o.first_run_id === last.id
+      : o.first_seen === o.last_seen && o.history.length === 1);
+    const changedNow = o.prev_price && o.changed_run_id && o.changed_run_id === o.last_run_id;  // changed in its latest run
+    const dropped = changedNow && o.price < o.prev_price, rose = changedNow && o.price > o.prev_price;
     const v = T.verified[o.verified] || "";
     return `<div class="offer ${isOld ? "old" : ""}">
-      <div class="p"><div class="price">${chf(o.price)}</div>${dropped ? `<s>${chf(o.prev_price)}</s>` : o.regular_price ? `<s>${chf(o.regular_price)}</s>` : ""}</div>
+      <div class="p"><div class="price">${chf(o.price)}</div>${changedNow ? `<s>${chf(o.prev_price)}</s>` : o.regular_price ? `<s>${chf(o.regular_price)}</s>` : ""}</div>
       <div class="b"><div class="t">${esc(o.title)}</div>
         <div class="small"><b>${esc(o.shop)}</b> · ${o.channel === "store" ? T.store : T.online}${o.store_address ? ` · ${esc(o.store_address)}` : ""}</div>
         <div class="small" style="margin-top:.2rem">
-          ${isNew ? `<span class="pill acc">${T.newB}</span>` : ""}${dropped ? `<span class="pill ok">↘ ${T.drop}</span>` : ""}
+          ${isNew ? `<span class="pill acc">${T.newB}</span>` : ""}${dropped ? `<span class="pill ok">↘ ${T.drop} −${chf(o.prev_price - o.price)}</span>` : ""}${rose ? `<span class="pill bad">↗ ${T.rise} +${chf(o.price - o.prev_price)}</span>` : ""}
           ${v ? `<span class="pill ${o.verified === "found" ? "ok" : "mut"}">${esc(v)}</span>` : ""}
           ${o.lowest_price && o.lowest_price < o.price ? `<span class="pill mut">${T.lowest} ${chf(o.lowest_price)}</span>` : ""}
           <span class="muted">${isOld ? T.seen(dayOf(o.last_seen)) : T.since(dayOf(o.first_seen))} · ${esc(S.agents[o.agent]?.icon || "")}</span></div>
@@ -280,6 +282,14 @@ async function showWatch(id, quiet) {
       <span class="small muted" id="impName"></span>
       <label class="field"><textarea id="impText" rows="4" placeholder="${esc(T.pasteHere)}"></textarea></label>
       <div class="row end"><button class="btn primary" id="doImp" ${d.running ? "disabled" : ""}>${T.doImport}</button></div></details></div>
+    ${(() => {
+      if (!last || last.status === "running" || !(last.drops || last.rises || last.unchanged)) return "";
+      const ch = current.filter(o => o.changed_run_id === last.id && o.prev_price).sort((a, b) => (a.price - a.prev_price) - (b.price - b.prev_price));
+      return `<div class="card"><h3>${T.changes}</h3>
+        ${ch.map(o => `<div class="small" style="margin:.2rem 0">${o.price < o.prev_price ? "↘️" : "↗️"} <b>${esc(o.shop)}</b> ${esc(o.model || o.title)}:
+          <s class="muted">${chf(o.prev_price)}</s> → <b>${chf(o.price)}</b></div>`).join("") || `<p class="small muted">${T.nothingChanged}</p>`}
+        ${last.unchanged ? `<p class="small muted" style="margin:.3rem 0 0">${T.noChange(last.unchanged)}</p>` : ""}</div>`;
+    })()}
     ${last && last.summary ? `<div class="card"><h3>${T.summary}</h3><div class="summary small">${esc(last.summary)}</div></div>` : ""}
     <div class="card"><h3>${T.current} · ${T.offers(current.length)}</h3>
       ${current.map(o => offer(o, false)).join("") || `<p class="muted small">${last ? T.noOffers : T.never}</p>`}</div>

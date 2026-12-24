@@ -165,6 +165,34 @@ def test_excluded_brand_already_stored():
         assert (w["offers"], w["best_price"]) == (1, 500)
 
 
+def test_import_compares_prices():
+    with tempfile.TemporaryDirectory() as tmp:
+        store = app.Store(Path(tmp))
+        runner = app.Runner(Path(tmp), store)
+        wid = store.watches()[0]["id"]
+        mk = lambda shop, model, price: {"title": f"{shop} {model}", "brand": "Whirlpool", "model": model,
+                                         "price_chf": price, "shop": shop, "url": "", "channel": "online"}
+        first = {"offers": [mk("Galaxus", "TDLR 6230", 749), mk("Fust", "TDLR 7220", 899), mk("Brack", "WAT 6", 600)]}
+        runner.run_import(wid, agents.parse_import(first, store.watch(wid)))
+        assert store.runs(wid)[0]["new"] == 3 and store.runs(wid)[0]["drops"] == 0
+        second = {"offers": [mk("Galaxus", "TDLR 6230", 699), mk("Fust", "TDLR 7220", 949), mk("Brack", "WAT 6", 600),
+                             mk("Manor", "X1", 799)]}
+        runner.run_import(wid, agents.parse_import(second, store.watch(wid)))
+        run = store.runs(wid)[0]
+        assert (run["new"], run["drops"], run["rises"], run["unchanged"]) == (1, 1, 1, 1), run
+        assert "↘ Galaxus TDLR 6230: 749 → 699 CHF" in run["log"] and "↗ Fust TDLR 7220: 899 → 949 CHF" in run["log"]
+        o = {x["shop"]: x for x in store.offers(wid)}
+        assert o["Galaxus"]["prev_price"] == 749 and o["Galaxus"]["changed_run_id"] == run["id"]
+        assert o["Fust"]["prev_price"] == 899 and o["Fust"]["changed_run_id"] == run["id"]
+        assert o["Brack"]["changed_run_id"] is None and o["Brack"]["first_run_id"] != run["id"]
+        assert o["Manor"]["first_run_id"] == run["id"]
+        # a third import at the same prices: the changes are no longer marked as from this run
+        runner.run_import(wid, agents.parse_import(second, store.watch(wid)))
+        run3 = store.runs(wid)[0]
+        assert (run3["drops"], run3["rises"], run3["unchanged"]) == (0, 0, 4)
+        assert all(x["changed_run_id"] != run3["id"] for x in store.offers(wid))
+
+
 def call(base, method, path, body=None, admin=False, user="111"):
     headers = {"X-Hub-Secret": "s3cret", "X-Hub-User": user, "X-Hub-Name": "Anna%20B", "X-Hub-Admin": "1" if admin else "0",
                "Content-Type": "application/json"}
@@ -416,6 +444,7 @@ def test_scheduler():
 if __name__ == "__main__":
     test_units()
     test_excluded_brand_already_stored()
+    test_import_compares_prices()
     test_flow()
     test_scheduler()
     print("ALL OK")

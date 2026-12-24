@@ -41,6 +41,11 @@ offers (shop "Example…") are ignored if left in. An import goes through the sa
 section): above the maximum dropped, links opened from the Pi, new offers and price drops marked. It sends no
 Telegram message; the history shows it with 📥.
 
+Each import is compared with the prices already known for the same offer (same shop and model): the product page
+shows a "Prices compared with last time" box (↘ cheaper, ↗ dearer, how many stayed the same), each offer carries a
+↘ −x CHF / ↗ +x CHF mark for the change in its latest import, and the import's line in the history lists every change
+("Galaxus TDLR 6230: 749 → 699 CHF"). Searches made by the app's own agents are compared the same way.
+
 ## What happens every morning
 
 At the set time (default 07:00, Geneva time) each active product is searched once, one after the other. If the Pi
