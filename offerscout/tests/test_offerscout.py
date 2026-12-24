@@ -130,19 +130,22 @@ def test_units():
         assert agents.verify("http://192.168.1.1/x", 1) == "unreachable"
     finally:
         os.environ["OFFERSCOUT_ALLOW_LOCAL"] = "1"
-    p = agents.prompt_for("stores", {"product": "Lavatrice", "details": "carica dall'alto", "max_price": 1000},
-                          "2026-12-22", "it")
+    w = {"product": "Lavatrice", "details": "carica dall'alto", "max_price": 1000, "min_price": 350,
+         "excluded_brands": ["Candy"]}
+    p = agents.prompt_for("stores", w, "2026-12-22", "it")
     assert "1000 CHF" in p and "Geneva" in p and "Italian" in p and "1202" in p
-    assert "Never include these brands: Candy" in p
-    offer = {"title": "Candy TCAS275", "price_chf": 290, "shop": "s", "url": "https://shop.ch/1"}
-    assert agents.clean_offer(offer, 1000, "online") is None                          # by title, no brand given
-    assert agents.clean_offer({**offer, "brand": "CANDY"}, 1000, "online") is None
-    assert agents.clean_offer({**offer, "title": "Haier X", "brand": "Haier"}, 1000, "online")
-    watch = {"product": "Lavatrice", "details": "", "max_price": 1000, "agents": ["online", "stores", "deals"]}
-    assert "Never include these brands, in any search or in the summary: Candy" in agents.external_prompt(
-        watch, "2026-12-23", "it")
+    assert "350 to 1000 CHF" in p and "Excluded brands (never list them): Candy" in p
+    offer = {"title": "Candy TCAS275", "price_chf": 490, "shop": "s", "url": "https://shop.ch/1"}
+    assert agents.clean_offer(offer, w, "online") is None                             # by title, no brand given
+    assert agents.clean_offer({**offer, "brand": "CANDY"}, w, "online") is None
+    assert agents.clean_offer({**offer, "title": "Haier X", "brand": "Haier"}, w, "online")
+    assert agents.clean_offer({**offer, "title": "Haier X", "brand": "Haier", "price_chf": 349}, w, "online") is None
+    assert agents.clean_offer(offer, 1000, "online")                                   # no product: no brand rule
+    watch = {**w, "details": "", "agents": ["online", "stores", "deals"]}
+    ep = agents.external_prompt(watch, "2026-12-23", "it")
+    assert "Excluded brands, never list them: Candy" in ep and "from 350 to 1000 CHF, no product of Candy" in ep
     r = agents.parse_import({"offers": [offer, {**offer, "title": "Haier X", "brand": "Haier"}]}, watch)
-    assert [o["brand"] for o in r["offers"]] == ["Haier"] and "1 of an excluded brand" in r["notes"][0]
+    assert [o["brand"] for o in r["offers"]] == ["Haier"] and "1 of excluded brands" in r["notes"][0]
 
 
 def test_excluded_brand_already_stored():
@@ -152,13 +155,14 @@ def test_excluded_brand_already_stored():
         rid = store.start_run(wid, "import", "import", "file")
         mk = lambda brand, price: agents.clean_offer({"title": brand, "brand": brand, "model": brand + "123",
                                                       "price_chf": price, "shop": "s"}, 1000, "online")
-        found = [{**mk("Haier", 200), "brand": "Candy", "title": "Candy", "key": "s|candy|online"}, mk("Haier", 300)]
+        found = [{**mk("Haier", 400), "brand": "Candy", "title": "Candy", "key": "s|candy|online"}, mk("Haier", 500),
+                 mk("Beko", 300)]                       # Beko: below the minimum of 350
         for o in found:
             o["verified"] = "none"
         store.merge_offers(wid, rid, found)
         assert [o["brand"] for o in store.offers(wid)] == ["Haier"]
         w = store.watches()[0]
-        assert (w["offers"], w["best_price"]) == (1, 300)
+        assert (w["offers"], w["best_price"]) == (1, 500)
 
 
 def call(base, method, path, body=None, admin=False, user="111"):
@@ -205,6 +209,7 @@ def test_flow():
             code, st = call(base, "GET", "/api/state")
             assert code == 200 and len(st["watches"]) == 1 and st["watches"][0]["max_price"] == 1000
             assert st["watches"][0]["owner_id"] is None and "anthropic_key" not in st["settings"]
+            assert st["watches"][0]["min_price"] == 350 and st["watches"][0]["excluded_brands"] == ["Candy"]
             assert st["has_key"] is True and st["telegram"] is True             # no AI: imports only
             code, st = call(base, "GET", "/api/state", admin=True)   # the first Admin gets the seeded product
             wid = st["watches"][0]["id"]
@@ -271,6 +276,7 @@ def test_flow():
             tpl = _j.load(open(Path(__file__).parent.parent / "import" / "template.json"))
             assert tpl["format"] == agents.IMPORT_FORMAT
             r = call(base, "GET", f"/api/watches/{wid}/prompt")[1]
+            r_prompt = r["prompt"]
             assert "Always search Galaxus" in r["prompt"] and "Delivery postcode: 1202" in r["prompt"] and agents.TEMPLATE_URL in r["prompt"] and "1000 CHF" in r["prompt"] and "Geneva" in r["prompt"]
             assert call(base, "POST", f"/api/watches/{wid}/import", {"text": "hello"})[0] == 400
             assert call(base, "POST", f"/api/watches/{wid}/import", {"text": "{\"a\": 1}"})[0] == 400
@@ -287,8 +293,29 @@ def test_flow():
                 time.sleep(0.05)
             run = store.runs(wid)[0]
             assert run["trigger"] == "import" and run["status"] == "ok" and run["summary"] == "Imported summary."
-            assert "1 above the maximum" in run["log"] and run["model"] == "Claude session", run
+            assert "1 outside the price range" in run["log"] and run["model"] == "Claude session", run
             assert any(o["shop"] == "Fust" and o["last_run_id"] == run["id"] for o in store.offers(wid))
+            assert "350 to 1000 CHF" in r_prompt and "Excluded brands, never list them: Candy" in r_prompt
+
+            # minimum price and excluded brands
+            mine2 = {"format": "offer-scout/1", "offers": [
+                {"title": "Candy CST G282DM/1-S", "brand": None, "price_chf": 499, "shop": "Galaxus", "url": "", "channel": "online"},
+                {"title": "Lavatrice CANDY top", "brand": "candy", "price_chf": 520, "shop": "Brack", "url": "", "channel": "online"},
+                {"title": "Beko WTE", "brand": "Beko", "price_chf": 299, "shop": "Fust", "url": "", "channel": "online"},
+                {"title": "Candyland? no: Whirlpool TDLR", "brand": "Whirlpool", "price_chf": 640, "shop": "Fust", "url": "", "channel": "online"}]}
+            imp = agents.parse_import(mine2, store.watch(wid))
+            assert [o["brand"] for o in imp["offers"]] == ["Whirlpool"], imp
+            assert "3 offers left out (1 outside the price range, 2 of excluded brands)" in imp["notes"], imp["notes"]
+            # only the Admin changes the price range; others can change the rest
+            w0 = store.watch(wid)
+            body = {"product": w0["product"], "details": w0["details"], "max_price": 5000, "min_price": 1,
+                    "agents": w0["agents"], "excluded_brands": "Candy, Beko"}
+            assert call(base, "PUT", f"/api/watches/{wid}", body)[0] == 200
+            w1 = store.watch(wid)
+            assert (w1["min_price"], w1["max_price"], w1["excluded_brands"]) == (350, 1000, ["Candy", "Beko"])
+            assert call(base, "PUT", f"/api/watches/{wid}", {**body, "max_price": 1100, "min_price": 300}, admin=True)[0] == 200
+            assert (store.watch(wid)["min_price"], store.watch(wid)["max_price"]) == (300, 1100)
+            call(base, "PUT", f"/api/watches/{wid}", {**body, "max_price": 1000, "min_price": 350, "excluded_brands": ["Candy"]}, admin=True)
 
             # the key test, and a model that disappeared
             assert call(base, "POST", "/api/key-test", {})[0] == 403
@@ -315,7 +342,8 @@ def test_flow():
 
             # edit, pause, hide, new product, delete
             assert call(base, "PUT", f"/api/watches/{wid}", {"product": "Lavatrice", "max_price": 800,
-                                                             "agents": ["online"]})[0] == 200
+                                                             "agents": ["online"]}, admin=True)[0] == 200
+            assert store.watch(wid)["excluded_brands"] == ["Candy"] and store.watch(wid)["min_price"] == 0
             assert [o["shop"] for o in call(base, "GET", f"/api/watches/{wid}")[1]["offers"]] == ["Galaxus"]
             assert call(base, "PUT", f"/api/watches/{wid}", {"product": "x", "max_price": 800,
                                                              "agents": []})[1]["error"] == "agents_required"
@@ -324,8 +352,10 @@ def test_flow():
             oid = store.offers(wid)[0]["id"]
             assert call(base, "POST", f"/api/offers/{oid}/hide", {"hidden": True})[0] == 200
             assert store.offers(wid)[0]["hidden"] == 1
-            code, r = call(base, "POST", "/api/watches", {"product": "Frigorifero", "max_price": 600,
-                                                          "agents": ["stores", "nope"]}, user="222")
+            fr = {"product": "Frigorifero", "max_price": 600, "agents": ["stores", "nope"]}
+            assert call(base, "POST", "/api/watches", fr, user="222")[1]["error"] == "admin_only"
+            assert call(base, "POST", "/api/watches", {**fr, "min_price": 700}, admin=True)[1]["error"] == "bad_min_price"
+            code, r = call(base, "POST", "/api/watches", fr, user="222", admin=True)
             assert code == 201 and store.watch(r["id"])["agents"] == ["stores"] and store.watch(r["id"])["owner_id"] == "222"
             assert call(base, "DELETE", f"/api/watches/{r['id']}")[0] == 200
             assert call(base, "GET", f"/api/watches/{r['id']}")[0] == 404

@@ -95,7 +95,7 @@ const T = IT ? {
   status: { ok: "ok", partial: "in parte", error: "errore", running: "in corso", no_key: "chiave mancante" },
   cost: "costo", month: "questo mese", searches: "ricerche web", free: "gratis",
   form: "Prodotto", product: "Cosa cerchi", productPh: "es. Lavatrice a carica dall'alto", details: "Requisiti e dettagli",
-  detailsPh: "Tipo, misure, marca, capacità, colore, nuovo o usato…", maxPrice: "Prezzo massimo (CHF)",
+  detailsPh: "Tipo, misure, marca, capacità, colore, nuovo o usato…", maxPrice: "Prezzo massimo (CHF)", minPrice: "Prezzo minimo (CHF)", exBrands: "Marche escluse (separate da virgola)", exBrandsPh: "es. Candy, Beko", pricesAdmin: "I prezzi minimo e massimo li decide l'Admin.", without: "senza",
   agents: "Agenti", notify: "Messaggio Telegram", notifyOpts: { news: "Solo se c'è qualcosa di nuovo o un ribasso", always: "Ogni mattina", never: "Mai" },
   enabled: "Cerca ogni mattina", save: "Salva", cancel: "Annulla", saved: "Salvato",
   noKey: "Manca la chiave API: l'Admin la inserisce in ⚙️ Impostazioni. Fino ad allora le ricerche non partono.",
@@ -113,7 +113,7 @@ const T = IT ? {
   testOther: (m, s) => s ? `Chiave valida, ma ${m} non esiste: uso ${s} (premi Salva).` : `Chiave valida, ma ${m} non esiste e non trovo un modello Flash.`,
   geminiNote: "Gratis entro i limiti giornalieri di Google. Se il modello impostato sparisce, l'app passa da sola al Flash più recente.",
   tgTest: "Mandami un messaggio di prova", tgSent: "Messaggio inviato", costNote: "Claude: circa 4 $ per milione di token in entrata, 20 $ in uscita (Opus 5.6) più 10 $ ogni 1000 ricerche web. Il costo di ogni ricerca è mostrato nella cronologia.",
-  errors: { product_required: "Scrivi cosa cerchi.", price_required: "Indica un prezzo massimo.", agents_required: "Scegli almeno un agente.",
+  errors: { product_required: "Scrivi cosa cerchi.", price_required: "Indica un prezzo massimo.", bad_min_price: "Il prezzo minimo deve essere sotto il massimo.", admin_only: "Solo l'Admin può farlo.", agents_required: "Scegli almeno un agente.",
     busy: "C'è già una ricerca in corso.", admin_only: "Solo l'Admin.", bad_model: "Nome del modello non valido.", bad_time: "Ora non valida (HH:MM).",
     not_json: "Il file non contiene JSON valido.", no_offers: "Nel JSON manca la lista \"offers\".", bad_key: "Chiave non valida.", no_key: "Incolla prima la chiave.", no_telegram: "Nessun bot Telegram configurato.", not_found: "Non trovato.", network: "Il Raspberry non risponde.", other: "Errore" },
 } : {
@@ -131,7 +131,7 @@ const T = IT ? {
   status: { ok: "ok", partial: "partly", error: "error", running: "running", no_key: "no key" },
   cost: "cost", month: "this month", searches: "web searches", free: "free",
   form: "Product", product: "What you are looking for", productPh: "e.g. Top loader washing machine", details: "Requirements and details",
-  detailsPh: "Type, size, brand, capacity, colour, new or used…", maxPrice: "Maximum price (CHF)",
+  detailsPh: "Type, size, brand, capacity, colour, new or used…", maxPrice: "Maximum price (CHF)", minPrice: "Minimum price (CHF)", exBrands: "Excluded brands (comma separated)", exBrandsPh: "e.g. Candy, Beko", pricesAdmin: "The minimum and maximum price are set by the Admin.", without: "no",
   agents: "Agents", notify: "Telegram message", notifyOpts: { news: "Only when there is something new or a price drop", always: "Every morning", never: "Never" },
   enabled: "Search every morning", save: "Save", cancel: "Cancel", saved: "Saved",
   noKey: "The API key is missing: the Admin enters it in ⚙️ Settings. Until then no search runs.",
@@ -149,7 +149,7 @@ const T = IT ? {
   testOther: (m, s) => s ? `Key valid, but ${m} does not exist: using ${s} (press Save).` : `Key valid, but ${m} does not exist and no Flash model was found.`,
   geminiNote: "Free within Google's daily limits. If the set model disappears, the app moves to the newest Flash on its own.",
   tgTest: "Send me a test message", tgSent: "Message sent", costNote: "Claude: about $4 per million input tokens, $20 output (Opus 5.6) plus $10 per 1,000 web searches. Each search's cost shows in the history.",
-  errors: { product_required: "Say what you are looking for.", price_required: "Give a maximum price.", agents_required: "Choose at least one agent.",
+  errors: { product_required: "Say what you are looking for.", price_required: "Give a maximum price.", bad_min_price: "The minimum price must be below the maximum.", admin_only: "Only the Admin can do this.", agents_required: "Choose at least one agent.",
     busy: "A search is already running.", admin_only: "Admin only.", bad_model: "Not a valid model name.", bad_time: "Not a valid time (HH:MM).",
     not_json: "The file is not valid JSON.", no_offers: "The JSON has no \"offers\" list.", bad_key: "Not a valid key.", no_key: "Paste the key first.", no_telegram: "No Telegram bot set up.", not_found: "Not found.", network: "The Raspberry does not answer.", other: "Error" },
 };
@@ -195,11 +195,12 @@ async function route(quiet) {
   const h = location.hash.slice(1) || "/";
   $("navList").classList.toggle("on", !h.startsWith("/settings"));
   $("navSettings").classList.toggle("on", h.startsWith("/settings"));
-  $("fab").hidden = h !== "/";
+  $("fab").hidden = true;
   try {
     let m;
     if ((m = h.match(/^\/watch\/(\d+)$/))) return await showWatch(+m[1], quiet);
     await loadState();
+    $("fab").hidden = h !== "/" || !S.me.admin;
     if (h === "/new") return showForm(null);
     if ((m = h.match(/^\/edit\/(\d+)$/))) return showForm(S.watches.find(w => w.id === +m[1]));
     if (h === "/settings") return showSettings();
@@ -217,7 +218,7 @@ function showList() {
     ${S.watches.map(w => `<div class="card watch" data-id="${w.id}">
       <div class="top"><h2>${esc(w.product)}</h2>
         <label class="switch" title="${esc(w.enabled ? T.active : T.paused)}"><input type="checkbox" data-toggle="${w.id}" ${w.enabled ? "checked" : ""}><span></span></label></div>
-      <div class="row small"><span class="pill acc">${T.max} ${chf(w.max_price)}</span>
+      <div class="row small"><span class="pill acc">${w.min_price ? `${chf(w.min_price)} – ${chf(w.max_price)}` : `${T.max} ${chf(w.max_price)}`}</span>${(w.excluded_brands || []).length ? `<span class="pill mut">${T.without} ${esc(w.excluded_brands.join(", "))}</span>` : ""}
         <span class="pill ${w.enabled ? "ok" : "mut"}">${w.enabled ? T.active : T.paused}</span>
         ${w.last_run ? `<span class="pill ${w.last_run.status === "ok" ? "ok" : w.last_run.status === "partial" ? "warn" : w.last_run.status === "running" ? "acc" : "bad"}">${esc(T.status[w.last_run.status] || w.last_run.status)}</span>` : ""}</div>
       <div class="row" style="margin-top:.5rem">
@@ -264,7 +265,7 @@ async function showWatch(id, quiet) {
     <button class="btn" id="back">${T.back}</button>
     <div class="card"><div class="row"><h2 style="flex:1">${esc(w.product)}</h2>
       <label class="switch"><input type="checkbox" id="tg" ${w.enabled ? "checked" : ""}><span></span></label></div>
-      <div class="row small"><span class="pill acc">${T.max} ${chf(w.max_price)}</span><span class="pill ${w.enabled ? "ok" : "mut"}">${w.enabled ? T.active : T.paused}</span></div>
+      <div class="row small"><span class="pill acc">${w.min_price ? `${chf(w.min_price)} – ${chf(w.max_price)}` : `${T.max} ${chf(w.max_price)}`}</span>${(w.excluded_brands || []).length ? `<span class="pill mut">${T.without} ${esc(w.excluded_brands.join(", "))}</span>` : ""}<span class="pill ${w.enabled ? "ok" : "mut"}">${w.enabled ? T.active : T.paused}</span></div>
       ${w.details ? `<p class="small muted" style="margin:.5rem 0 0">${esc(w.details)}</p>` : ""}
       <div class="small muted" style="margin-top:.3rem">${w.agents.map(agentName).map(esc).join(" · ")}</div>
       <div class="row end" style="margin-top:.6rem"><button class="btn danger" id="del">${T.del}</button><button class="btn" id="edit">${T.edit}</button>
@@ -319,7 +320,11 @@ function showForm(w) {
     <div class="card"><h3>${T.form}</h3>
       <label class="field"><span>${T.product}</span><input id="fProduct" maxlength="120" placeholder="${esc(T.productPh)}" value="${esc(w?.product)}"></label>
       <label class="field"><span>${T.details}</span><textarea id="fDetails" maxlength="2000" placeholder="${esc(T.detailsPh)}">${esc(w?.details)}</textarea></label>
-      <label class="field"><span>${T.maxPrice}</span><input id="fMax" type="number" min="1" step="1" inputmode="decimal" value="${w ? w.max_price : ""}"></label>
+      <div class="row" style="gap:.6rem">
+        <label class="field" style="flex:1"><span>${T.minPrice}</span><input id="fMin" type="number" min="0" step="1" inputmode="decimal" value="${w ? w.min_price : ""}" ${S.me.admin ? "" : "disabled"}></label>
+        <label class="field" style="flex:1"><span>${T.maxPrice}</span><input id="fMax" type="number" min="1" step="1" inputmode="decimal" value="${w ? w.max_price : ""}" ${S.me.admin ? "" : "disabled"}></label></div>
+      ${S.me.admin ? "" : `<p class="small muted" style="margin-top:0">${T.pricesAdmin}</p>`}
+      <label class="field"><span>${T.exBrands}</span><input id="fBrands" maxlength="400" placeholder="${esc(T.exBrandsPh)}" value="${esc((w?.excluded_brands || []).join(", "))}"></label>
       <div class="field"><span class="muted small">${T.agents}</span>${Object.keys(S.agents).map(k => `
         <label class="check"><input type="checkbox" data-agent="${k}" ${chosen.has(k) ? "checked" : ""}>${esc(agentName(k))}</label>`).join("")}</div>
       <label class="field"><span>${T.notify}</span><select id="fNotify">${Object.entries(T.notifyOpts).map(([k, l]) =>
@@ -328,7 +333,8 @@ function showForm(w) {
       <div class="row end"><button class="btn" id="cancel">${T.cancel}</button><button class="btn primary" id="save">${T.save}</button></div></div>`;
   $("cancel").onclick = () => history.back();
   $("save").onclick = async () => {
-    const body = { product: $("fProduct").value, details: $("fDetails").value, max_price: +$("fMax").value || 0,
+    const body = { product: $("fProduct").value, details: $("fDetails").value, max_price: +$("fMax").value || 0, min_price: +$("fMin").value || 0,
+      excluded_brands: $("fBrands").value.split(",").map(x => x.trim()).filter(Boolean),
       agents: [...document.querySelectorAll("[data-agent]:checked")].map(x => x.dataset.agent), notify: $("fNotify").value, enabled: $("fEnabled").checked };
     try {
       const r = w ? await api("PUT", `/api/watches/${w.id}`, body) : await api("POST", "/api/watches", body);

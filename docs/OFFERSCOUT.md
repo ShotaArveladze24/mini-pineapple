@@ -12,10 +12,13 @@ AI agents look every morning for offers on the products you set, until you switc
 Delivery costs, delivery dates and the nearest store are looked up for postcode **1202 Genève** (`DELIVERY_ZIP` in
 `offerscout/agents.py`).
 
-**Excluded brands** (`EXCLUDED_BRANDS`, same file; now **Candy**) are left out of every search and every import, and
-offers of them already stored are no longer shown.
+The first product is there from the start: **Lavatrice a carica dall'alto, 350–1000 CHF, no Candy**, all three
+agents.
 
-The first product is there from the start: **Lavatrice a carica dall'alto, max 1000 CHF**, all three agents.
+Each product has a **price range** (minimum and maximum, CHF incl. VAT) and a list of **excluded brands**. Both go
+into the agents' instructions and into the request for another session, and the Pi also drops by itself any offer
+outside the range or of an excluded brand (its brand field, or the brand as a word in its title). Only the Admin sets
+the price range and adds products; other users can change the rest (description, brands, agents, Telegram, on/off).
 
 ## Import results from another AI session (the default)
 

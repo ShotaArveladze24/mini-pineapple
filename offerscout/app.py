@@ -38,6 +38,8 @@ FIRST_WATCH = {
     "details": ("Lavatrice con carica dall'alto (top loader; Toplader-Waschmaschine; lave-linge à chargement par le "
                 "haut), nuova, larghezza circa 40-45 cm. Consegna in Svizzera oppure in un negozio a Ginevra."),
     "max_price": 1000,
+    "min_price": 350,
+    "excluded_brands": ["Candy"],
 }
 
 
@@ -121,9 +123,17 @@ class Store:
                 first_seen TEXT, last_seen TEXT, last_run_id INTEGER, verified TEXT, hidden INTEGER NOT NULL DEFAULT 0,
                 history TEXT NOT NULL DEFAULT '[]', UNIQUE (watch_id, key));
             """)
+            cols = {r[1] for r in c.execute("PRAGMA table_info(watches)")}
+            if "min_price" not in cols:  # added on 2026-12-24; the first product gets its limits from then
+                c.execute("ALTER TABLE watches ADD COLUMN min_price REAL NOT NULL DEFAULT 0")
+                c.execute("ALTER TABLE watches ADD COLUMN excluded_brands TEXT NOT NULL DEFAULT '[]'")
+                c.execute("UPDATE watches SET min_price = ?, excluded_brands = ? WHERE product = ?",
+                          (FIRST_WATCH["min_price"], json.dumps(FIRST_WATCH["excluded_brands"]), FIRST_WATCH["product"]))
             if not c.execute("SELECT 1 FROM settings WHERE key = 'seeded'").fetchone():
-                c.execute("INSERT INTO watches (product, details, max_price, agents, created_at) VALUES (?, ?, ?, ?, ?)",
+                c.execute("INSERT INTO watches (product, details, max_price, min_price, excluded_brands, agents, "
+                          "created_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
                           (FIRST_WATCH["product"], FIRST_WATCH["details"], FIRST_WATCH["max_price"],
+                           FIRST_WATCH["min_price"], json.dumps(FIRST_WATCH["excluded_brands"]),
                            json.dumps(list(agents.AGENTS)), now_utc()))
                 c.execute("INSERT INTO settings VALUES ('seeded', '1')")
 
@@ -184,26 +194,44 @@ class Store:
             raise Problem("price_required") from None
         if not 1 <= max_price <= 1_000_000:
             raise Problem("price_required")
+        try:
+            min_price = float(body.get("min_price") or 0)
+        except (TypeError, ValueError):
+            raise Problem("bad_min_price") from None
+        if not 0 <= min_price < max_price:
+            raise Problem("bad_min_price")
+        brands = body.get("excluded_brands") or []
+        if isinstance(brands, str):
+            brands = brands.split(",")
+        brands = list(dict.fromkeys(b for b in (re.sub(r"\s+", " ", str(x)).strip()[:40] for x in brands[:30]) if b))
         chosen = [a for a in (body.get("agents") or []) if a in agents.AGENTS]
         if not chosen:
             raise Problem("agents_required")
         notify = body.get("notify") if body.get("notify") in ("news", "always", "never") else "news"
         return {"product": product, "details": str(body.get("details") or "").strip()[:2000],
                 "max_price": round(max_price, 2), "agents": json.dumps(chosen), "notify": notify,
-                "enabled": 1 if body.get("enabled", True) else 0}
+                "enabled": 1 if body.get("enabled", True) else 0, "min_price": round(min_price, 2),
+                "excluded_brands": json.dumps(brands, ensure_ascii=False)}
 
-    def add_watch(self, body: dict, user_id: str, name: str) -> int:
+    def add_watch(self, body: dict, user_id: str, name: str, admin: bool = True) -> int:
+        if not admin:  # the price limits are the Admin's: only the Admin adds products
+            raise Problem("admin_only", 403)
         w = self._watch_body(body)
         with self.lock, self.conn() as c:
-            return c.execute("INSERT INTO watches (product, details, max_price, agents, notify, enabled, owner_id, "
-                             "owner_name, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            return c.execute("INSERT INTO watches (product, details, max_price, agents, notify, enabled, min_price, "
+                             "excluded_brands, owner_id, owner_name, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                              (*w.values(), user_id or None, name, now_utc())).lastrowid
 
-    def update_watch(self, wid: int, body: dict) -> None:
+    def update_watch(self, wid: int, body: dict, admin: bool = True) -> None:
+        old = self.watch(wid)
+        if "excluded_brands" not in body:
+            body = {**body, "excluded_brands": old["excluded_brands"]}
+        if not admin:  # others may change the rest; the minimum and maximum price stay as the Admin set them
+            body = {**body, "min_price": old["min_price"], "max_price": old["max_price"]}
         w = self._watch_body(body)
         with self.lock, self.conn() as c:
             if not c.execute("UPDATE watches SET product = ?, details = ?, max_price = ?, agents = ?, notify = ?, "
-                             "enabled = ? WHERE id = ?", (*w.values(), wid)).rowcount:
+                             "enabled = ?, min_price = ?, excluded_brands = ? WHERE id = ?", (*w.values(), wid)).rowcount:
                 raise Problem("not_found", 404)
             # offers now above the new maximum are hidden from the list (kept in the database)
 
@@ -224,6 +252,7 @@ class Store:
             raise Problem("not_found", 404)
         w = dict(r)
         w["agents"] = json.loads(w["agents"])
+        w["excluded_brands"] = json.loads(w["excluded_brands"])
         return w
 
     def watches(self) -> list[dict]:
@@ -231,13 +260,15 @@ class Store:
             rows = [dict(r) for r in c.execute("SELECT * FROM watches ORDER BY enabled DESC, id")]
             for w in rows:
                 w["agents"] = json.loads(w["agents"])
+                w["excluded_brands"] = json.loads(w["excluded_brands"])
                 last = c.execute("SELECT * FROM runs WHERE watch_id = ? ORDER BY id DESC LIMIT 1", (w["id"],)).fetchone()
                 w["last_run"] = dict(last) if last else None
-                cur = [r["price"] for r in c.execute(
-                    "SELECT brand, title, price FROM offers WHERE watch_id = ? AND hidden = 0 AND price <= ? "
-                    "AND last_run_id = ?", (w["id"], w["max_price"], last["id"] if last else -1))
-                    if not agents.excluded_brand(dict(r))]
-                w["offers"], w["best_price"] = len(cur), min(cur, default=None)
+                cur = [dict(o) for o in c.execute(
+                    "SELECT price, brand, title FROM offers WHERE watch_id = ? AND hidden = 0 AND price <= ? AND "
+                    "price >= ? AND last_run_id = ?", (w["id"], w["max_price"], w["min_price"],
+                                                       last["id"] if last else -1))
+                       if not agents.excluded_brand(o, w["excluded_brands"])]
+                w["offers"], w["best_price"] = len(cur), min((o["price"] for o in cur), default=None)
                 w["month_cost"] = c.execute("SELECT SUM(cost_usd) FROM runs WHERE watch_id = ? AND started_at >= ?",
                                             (w["id"], datetime.now(UTC).strftime("%Y-%m-01"))).fetchone()[0]
         return rows
@@ -245,9 +276,9 @@ class Store:
     def offers(self, wid: int) -> list[dict]:
         w = self.watch(wid)
         with self.conn() as c:
-            rows = [dict(r) for r in c.execute("SELECT * FROM offers WHERE watch_id = ? AND price <= ? "
-                                               "ORDER BY price", (wid, w["max_price"]))]
-        rows = [o for o in rows if not agents.excluded_brand(o)]  # also those stored before the brand was excluded
+            rows = [dict(r) for r in c.execute("SELECT * FROM offers WHERE watch_id = ? AND price <= ? AND price >= ? "
+                                               "ORDER BY price", (wid, w["max_price"], w["min_price"]))
+                    if not agents.excluded_brand(r, w["excluded_brands"])]
         for o in rows:
             o["history"] = json.loads(o["history"])
         return rows
@@ -397,7 +428,7 @@ class Runner:
                 usage["cost_usd"] += u["cost_usd"]
             kept = 0
             for raw in result["offers"][:20]:
-                o = agents.clean_offer(raw, watch["max_price"], name)
+                o = agents.clean_offer(raw, watch, name)
                 if o and (o["key"] not in found or o["price"] < found[o["key"]]["price"]):
                     found[o["key"]] = o
                     kept += 1
@@ -420,7 +451,7 @@ class Runner:
         lang = self.store.settings()["lang"]
         it = lang == "it"
         esc = lambda s: (s or "").replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
-        lines = [f"🏷️ <b>{esc(watch['product'])}</b> ≤ {watch['max_price']:g} CHF"]
+        lines = [f"🏷️ <b>{esc(watch['product'])}</b> {watch['min_price']:g}–{watch['max_price']:g} CHF"]
         if status == "error":
             lines.append(("⚠️ Ricerca non riuscita: " if it else "⚠️ Search failed: ") + esc("; ".join(log))[:300])
         marks = {o["key"]: "🆕" for o in new} | {o["key"]: f"↘️ {o['prev_price']:g}→" for o in drops}
@@ -576,9 +607,9 @@ def make_handler(folder: Path, store: Store, runner: Runner, dev: bool = False):
             try:
                 body = self._body()
                 if what == "watches" and method == "POST" and not ident:
-                    return self._json({"id": store.add_watch(body, uid, name)}, 201)
+                    return self._json({"id": store.add_watch(body, uid, name, admin)}, 201)
                 if what == "watches" and method == "PUT" and ident and not sub:
-                    store.update_watch(ident, body)
+                    store.update_watch(ident, body, admin)
                     return self._json({"ok": True})
                 if what == "watches" and method == "DELETE" and ident and not sub:
                     store.delete_watch(ident)
