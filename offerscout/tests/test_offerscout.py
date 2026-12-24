@@ -135,6 +135,15 @@ def test_units():
     p = agents.prompt_for("stores", w, "2026-12-22", "it")
     assert "1000 CHF" in p and "Geneva" in p and "Italian" in p and "1202" in p
     assert "350 to 1000 CHF" in p and "Excluded brands (never list them): Candy" in p
+    assert "noeletv.ch" not in p                                                      # stores: physical shops only
+    assert "galaxus.ch, toppreise.ch, noeletv.ch" in agents.prompt_for("online", w, "2026-12-22", "it")
+    assert agents.clean_sites("https://www.NoeleTV.ch/fr/lavage, galaxus.ch\n\ngalaxus.ch") == ["noeletv.ch", "galaxus.ch"]
+    for bad in ("not a site", "javascript:alert(1)"):
+        try:
+            agents.clean_sites(bad)
+            raise AssertionError(bad)
+        except ValueError:
+            pass
     offer = {"title": "Candy TCAS275", "price_chf": 490, "shop": "s", "url": "https://shop.ch/1"}
     assert agents.clean_offer(offer, w, "online") is None                             # by title, no brand given
     assert agents.clean_offer({**offer, "brand": "CANDY"}, w, "online") is None
@@ -254,6 +263,12 @@ def test_flow():
                                                        "run_time": "06:45"},
                         admin=True)[0] == 200
             assert call(base, "PUT", "/api/settings", {"run_time": "7am"}, admin=True)[1]["error"] == "bad_time"
+            assert call(base, "PUT", "/api/settings", {"always_sites": "x y"}, admin=True)[1]["error"] == "bad_site"
+            assert call(base, "PUT", "/api/settings", {"always_sites": "brack.ch"})[0] == 403
+            assert call(base, "PUT", "/api/settings", {"always_sites": "https://www.brack.ch/\ngalaxus.ch"},
+                        admin=True)[0] == 200
+            assert "brack.ch, galaxus.ch." in call(base, "GET", f"/api/watches/{wid}/prompt")[1]["prompt"]
+            call(base, "PUT", "/api/settings", {"always_sites": "galaxus.ch\ntoppreise.ch\nnoeletv.ch"}, admin=True)
             assert call(base, "PUT", "/api/settings", {"anthropic_key": "a b"}, admin=True)[1]["error"] == "bad_key"
             env = (folder / ".env").read_text()
             assert "HUB_SECRET=s3cret" in env and "ANTHROPIC_API_KEY=sk-ant-test1234" in env
@@ -305,7 +320,7 @@ def test_flow():
             assert tpl["format"] == agents.IMPORT_FORMAT
             r = call(base, "GET", f"/api/watches/{wid}/prompt")[1]
             r_prompt = r["prompt"]
-            assert "Always search Galaxus" in r["prompt"] and "Delivery postcode: 1202" in r["prompt"] and agents.TEMPLATE_URL in r["prompt"] and "1000 CHF" in r["prompt"] and "Geneva" in r["prompt"]
+            assert "every time, whatever else you search: galaxus.ch, toppreise.ch, noeletv.ch." in r["prompt"] and "Delivery postcode: 1202" in r["prompt"] and agents.TEMPLATE_URL in r["prompt"] and "1000 CHF" in r["prompt"] and "Geneva" in r["prompt"]
             assert call(base, "POST", f"/api/watches/{wid}/import", {"text": "hello"})[0] == 400
             assert call(base, "POST", f"/api/watches/{wid}/import", {"text": "{\"a\": 1}"})[0] == 400
             mine = dict(tpl, generated_by="Claude session", summary="Imported summary.", offers=tpl["offers"] + [

@@ -95,7 +95,7 @@ const T = IT ? {
   status: { ok: "ok", partial: "in parte", error: "errore", running: "in corso", no_key: "chiave mancante" },
   cost: "costo", month: "questo mese", searches: "ricerche web", free: "gratis",
   form: "Prodotto", product: "Cosa cerchi", productPh: "es. Lavatrice a carica dall'alto", details: "Requisiti e dettagli",
-  detailsPh: "Tipo, misure, marca, capacità, colore, nuovo o usato…", maxPrice: "Prezzo massimo (CHF)", minPrice: "Prezzo minimo (CHF)", exBrands: "Marche escluse (separate da virgola)", exBrandsPh: "es. Candy, Beko", pricesAdmin: "I prezzi minimo e massimo li decide l'Admin.", without: "senza",
+  detailsPh: "Tipo, misure, marca, capacità, colore, nuovo o usato…", maxPrice: "Prezzo massimo (CHF)", minPrice: "Prezzo minimo (CHF)", sites: "Siti da controllare sempre (uno per riga)", sitesNote: "Per ogni prodotto: nella richiesta da copiare e negli agenti online e promozioni.", exBrands: "Marche escluse (separate da virgola)", exBrandsPh: "es. Candy, Beko", pricesAdmin: "I prezzi minimo e massimo li decide l'Admin.", without: "senza",
   agents: "Agenti", notify: "Messaggio Telegram", notifyOpts: { news: "Solo se c'è qualcosa di nuovo o un ribasso", always: "Ogni mattina", never: "Mai" },
   enabled: "Cerca ogni mattina", save: "Salva", cancel: "Annulla", saved: "Salvato",
   noKey: "Manca la chiave API: l'Admin la inserisce in ⚙️ Impostazioni. Fino ad allora le ricerche non partono.",
@@ -113,7 +113,7 @@ const T = IT ? {
   testOther: (m, s) => s ? `Chiave valida, ma ${m} non esiste: uso ${s} (premi Salva).` : `Chiave valida, ma ${m} non esiste e non trovo un modello Flash.`,
   geminiNote: "Gratis entro i limiti giornalieri di Google. Se il modello impostato sparisce, l'app passa da sola al Flash più recente.",
   tgTest: "Mandami un messaggio di prova", tgSent: "Messaggio inviato", costNote: "Claude: circa 4 $ per milione di token in entrata, 20 $ in uscita (Opus 5.6) più 10 $ ogni 1000 ricerche web. Il costo di ogni ricerca è mostrato nella cronologia.",
-  errors: { product_required: "Scrivi cosa cerchi.", price_required: "Indica un prezzo massimo.", bad_min_price: "Il prezzo minimo deve essere sotto il massimo.", admin_only: "Solo l'Admin può farlo.", agents_required: "Scegli almeno un agente.",
+  errors: { product_required: "Scrivi cosa cerchi.", price_required: "Indica un prezzo massimo.", bad_site: "Un sito non è un indirizzo web valido.", bad_min_price: "Il prezzo minimo deve essere sotto il massimo.", admin_only: "Solo l'Admin può farlo.", agents_required: "Scegli almeno un agente.",
     busy: "C'è già una ricerca in corso.", admin_only: "Solo l'Admin.", bad_model: "Nome del modello non valido.", bad_time: "Ora non valida (HH:MM).",
     not_json: "Il file non contiene JSON valido.", no_offers: "Nel JSON manca la lista \"offers\".", bad_key: "Chiave non valida.", no_key: "Incolla prima la chiave.", no_telegram: "Nessun bot Telegram configurato.", not_found: "Non trovato.", network: "Il Raspberry non risponde.", other: "Errore" },
 } : {
@@ -131,7 +131,7 @@ const T = IT ? {
   status: { ok: "ok", partial: "partly", error: "error", running: "running", no_key: "no key" },
   cost: "cost", month: "this month", searches: "web searches", free: "free",
   form: "Product", product: "What you are looking for", productPh: "e.g. Top loader washing machine", details: "Requirements and details",
-  detailsPh: "Type, size, brand, capacity, colour, new or used…", maxPrice: "Maximum price (CHF)", minPrice: "Minimum price (CHF)", exBrands: "Excluded brands (comma separated)", exBrandsPh: "e.g. Candy, Beko", pricesAdmin: "The minimum and maximum price are set by the Admin.", without: "no",
+  detailsPh: "Type, size, brand, capacity, colour, new or used…", maxPrice: "Maximum price (CHF)", minPrice: "Minimum price (CHF)", sites: "Websites always checked (one per line)", sitesNote: "For every product: in the request to copy and in the online and promotions agents.", exBrands: "Excluded brands (comma separated)", exBrandsPh: "e.g. Candy, Beko", pricesAdmin: "The minimum and maximum price are set by the Admin.", without: "no",
   agents: "Agents", notify: "Telegram message", notifyOpts: { news: "Only when there is something new or a price drop", always: "Every morning", never: "Never" },
   enabled: "Search every morning", save: "Save", cancel: "Cancel", saved: "Saved",
   noKey: "The API key is missing: the Admin enters it in ⚙️ Settings. Until then no search runs.",
@@ -149,7 +149,7 @@ const T = IT ? {
   testOther: (m, s) => s ? `Key valid, but ${m} does not exist: using ${s} (press Save).` : `Key valid, but ${m} does not exist and no Flash model was found.`,
   geminiNote: "Free within Google's daily limits. If the set model disappears, the app moves to the newest Flash on its own.",
   tgTest: "Send me a test message", tgSent: "Message sent", costNote: "Claude: about $4 per million input tokens, $20 output (Opus 5.6) plus $10 per 1,000 web searches. Each search's cost shows in the history.",
-  errors: { product_required: "Say what you are looking for.", price_required: "Give a maximum price.", bad_min_price: "The minimum price must be below the maximum.", admin_only: "Only the Admin can do this.", agents_required: "Choose at least one agent.",
+  errors: { product_required: "Say what you are looking for.", price_required: "Give a maximum price.", bad_site: "A website is not a valid web address.", bad_min_price: "The minimum price must be below the maximum.", admin_only: "Only the Admin can do this.", agents_required: "Choose at least one agent.",
     busy: "A search is already running.", admin_only: "Admin only.", bad_model: "Not a valid model name.", bad_time: "Not a valid time (HH:MM).",
     not_json: "The file is not valid JSON.", no_offers: "The JSON has no \"offers\" list.", bad_key: "Not a valid key.", no_key: "Paste the key first.", no_telegram: "No Telegram bot set up.", not_found: "Not found.", network: "The Raspberry does not answer.", other: "Error" },
 };
@@ -378,6 +378,8 @@ function showSettings() {
       <label class="field"><span>${T.runTime}</span><input id="sTime" type="time" value="${esc(s.run_time)}" ${dis}></label>
       <label class="field"><span>${T.lang}</span><select id="sLang" ${dis}>${[["it", "Italiano"], ["en", "English"], ["fr", "Français"], ["de", "Deutsch"]].map(([k, l]) =>
         `<option value="${k}" ${s.lang === k ? "selected" : ""}>${l}</option>`).join("")}</select></label>
+      <label class="field"><span>${T.sites}</span><textarea id="sSites" rows="4" ${dis} placeholder="galaxus.ch">${esc(s.always_sites)}</textarea></label>
+      <p class="small muted" style="margin-top:0">${T.sitesNote}</p>
       ${a ? `<div class="row end"><button class="btn primary" id="sSave">${T.save}</button></div>` : ""}</div>
     <div class="card"><h3>${T.telegram}</h3><p class="small ${S.telegram ? "" : "muted"}">${S.telegram ? T.tgOk : T.tgNo}</p>
       ${S.telegram ? `<button class="btn" id="tgTest">${T.tgTest}</button>` : ""}</div>`;
@@ -396,7 +398,7 @@ function showSettings() {
   if ($("tgTest")) $("tgTest").onclick = async () => { try { await api("POST", "/api/telegram-test"); toast(T.tgSent); } catch (e) { fail(e); } };
   if (a) $("sSave").onclick = async () => {
     const body = { provider: $("sProvider").value, claude_model: $("sCm").value.trim(), gemini_model: $("sGm").value.trim(),
-      effort: $("sEffort").value, run_time: $("sTime").value, lang: $("sLang").value,
+      effort: $("sEffort").value, run_time: $("sTime").value, lang: $("sLang").value, always_sites: $("sSites").value,
       anthropic_key: $("sAk").value.trim(), gemini_key: $("sGk").value.trim(),
       clear_anthropic_key: !!$("sAkClear")?.checked, clear_gemini_key: !!$("sGkClear")?.checked };
     try { await api("PUT", "/api/settings", body); toast(T.saved); route(); } catch (e) { fail(e); }

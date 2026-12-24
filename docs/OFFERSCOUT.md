@@ -5,7 +5,7 @@ AI agents look every morning for offers on the products you set, until you switc
 
 | Agent | Looks at |
 |---|---|
-| 🛒 Online shops | always Galaxus, then other Swiss online shops (Digitec, Brack, Microspot, Interdiscount, MediaMarkt, Fust, Conforama, Manor…), and foreign shops only if they deliver to Switzerland |
+| 🛒 Online shops | the websites always checked (below), then other Swiss online shops (Galaxus, Digitec, Brack, Microspot, Interdiscount, MediaMarkt, Fust, Conforama, Manor…), and foreign shops only if they deliver to Switzerland |
 | 📍 Geneva stores | physical shops in the canton of Geneva, with their address (never France or other cantons) |
 | 🏷️ Promotions | toppreise.ch, daily deals, discounts, outlet and ex-display offers, this week's flyers |
 
@@ -19,6 +19,10 @@ Each product has a **price range** (minimum and maximum, CHF incl. VAT) and a li
 into the agents' instructions and into the request for another session, and the Pi also drops by itself any offer
 outside the range or of an excluded brand (its brand field, or the brand as a word in its title). Only the Admin sets
 the price range and adds products; other users can change the rest (description, brands, agents, Telegram, on/off).
+
+**Websites always checked** (⚙️ Settings, Admin; one per line): **galaxus.ch, toppreise.ch, noeletv.ch** at first.
+Every product's request for another session, and the app's own online and promotions agents, must look at each of
+them every time and say in the summary what each one has.
 
 ## Import results from another AI session (the default)
 

@@ -32,7 +32,8 @@ TZ = ZoneInfo("Europe/Zurich")
 MAX_BODY = 1024 * 1024  # an imported result file
 KEYS = {"anthropic_key": "ANTHROPIC_API_KEY", "gemini_key": "GEMINI_API_KEY"}
 DEFAULTS = {"provider": "none", "claude_model": "claude-opus-5-6", "gemini_model": "gemini-flash-latest",
-            "effort": "medium", "run_time": "07:00", "lang": "it"}
+            "effort": "medium", "run_time": "07:00", "lang": "it",
+            "always_sites": "\n".join(agents.ALWAYS_SITES)}
 FIRST_WATCH = {
     "product": "Lavatrice a carica dall'alto",
     "details": ("Lavatrice con carica dall'alto (top loader; Toplader-Waschmaschine; lave-linge à chargement par le "
@@ -177,6 +178,11 @@ class Store:
             if not re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d", str(body["run_time"])):
                 raise Problem("bad_time")
             clean["run_time"] = body["run_time"]
+        if "always_sites" in body:
+            try:
+                clean["always_sites"] = "\n".join(agents.clean_sites(body["always_sites"]))
+            except ValueError:
+                raise Problem("bad_site") from None
         if "lang" in body:
             if body["lang"] not in agents.LANGS:
                 raise Problem("bad_request")
@@ -428,7 +434,8 @@ class Runner:
             started = time.monotonic()
             try:
                 result = agents.PROVIDERS[provider](key, model, s["effort"], name,
-                                                    agents.prompt_for(name, watch, today(), s["lang"]))
+                                                    agents.prompt_for(name, watch, today(), s["lang"],
+                                                                      s["always_sites"].split()))
             except agents.AgentError as e:
                 failed += 1
                 log.append(f"{name}: {e}")
@@ -609,7 +616,8 @@ def make_handler(folder: Path, store: Store, runner: Runner, dev: bool = False):
                 m = ROUTE.match(url.path)
                 if m and m.group(1) == "watches" and m.group(2) and m.group(3) == "prompt":
                     w = store.watch(int(m.group(2)))
-                    return self._json({"prompt": agents.external_prompt(w, today(), store.settings()["lang"]),
+                    return self._json({"prompt": agents.external_prompt(
+                        w, today(), store.settings()["lang"], store.settings()["always_sites"].split()),
                                        "template_url": agents.TEMPLATE_URL})
                 if m and m.group(1) == "watches" and m.group(2) and not m.group(3):
                     wid = int(m.group(2))

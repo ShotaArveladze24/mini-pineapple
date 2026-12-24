@@ -26,8 +26,8 @@ AGENTS = {
             "You are the ONLINE SHOPS agent. Find offers in online shops that deliver to an address in Switzerland. "
             f"The delivery address is in {DELIVERY}: where a shop asks for a postcode, use {DELIVERY_ZIP}, and put the "
             "delivery cost and date for that postcode in 'delivery'. "
-            "Always search Galaxus (galaxus.ch) for the product, every time. "
-            "Then look at the other Swiss online shops (for example Digitec, Brack, Microspot, Interdiscount, "
+            "Besides the websites you must always check (listed in the rules), look at the other Swiss online shops "
+            "(for example Galaxus, Digitec, Brack, Microspot, Interdiscount, "
             "MediaMarkt.ch, Fust, Conforama.ch, Manor, Melectronics, Steg, Mediamarkt, specialised appliance shops) "
             "and include a foreign shop only if its page says it delivers to Switzerland (then put the delivery and "
             "customs costs it states in 'delivery'). Open the product pages to read today's price. channel = online."),
@@ -96,7 +96,36 @@ class AgentError(Exception):
     pass
 
 
-def prompt_for(agent: str, watch: dict, today: str, lang: str) -> str:
+ALWAYS_SITES = ("galaxus.ch", "toppreise.ch", "noeletv.ch")  # the default list; the Admin changes it in Settings
+
+
+def clean_sites(value) -> list[str]:
+    """The websites to always check, as bare host names (scheme, www. and path removed), without repeats.
+    Raises ValueError for something that is not a web address."""
+    items = value.replace(",", "\n").splitlines() if isinstance(value, str) else list(value or [])
+    out = []
+    for item in items[:20]:
+        host = re.sub(r"^[a-z]+://", "", str(item).strip().lower()).split("/")[0].split("?")[0]
+        host = host.removeprefix("www.")
+        if not host:
+            continue
+        if not re.fullmatch(r"(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,24}", host):
+            raise ValueError(item)
+        if host not in out:
+            out.append(host)
+    return out
+
+
+def sites_rule(sites) -> str:
+    if not sites:
+        return ""
+    return (f"- Always check each of these websites for this product, every time, whatever else you search: "
+            f"{', '.join(sites)}. Include every offer found on them that meets the requirements and the price range "
+            "(for a price comparison site, the offers it lists, with the shop's own product page as url), and say in "
+            "the summary, site by site, what each has or that it has nothing suitable today.")
+
+
+def prompt_for(agent: str, watch: dict, today: str, lang: str, sites=ALWAYS_SITES) -> str:
     details = (watch.get("details") or "").strip()
     return "\n".join([
         f"Today is {today}.",
@@ -111,6 +140,7 @@ def prompt_for(agent: str, watch: dict, today: str, lang: str) -> str:
         AGENTS[agent]["brief"],
         "",
         "Rules:",
+        sites_rule(sites) if agent != "stores" else "",
         "- Only new products that meet the requirements, unless the requirements allow used ones.",
         f"- Only offers from {watch.get('min_price') or 0:g} to {watch['max_price']:g} CHF. Leave out anything "
         "outside this range" + (f" and every product of {', '.join(watch['excluded_brands'])}" if watch.get(
@@ -464,7 +494,7 @@ class ImportError_(Exception):
     pass
 
 
-def external_prompt(watch: dict, today: str, lang: str) -> str:
+def external_prompt(watch: dict, today: str, lang: str, sites=ALWAYS_SITES) -> str:
     """The request to give another AI session (e.g. Claude with web search) whose answer is imported here."""
     briefs = "\n".join(f"{i}. {AGENTS[a]['brief']} Put \"source\": \"{a}\" on these offers."
                        for i, a in enumerate(watch["agents"], 1))
@@ -480,7 +510,7 @@ Cover these searches:
 {briefs}
 
 Rules:
-- Always search Galaxus (galaxus.ch) for this product, whatever else you search. Include every Galaxus offer that meets the requirements within the price range, and say in the summary what Galaxus has (or that it has nothing suitable today).
+{sites_rule(sites) or "- No website is required: search where you see fit."}
 - Only offers you actually saw today on the shop's own page or on a price comparison page. Never guess a price or a link: leave an offer out if you cannot confirm it.
 - Prices in CHF including VAT, from {watch.get('min_price') or 0:g} to {watch['max_price']:g} CHF{(', no product of ' + ', '.join(watch['excluded_brands'])) if watch.get('excluded_brands') else ''}. New products meeting the requirements, unless the requirements allow used ones.
 - "url" is the product page at the shop (not a search page); "" for an in-store offer without a page. Stores must be in the canton of Geneva, with their address in "store_address".
