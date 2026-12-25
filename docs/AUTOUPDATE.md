@@ -35,7 +35,8 @@ It never overwrites work done on the Pi: with files changed by hand or commits n
 **One-time tasks**: a script in `deploy/autoupdate/tasks/` (for example uninstalling an app) runs once on the Pi,
 at the next check; `~/Webapp_PNC/.autoupdate-tasks-done` lists those done, and the log says how each went.
 
-Apps kept in other repositories (the wger, OHLC Patterns and tgtg forks, EdgeEver, …) are not updated by it.
+Apps kept in other repositories (the wger, OHLC Patterns and tgtg forks, EdgeEver, …) are not updated by it. When one of them
+needs a new version, a one-time task does it (for example `2026-12-25-languages-*.sh`).
 
 ## Check
 
