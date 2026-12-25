@@ -1,0 +1,358 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Funding Scout</title>
+<link rel="icon" href="/favicon.ico">
+<style>
+  *{box-sizing:border-box}
+  [hidden]{display:none!important}
+  :root{--accent:#1d4ed8;--bg:#f3f5f9;--card:#fff;--text:#1f2937;--muted:#6b7280;--line:#e2e6ee;--ok:#15803d;--warn:#b45309;--bad:#b91c1c;--star:#d97706}
+  @media (prefers-color-scheme:dark){:root{--accent:#60a5fa;--bg:#10131a;--card:#1a1f29;--text:#e6e9ef;--muted:#9aa3b2;--line:#2c3340;--ok:#4ade80;--warn:#fbbf24;--bad:#f87171;--star:#fbbf24}}
+  body{margin:0;font:16px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--text)}
+  .bar{position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:.4rem;padding:.5rem .6rem;background:#0b1530;color:#fff;overflow-x:auto}
+  .bar a.hub{background:#d97706;color:#fff;text-decoration:none;padding:.3rem .7rem;border-radius:999px;font-weight:600;white-space:nowrap}
+  .bar .name{font-weight:700;white-space:nowrap}
+  .bar nav{margin-left:auto;display:flex;gap:.3rem}
+  .bar nav button{background:transparent;color:#e5e7eb;border:1px solid #27365c;border-radius:999px;padding:.3rem .65rem;font:inherit;font-size:.9rem;cursor:pointer;white-space:nowrap}
+  .bar nav button.on{background:#fff;color:#0b1530}
+  main{max-width:900px;margin:0 auto;padding:.8rem .8rem 4rem}
+  input,textarea,select,button{font:inherit;color:inherit}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:.9rem;padding:.9rem;margin:.7rem 0}
+  .card h3{margin:0 0 .5rem;font-size:1rem}
+  .muted{color:var(--muted)} .small{font-size:.85rem}
+  .row{display:flex;gap:.5rem;align-items:center;flex-wrap:wrap} .row.end{justify-content:flex-end}
+  .btn{border:1px solid var(--line);background:var(--card);border-radius:.6rem;padding:.45rem .85rem;cursor:pointer;text-decoration:none;display:inline-block;color:inherit}
+  .btn.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:650}
+  @media (prefers-color-scheme:dark){.btn.primary{color:#071022}}
+  .btn.small{padding:.22rem .65rem;font-size:.88rem} .btn.danger{color:var(--bad)} .btn:disabled{opacity:.5;cursor:default}
+  .pill{display:inline-block;border-radius:999px;padding:.03rem .5rem;font-size:.76rem;border:1px solid currentColor;margin:0 .25rem .2rem 0;white-space:nowrap}
+  .pill.ok{color:var(--ok)} .pill.warn{color:var(--warn)} .pill.bad{color:var(--bad)} .pill.mut{color:var(--muted)} .pill.acc{color:var(--accent)}
+  .chips{display:flex;gap:.35rem;flex-wrap:wrap;margin:.4rem 0}
+  .chip{border:1px solid var(--line);background:var(--card);border-radius:999px;padding:.2rem .7rem;font-size:.85rem;cursor:pointer}
+  .chip.on{background:var(--accent);border-color:var(--accent);color:#fff}
+  .call{padding:.75rem 0;border-top:1px solid var(--line)} .call:first-child{border-top:0}
+  .call .t{font-weight:650;margin-right:2rem} .call .head{position:relative}
+  .call .star{position:absolute;right:0;top:-.15rem;border:0;background:none;font-size:1.35rem;cursor:pointer;color:var(--muted);line-height:1}
+  .call .star.on{color:var(--star)}
+  .call .meta{font-size:.88rem;margin:.15rem 0}
+  .call .amt{font-weight:700}
+  .due{font-weight:650} .due.soon{color:var(--bad)} .due.past{color:var(--muted);text-decoration:line-through}
+  .call details{margin-top:.3rem;font-size:.88rem} .call details p{margin:.3rem 0;white-space:pre-wrap}
+  .old{opacity:.55}
+  label.field{display:block;margin:.6rem 0}
+  label.field>span{display:block;font-size:.85rem;color:var(--muted);margin-bottom:.15rem}
+  label.field input,label.field textarea,label.field select,input.search{width:100%;padding:.5rem .65rem;border:1px solid var(--line);border-radius:.55rem;background:var(--card)}
+  textarea{min-height:4.5rem;resize:vertical}
+  .check{display:flex;gap:.45rem;align-items:center;font-size:.9rem}
+  table.list{width:100%;border-collapse:collapse;font-size:.85rem} table.list td{border-top:1px solid var(--line);padding:.4rem .25rem;vertical-align:top}
+  .toast{position:fixed;left:50%;bottom:2rem;transform:translateX(-50%);background:#111827;color:#fff;padding:.55rem 1rem;border-radius:.6rem;z-index:60;max-width:90vw}
+  .notice{border-left:4px solid var(--warn);padding:.5rem .7rem;background:var(--card);border-radius:.4rem;margin:.6rem 0;font-size:.9rem}
+  .empty{color:var(--muted);text-align:center;padding:1.5rem 1rem}
+  .two{display:flex;gap:.6rem} .two>*{flex:1}
+  pre.prompt{white-space:pre-wrap;font-size:.78rem;max-height:14rem;overflow:auto;background:var(--bg);padding:.6rem;border-radius:.5rem}
+  @media (max-width:520px){.bar .name .txt{display:none}}
+  @media (max-width:440px){.bar nav .l{display:none} .bar nav button{padding:.3rem .55rem}}
+</style>
+</head>
+<body>
+<div class="bar">
+  <a class="hub" href="/hub" target="_top">🍍 Hub</a>
+  <span class="name">💰 <span class="txt" id="appName"></span></span>
+  <nav><button id="nCalls"></button><button id="nFavs"></button><button id="nImport"></button><button id="nSet">⚙️</button></nav>
+</div>
+<main id="main"></main>
+<div class="toast" id="toast" hidden></div>
+<script>
+"use strict";
+const IT = (navigator.language || "it").toLowerCase().startsWith("it");
+if (!IT) document.documentElement.lang = "en";
+const T = IT ? {
+  app: "Caccia ai fondi", calls: "📋 Bandi", favs: "⭐ Preferiti", imp: "📥 Importa",
+  intro: (lo, hi) => `Bandi e fondi a cui le agenzie ONU possono candidarsi, da ${lo} a ${hi}. Li trova un'altra sessione Claude con la ricerca web: copia la richiesta in 📥 Importa e carica qui il file JSON che produce.`,
+  search: "Cerca: titolo, finanziatore, paese, parola…", allTopics: "Tutti i temi", onlyOpen: "Solo aperti", showHidden: "Mostra nascosti",
+  sort: { deadline: "Scadenza", amount: "Importo", newest: "Più recenti" },
+  count: n => n === 1 ? "1 bando" : `${n} bandi`, none: "Nessun bando: importa un file JSON in 📥 Importa.", noneFilter: "Nessun bando con questi filtri.",
+  apply: "Candidati ↗", info: "Info ↗", based: "con sede a", deadline: "Scadenza", rolling: "senza scadenza fissa", daysLeft: n => n === 0 ? "oggi" : n === 1 ? "domani" : `tra ${n} giorni`, expired: "scaduto",
+  noAmount: "importo non indicato", upTo: "fino a", from: "da", elig: { eligible: "ONU ammesse", likely: "ONU probabilmente ammesse", unclear: "ammissibilità ONU da verificare" },
+  newB: "nuovo", changed: "aggiornato", was: "prima", details: "Dettagli", eligibility: "Chi può candidarsi", regions: "Paesi e regioni", notes: "Note",
+  hide: "Nascondi", unhide: "Mostra", ftype: { foundation: "fondazione", government: "governo", multilateral: "multilaterale", development_bank: "banca di sviluppo", eu: "UE", private_company: "azienda", philanthropy: "filantropia", ngo: "ONG", other: "altro" },
+  favTitle: n => `⭐ I miei preferiti (${n})`, favNone: "Nessun preferito: tocca ☆ su un bando per aggiungerlo.", note: "Nota personale", noteSaved: "Nota salvata",
+  exportT: "Esporta i preferiti", mailTo: "Indirizzi e-mail (fino a 5, separati da virgola)", send: "✉️ Invia per e-mail", sent: n => `Inviati ${n} bandi per e-mail.`,
+  mailApp: "✉️ Scrivi con la mia app di posta", csv: "⬇️ CSV (Excel)", json: "⬇️ JSON", noSmtp: "L'invio diretto non è configurato (l'Admin lo imposta in ⚙️). Puoi usare la tua app di posta: il testo è pronto; allega il CSV se la lista è lunga.",
+  mailCut: "Testo accorciato: allega il CSV per la lista completa.",
+  impT: "Nuova ricerca", step1: "1. Copia la richiesta e incollala in un'altra sessione Claude (con ricerca web attiva).", copy: "📋 Copia la richiesta", copied: "Richiesta copiata",
+  step2: "2. Lei salva un file .json con questa struttura:", template: "Modello JSON ↗", schema: "Schema ↗", promptGh: "Richiesta su GitHub ↗",
+  step3: "3. Carica qui uno o più file .json (o incolla il testo).", pick: "📄 Scegli i file .json", paste: "…oppure incolla qui il JSON", doImport: "Importa", nothing: "Scegli un file o incolla il JSON.",
+  showPrompt: "Vedi la richiesta", importedT: (f, r) => `${f}: ${r.kept} bandi su ${r.count} (${r.new} nuovi, ${r.updated} aggiornati)`,
+  history: "File importati", undo: "Annulla", undoAsk: "Togliere i bandi arrivati con questo file (e i preferiti su di essi)?", removed: n => `${n} bandi tolti`,
+  sTitle: "Criteri di ricerca", adminOnly: "Solo l'Admin può cambiare i criteri.", topics: "Temi (uno per riga)", keywords: "Parole chiave da cercare in più (una per riga)",
+  excluded: "Escludi bandi su (una per riga)", minUsd: "Importo minimo (USD)", maxUsd: "Importo massimo (USD)", lang: "Lingua del riassunto",
+  critNote: "Valgono per la prossima richiesta copiata e per i file importati da ora: i bandi fuori budget, scaduti o esclusi vengono scartati.",
+  mailT: "Invio e-mail (SMTP)", mailNote: "Per inviare i preferiti dal Raspberry. Es. Outlook: smtp-mail.outlook.com, porta 587, STARTTLS; Gmail: smtp.gmail.com, 587, con una password per le app.",
+  host: "Server SMTP", port: "Porta", security: "Sicurezza", user: "Utente", pw: "Password", pwKeep: s => `salvata (${s}): lascia vuoto per tenerla`, pwClear: "Cancella la password",
+  from: "Mittente (indirizzo)", test: "Prova: manda un'e-mail a", testOk: "E-mail di prova inviata", save: "Salva", saved: "Salvato",
+  errors: { not_json: "Il file non contiene JSON valido.", no_calls: "Nel JSON manca la lista \"opportunities\".", bad_budget: "Il minimo deve essere sotto il massimo.", topics_required: "Indica almeno un tema.",
+    bad_email: "Indirizzo e-mail non valido (massimo 5).", no_smtp: "Invio e-mail non configurato.", smtp_auth: "Il server di posta ha rifiutato utente o password.", smtp_failed: "Invio non riuscito: controlla server e porta.",
+    no_favorites: "Nessun preferito da inviare.", bad_smtp: "Server o porta non validi.", admin_only: "Solo l'Admin può farlo.", too_big: "File troppo grande (max 3 MB).", busy: "Un invio è già in corso.", no_user: "Apri l'app dal hub per usare i preferiti.",
+    not_found: "Non trovato.", network: "Il Raspberry non risponde.", other: "Errore" },
+} : {
+  app: "Funding Scout", calls: "📋 Calls", favs: "⭐ Favourites", imp: "📥 Import",
+  intro: (lo, hi) => `Calls and funds that UN agencies can apply to, from ${lo} to ${hi}. Another Claude session finds them with web search: copy the request in 📥 Import and upload here the JSON file it makes.`,
+  search: "Search: title, funder, country, word…", allTopics: "All topics", onlyOpen: "Open only", showHidden: "Show hidden",
+  sort: { deadline: "Deadline", amount: "Amount", newest: "Newest" },
+  count: n => n === 1 ? "1 call" : `${n} calls`, none: "No calls yet: import a JSON file in 📥 Import.", noneFilter: "No call matches these filters.",
+  apply: "Apply ↗", info: "Info ↗", based: "based in", deadline: "Deadline", rolling: "no fixed deadline", daysLeft: n => n === 0 ? "today" : n === 1 ? "tomorrow" : `in ${n} days`, expired: "expired",
+  noAmount: "amount not stated", upTo: "up to", from: "from", elig: { eligible: "UN eligible", likely: "UN likely eligible", unclear: "UN eligibility to check" },
+  newB: "new", changed: "updated", was: "was", details: "Details", eligibility: "Who can apply", regions: "Countries and regions", notes: "Notes",
+  hide: "Hide", unhide: "Show", ftype: { foundation: "foundation", government: "government", multilateral: "multilateral", development_bank: "development bank", eu: "EU", private_company: "company", philanthropy: "philanthropy", ngo: "NGO", other: "other" },
+  favTitle: n => `⭐ My favourites (${n})`, favNone: "No favourites yet: tap ☆ on a call to add it.", note: "Personal note", noteSaved: "Note saved",
+  exportT: "Export the favourites", mailTo: "E-mail addresses (up to 5, comma separated)", send: "✉️ Send by e-mail", sent: n => `Sent ${n} calls by e-mail.`,
+  mailApp: "✉️ Write with my mail app", csv: "⬇️ CSV (Excel)", json: "⬇️ JSON", noSmtp: "Direct sending is not set up (the Admin does it in ⚙️). You can use your mail app: the text is ready; attach the CSV if the list is long.",
+  mailCut: "Text shortened: attach the CSV for the full list.",
+  impT: "New search", step1: "1. Copy the request and paste it into another Claude session (with web search on).", copy: "📋 Copy the request", copied: "Request copied",
+  step2: "2. It saves a .json file with this structure:", template: "JSON template ↗", schema: "Schema ↗", promptGh: "Request on GitHub ↗",
+  step3: "3. Upload one or more .json files here (or paste the text).", pick: "📄 Choose the .json files", paste: "…or paste the JSON here", doImport: "Import", nothing: "Choose a file or paste the JSON.",
+  showPrompt: "See the request", importedT: (f, r) => `${f}: ${r.kept} of ${r.count} calls (${r.new} new, ${r.updated} updated)`,
+  history: "Imported files", undo: "Undo", undoAsk: "Remove the calls that came with this file (and favourites of them)?", removed: n => `${n} calls removed`,
+  sTitle: "Search criteria", adminOnly: "Only the Admin can change the criteria.", topics: "Topics (one per line)", keywords: "Extra keywords to search for (one per line)",
+  excluded: "Leave out calls about (one per line)", minUsd: "Minimum amount (USD)", maxUsd: "Maximum amount (USD)", lang: "Summary language",
+  critNote: "They apply to the next copied request and to files imported from now on: calls outside the budget, expired or excluded are dropped.",
+  mailT: "Sending e-mail (SMTP)", mailNote: "To send favourites from the Raspberry. E.g. Outlook: smtp-mail.outlook.com, port 587, STARTTLS; Gmail: smtp.gmail.com, 587, with an app password.",
+  host: "SMTP server", port: "Port", security: "Security", user: "User", pw: "Password", pwKeep: s => `saved (${s}): leave empty to keep it`, pwClear: "Delete the password",
+  from: "Sender (address)", test: "Test: send an e-mail to", testOk: "Test e-mail sent", save: "Save", saved: "Saved",
+  errors: { not_json: "The file is not valid JSON.", no_calls: "The JSON has no \"opportunities\" list.", bad_budget: "The minimum must be below the maximum.", topics_required: "Give at least one topic.",
+    bad_email: "Invalid e-mail address (5 at most).", no_smtp: "E-mail sending is not set up.", smtp_auth: "The mail server refused the user or password.", smtp_failed: "Sending failed: check server and port.",
+    no_favorites: "No favourites to send.", bad_smtp: "Invalid server or port.", admin_only: "Only the Admin can do this.", too_big: "File too big (3 MB max).", busy: "A mail is already being sent.", no_user: "Open the app from the hub to use favourites.",
+    not_found: "Not found.", network: "The Raspberry does not answer.", other: "Error" },
+};
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const S = { me: {}, settings: {}, criteria: {}, imports: [], urls: {}, calls: [] };
+const F = { q: "", topic: "", open: true, hidden: false, sort: "deadline" };
+const usd = n => n >= 1e6 ? `${+(n / 1e6).toFixed(2)}M USD` : n >= 1e3 ? `${+(n / 1e3).toFixed(1)}k USD` : `${n} USD`;
+const fold = s => String(s || "").normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+const fmtDate = d => new Date(d + "T12:00").toLocaleDateString(IT ? "it-CH" : "en-GB", { day: "numeric", month: "short", year: "numeric" });
+const days = d => Math.round((new Date(d + "T12:00") - new Date(S.today + "T12:00")) / 864e5);
+
+async function api(method, path, body) {
+  let r;
+  try { r = await fetch(path, { method, headers: body ? { "Content-Type": "application/json" } : {}, body: body ? JSON.stringify(body) : undefined }); }
+  catch (_) { throw new Error(T.errors.network); }
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(T.errors[data.error] || `${T.errors.other} ${r.status}`);
+  return data;
+}
+function toast(msg, ms = 2800) { const t = $("toast"); t.textContent = msg; t.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => { t.hidden = true; }, ms); }
+const fail = e => toast(e.message || String(e), 4500);
+async function load() {
+  const [st, c] = await Promise.all([api("GET", "/api/state"), api("GET", "/api/calls")]);
+  Object.assign(S, st); S.calls = c.calls;
+  const nf = S.calls.filter(x => x.favorite).length;
+  navLabel("nFavs", T.favs, nf ? ` ${nf}` : "");
+}
+
+// ---------------------------------------------------------------- one call
+function amount(c) {
+  if (c.amount_min_usd && c.amount_max_usd) return c.amount_min_usd === c.amount_max_usd ? usd(c.amount_max_usd) : `${usd(c.amount_min_usd).replace(" USD", "")}–${usd(c.amount_max_usd)}`;
+  if (c.amount_max_usd) return `${T.upTo} ${usd(c.amount_max_usd)}`;
+  if (c.amount_min_usd) return `${T.from} ${usd(c.amount_min_usd)}`;
+  return "";
+}
+function due(c) {
+  if (!c.deadline) return `<span class="muted">${esc(c.deadline_text || T.rolling)}</span>`;
+  const n = days(c.deadline);
+  if (n < 0) return `<span class="due past">${fmtDate(c.deadline)}</span> <span class="pill mut">${T.expired}</span>`;
+  return `<span class="due ${n <= 14 ? "soon" : ""}">${fmtDate(c.deadline)}</span> <span class="muted">· ${T.daysLeft(n)}</span>`
+    + (c.deadline_text && !c.deadline_text.startsWith(c.deadline) ? ` <span class="muted small">(${esc(c.deadline_text)})</span>` : "");
+}
+function callHtml(c, opts = {}) {
+  const last = S.imports[0], isNew = last && c.first_import_id === last.id, changed = last && c.changed_import_id === last.id && !isNew;
+  const based = [c.funder_city, c.funder_country].filter(Boolean).join(", ");
+  const a = amount(c);
+  return `<div class="call ${c.hidden ? "old" : ""}" data-id="${c.id}">
+    <div class="head"><div class="t">${esc(c.title)}</div>
+      <button class="star ${c.favorite ? "on" : ""}" data-fav="${c.id}" title="${T.favs}">${c.favorite ? "★" : "☆"}</button></div>
+    <div class="meta">🏛 <b>${esc(c.funder)}</b> <span class="muted">· ${esc(T.ftype[c.funder_type] || c.funder_type)}</span>${based ? ` · 📍 ${T.based} ${esc(based)}` : ""}</div>
+    <div class="meta">💵 ${a ? `<span class="amt">${esc(a)}</span>` : `<span class="muted">${T.noAmount}</span>`}${c.amount_text && a ? ` <span class="muted small">(${esc(c.amount_text)})</span>` : !a && c.amount_text ? ` <span class="small">${esc(c.amount_text)}</span>` : ""}</div>
+    <div class="meta">⏰ ${T.deadline}: ${due(c)}${changed && c.prev_deadline ? ` <span class="muted small">(${T.was} ${fmtDate(c.prev_deadline)})</span>` : ""}</div>
+    <div style="margin-top:.25rem">${isNew ? `<span class="pill acc">${T.newB}</span>` : ""}${changed ? `<span class="pill warn">${T.changed}</span>` : ""}
+      <span class="pill ${c.un_eligibility === "eligible" ? "ok" : c.un_eligibility === "likely" ? "acc" : "warn"}">${esc(T.elig[c.un_eligibility] || c.un_eligibility)}</span>
+      ${(c.topics || []).map(t => `<span class="pill mut">${esc(t)}</span>`).join("")}</div>
+    <div class="row" style="margin-top:.35rem">
+      ${c.apply_url ? `<a class="btn small primary" href="${esc(c.apply_url)}" target="_blank" rel="noopener noreferrer">${T.apply}</a>` : ""}
+      ${c.info_url ? `<a class="btn small" href="${esc(c.info_url)}" target="_blank" rel="noopener noreferrer">${T.info}</a>` : ""}
+      ${opts.fav ? "" : `<button class="btn small" data-hide="${c.id}" data-h="${c.hidden ? 0 : 1}">${c.hidden ? T.unhide : T.hide}</button>`}</div>
+    ${c.description || c.eligibility || c.regions || c.notes ? `<details><summary class="muted">${T.details}</summary>
+      ${c.description ? `<p>${esc(c.description)}</p>` : ""}${c.eligibility ? `<p><b>${T.eligibility}:</b> ${esc(c.eligibility)}</p>` : ""}
+      ${c.regions ? `<p><b>${T.regions}:</b> ${esc(c.regions)}</p>` : ""}${c.notes ? `<p><b>${T.notes}:</b> ${esc(c.notes)}</p>` : ""}</details>` : ""}
+    ${opts.fav ? `<label class="field" style="margin:.4rem 0 0"><span>${T.note}</span><textarea rows="2" data-note="${c.id}" maxlength="1000">${esc(c.fav_note || "")}</textarea></label>` : ""}
+  </div>`;
+}
+async function onCallClick(e) {
+  const f = e.target.closest("[data-fav]"), h = e.target.closest("[data-hide]");
+  try {
+    if (f) { const c = S.calls.find(x => x.id === +f.dataset.fav); await api("POST", `/api/calls/${c.id}/favorite`, { on: !c.favorite }); await route(); }
+    if (h) { await api("POST", `/api/calls/${h.dataset.hide}/hide`, { hidden: h.dataset.h === "1" }); await route(); }
+  } catch (er) { fail(er); }
+}
+
+// ---------------------------------------------------------------- list
+function showCalls() {
+  const cr = S.criteria;
+  const draw = () => {
+    const q = fold(F.q).split(/\s+/).filter(Boolean);
+    let list = S.calls.filter(c => (F.hidden || !c.hidden) && (!F.open || !c.deadline || c.deadline >= S.today) && (!F.topic || (c.topics || []).includes(F.topic))
+      && q.every(w => fold([c.title, c.funder, c.funder_city, c.funder_country, c.description, c.eligibility, c.regions, (c.topics || []).join(" ")].join(" ")).includes(w)));
+    const key = { deadline: c => c.deadline || "9999", amount: c => -(c.amount_max_usd || c.amount_min_usd || 0), newest: c => -c.id }[F.sort];
+    list.sort((a, b) => key(a) < key(b) ? -1 : key(a) > key(b) ? 1 : 0);
+    $("list").innerHTML = list.length ? list.map(c => callHtml(c)).join("") : `<div class="empty">${S.calls.length ? T.noneFilter : T.none}</div>`;
+    $("cnt").textContent = T.count(list.length);
+  };
+  const topics = [...new Set([...(cr.topics || []), ...S.calls.flatMap(c => c.topics || [])])];
+  $("main").innerHTML = `
+    <p class="muted small">${esc(T.intro(usd(cr.min_usd), usd(cr.max_usd)))}</p>
+    <div class="card"><input class="search" id="q" placeholder="${esc(T.search)}" value="${esc(F.q)}">
+      <div class="chips"><button class="chip ${F.topic ? "" : "on"}" data-topic="">${T.allTopics}</button>${topics.map(t => `<button class="chip ${F.topic === t ? "on" : ""}" data-topic="${esc(t)}">${esc(t)}</button>`).join("")}</div>
+      <div class="row small"><label class="check"><input type="checkbox" id="fOpen" ${F.open ? "checked" : ""}>${T.onlyOpen}</label>
+        <label class="check"><input type="checkbox" id="fHidden" ${F.hidden ? "checked" : ""}>${T.showHidden}</label>
+        <select id="fSort" style="margin-left:auto;padding:.25rem .4rem;border:1px solid var(--line);border-radius:.4rem;background:var(--card)">${Object.entries(T.sort).map(([k, l]) => `<option value="${k}" ${F.sort === k ? "selected" : ""}>${l}</option>`).join("")}</select></div></div>
+    <div class="card"><h3 id="cnt"></h3><div id="list"></div></div>`;
+  $("q").oninput = e => { F.q = e.target.value; draw(); };
+  $("fOpen").onchange = e => { F.open = e.target.checked; draw(); };
+  $("fHidden").onchange = e => { F.hidden = e.target.checked; draw(); };
+  $("fSort").onchange = e => { F.sort = e.target.value; draw(); };
+  document.querySelectorAll("[data-topic]").forEach(b => b.onclick = () => { F.topic = b.dataset.topic; showCalls(); });
+  $("list").onclick = onCallClick;
+  draw();
+}
+
+// ---------------------------------------------------------------- favourites
+function showFavs() {
+  const favs = S.calls.filter(c => c.favorite).sort((a, b) => (a.deadline || "9999") < (b.deadline || "9999") ? -1 : 1);
+  $("main").innerHTML = `
+    <div class="card"><h3>${T.favTitle(favs.length)}</h3><div id="list">${favs.map(c => callHtml(c, { fav: true })).join("") || `<div class="empty">${T.favNone}</div>`}</div></div>
+    ${favs.length ? `<div class="card"><h3>${T.exportT}</h3>
+      <label class="field"><span>${T.mailTo}</span><input id="mTo" type="email" multiple value="${esc(S.me.email || "")}" placeholder="name@example.org"></label>
+      ${S.mail_ready ? "" : `<p class="small muted">${T.noSmtp}</p>`}
+      <div class="row">${S.mail_ready ? `<button class="btn primary" id="mSend">${T.send}</button>` : ""}<button class="btn" id="mApp">${T.mailApp}</button>
+        <a class="btn" href="/api/favorites.csv" download>${T.csv}</a><a class="btn" href="/api/favorites.json" download>${T.json}</a></div></div>` : ""}`;
+  $("list").onclick = onCallClick;
+  document.querySelectorAll("[data-note]").forEach(t => t.onchange = async () => {
+    try { await api("POST", `/api/calls/${t.dataset.note}/favorite`, { on: true, note: t.value }); S.calls.find(c => c.id === +t.dataset.note).fav_note = t.value; toast(T.noteSaved); } catch (e) { fail(e); }
+  });
+  if ($("mSend")) $("mSend").onclick = async () => {
+    $("mSend").disabled = true;
+    try { const r = await api("POST", "/api/favorites/mail", { to: $("mTo").value }); S.me.email = r.to.join(", "); toast(T.sent(r.sent)); }
+    catch (e) { fail(e); } finally { $("mSend").disabled = false; }
+  };
+  if ($("mApp")) $("mApp").onclick = async () => {
+    try {
+      let { text } = await api("GET", "/api/favorites.txt");
+      if (text.length > 1700) text = text.slice(0, 1700) + "\n…\n" + T.mailCut;
+      const to = $("mTo").value.split(/[,;\s]+/).filter(Boolean).join(",");
+      location.href = `mailto:${encodeURIComponent(to).replace(/%2C/g, ",").replace(/%40/g, "@")}?subject=${encodeURIComponent(`Funding Scout: ${favs.length} calls`)}&body=${encodeURIComponent(text)}`;
+    } catch (e) { fail(e); }
+  };
+}
+
+// ---------------------------------------------------------------- import
+function showImport() {
+  const files = [];
+  $("main").innerHTML = `
+    <div class="card"><h3>${T.impT}</h3>
+      <p class="small">${T.step1}</p>
+      <div class="row"><button class="btn primary" id="cp">${T.copy}</button><a class="btn" href="${esc(S.urls.prompt)}" target="_blank" rel="noopener noreferrer">${T.promptGh}</a></div>
+      <details style="margin-top:.4rem"><summary class="small muted">${T.showPrompt}</summary><pre class="prompt" id="pr"></pre></details>
+      <p class="small">${T.step2}</p>
+      <div class="row"><a class="btn small" href="${esc(S.urls.template)}" target="_blank" rel="noopener noreferrer">${T.template}</a><a class="btn small" href="${esc(S.urls.schema)}" target="_blank" rel="noopener noreferrer">${T.schema}</a></div>
+      <p class="small">${T.step3}</p>
+      <label class="btn">${T.pick}<input type="file" id="f" accept=".json,application/json,text/plain" multiple hidden></label> <span class="small muted" id="fn"></span>
+      <label class="field"><textarea id="txt" rows="4" placeholder="${esc(T.paste)}"></textarea></label>
+      <div class="row end"><button class="btn primary" id="go">${T.doImport}</button></div><div id="res" class="small"></div></div>
+    ${S.imports.length ? `<div class="card"><h3>${T.history}</h3><table class="list">${S.imports.map(i => `<tr>
+      <td>${esc(new Date(i.at).toLocaleString(IT ? "it-CH" : "en-GB", { dateStyle: "short", timeStyle: "short" }))}<br><span class="muted">${esc(i.user_name || "")}</span></td>
+      <td><b>${esc(i.filename || "—")}</b> ${esc(i.generated_by || "")}<br>${T.importedT("", i).slice(2)}
+        ${i.summary ? `<div class="muted" style="white-space:pre-wrap;margin-top:.2rem">${esc(i.summary)}</div>` : ""}
+        ${i.notes ? `<div class="muted" style="white-space:pre-wrap">${esc(i.notes)}</div>` : ""}</td>
+      <td>${S.me.admin ? `<button class="btn small danger" data-undo="${i.id}">${T.undo}</button>` : ""}</td></tr>`).join("")}</table></div>` : ""}`;
+  const prompt = api("GET", "/api/prompt").then(r => { $("pr").textContent = r.prompt; return r.prompt; });
+  $("cp").onclick = async () => {
+    const p = await prompt;
+    try { await navigator.clipboard.writeText(p); toast(T.copied); } catch (_) { $("pr").parentElement.open = true; getSelection().selectAllChildren($("pr")); }
+  };
+  $("f").onchange = async e => {
+    files.length = 0;
+    for (const f of e.target.files) files.push({ name: f.name, text: await f.text() });
+    $("fn").textContent = files.map(f => f.name).join(", ");
+  };
+  $("go").onclick = async () => {
+    const todo = files.length ? [...files] : $("txt").value.trim() ? [{ name: "", text: $("txt").value.trim() }] : [];
+    if (!todo.length) return toast(T.nothing);
+    const out = [];
+    for (const f of todo) {
+      try { const r = await api("POST", "/api/import", { text: f.text, filename: f.name }); out.push(`✓ ${esc(T.importedT(f.name || "JSON", r))}${r.notes.length ? `<br><span class="muted">${esc(r.notes.join(" · "))}</span>` : ""}`); }
+      catch (e) { out.push(`<span style="color:var(--bad)">✕ ${esc(f.name || "JSON")}: ${esc(e.message)}</span>`); }
+    }
+    await load(); showImport(); $("res").innerHTML = out.join("<br>");
+  };
+  document.querySelectorAll("[data-undo]").forEach(b => b.onclick = async () => {
+    if (!confirm(T.undoAsk)) return;
+    try { const r = await api("DELETE", `/api/imports/${b.dataset.undo}`); toast(T.removed(r.removed)); await route(); } catch (e) { fail(e); }
+  });
+}
+
+// ---------------------------------------------------------------- settings
+function showSettings() {
+  const s = S.settings, a = S.me.admin, dis = a ? "" : "disabled";
+  $("main").innerHTML = `
+    <div class="card"><h3>${T.sTitle}</h3>${a ? "" : `<p class="notice">${T.adminOnly}</p>`}
+      <label class="field"><span>${T.topics}</span><textarea id="sT" rows="5" ${dis}>${esc(s.topics)}</textarea></label>
+      <label class="field"><span>${T.keywords}</span><textarea id="sK" rows="3" ${dis}>${esc(s.keywords)}</textarea></label>
+      <label class="field"><span>${T.excluded}</span><textarea id="sX" rows="2" ${dis}>${esc(s.excluded)}</textarea></label>
+      <div class="two"><label class="field"><span>${T.minUsd}</span><input id="sMin" type="number" min="0" step="10000" value="${esc(s.min_usd)}" ${dis}></label>
+        <label class="field"><span>${T.maxUsd}</span><input id="sMax" type="number" min="1" step="10000" value="${esc(s.max_usd)}" ${dis}></label></div>
+      <label class="field"><span>${T.lang}</span><select id="sL" ${dis}>${[["en", "English"], ["it", "Italiano"], ["fr", "Français"], ["es", "Español"], ["de", "Deutsch"]].map(([k, l]) => `<option value="${k}" ${s.lang === k ? "selected" : ""}>${l}</option>`).join("")}</select></label>
+      <p class="small muted">${T.critNote}</p>
+      ${a ? `<h3 style="margin-top:1rem">${T.mailT}</h3><p class="small muted">${T.mailNote}</p>
+      <div class="two"><label class="field" style="flex:2"><span>${T.host}</span><input id="mH" value="${esc(s.smtp_host)}" placeholder="smtp-mail.outlook.com"></label>
+        <label class="field"><span>${T.port}</span><input id="mP" type="number" value="${esc(s.smtp_port)}"></label></div>
+      <label class="field"><span>${T.security}</span><select id="mS">${["starttls", "ssl"].map(k => `<option value="${k}" ${s.smtp_security === k ? "selected" : ""}>${k === "ssl" ? "SSL/TLS (465)" : "STARTTLS (587)"}</option>`).join("")}</select></label>
+      <label class="field"><span>${T.user}</span><input id="mU" value="${esc(s.smtp_user)}" autocomplete="off"></label>
+      <label class="field"><span>${T.pw}</span><input id="mW" type="password" autocomplete="new-password" placeholder="${s.smtp_password ? esc(T.pwKeep(s.smtp_password)) : ""}"></label>
+      ${s.smtp_password ? `<label class="check"><input type="checkbox" id="mWc">${T.pwClear}</label>` : ""}
+      <label class="field"><span>${T.from}</span><input id="mF" type="email" value="${esc(s.smtp_from)}"></label>
+      <div class="row end"><button class="btn primary" id="sv">${T.save}</button></div>
+      ${S.mail_ready ? `<div class="row" style="margin-top:.6rem"><span class="small">${T.test}</span><input id="tTo" type="email" style="flex:1;padding:.4rem;border:1px solid var(--line);border-radius:.4rem;background:var(--card)"><button class="btn small" id="tGo">✉️</button></div>` : ""}` : ""}</div>`;
+  if (!a) return;
+  $("sv").onclick = async () => {
+    const body = { topics: $("sT").value, keywords: $("sK").value, excluded: $("sX").value, min_usd: +$("sMin").value, max_usd: +$("sMax").value, lang: $("sL").value,
+      smtp_host: $("mH").value.trim(), smtp_port: +$("mP").value || 587, smtp_security: $("mS").value, smtp_user: $("mU").value.trim(), smtp_from: $("mF").value.trim(),
+      smtp_password: $("mW").value, clear_smtp_password: !!$("mWc")?.checked };
+    try { await api("PUT", "/api/settings", body); toast(T.saved); await route(); } catch (e) { fail(e); }
+  };
+  if ($("tGo")) $("tGo").onclick = async () => { try { await api("POST", "/api/mail-test", { to: $("tTo").value }); toast(T.testOk); } catch (e) { fail(e); } };
+}
+
+// ---------------------------------------------------------------- routing
+const pages = { "/": showCalls, "/favs": showFavs, "/import": showImport, "/settings": showSettings };
+function go(h) { if (location.hash === h) route(); else location.hash = h; }
+window.addEventListener("hashchange", () => route());
+async function route() {
+  const h = pages[location.hash.slice(1)] ? location.hash.slice(1) : "/";
+  [["nCalls", "/"], ["nFavs", "/favs"], ["nImport", "/import"], ["nSet", "/settings"]].forEach(([id, p]) => $(id).classList.toggle("on", p === h));
+  try { await load(); $("main").onclick = null; pages[h](); }
+  catch (e) { $("main").innerHTML = `<div class="empty">${esc(e.message)}</div>`; }
+}
+$("appName").textContent = T.app; document.title = T.app;
+function navLabel(id, label, extra = "") {  // "📋 Calls": the icon stays on a phone, the word only on wider screens
+  const [icon, ...words] = label.split(" ");
+  $(id).innerHTML = `${icon}<span class="l"> ${esc(words.join(" "))}</span>${esc(extra)}`;
+}
+navLabel("nCalls", T.calls); navLabel("nFavs", T.favs); navLabel("nImport", T.imp);
+$("nCalls").onclick = () => go("#/"); $("nFavs").onclick = () => go("#/favs"); $("nImport").onclick = () => go("#/import"); $("nSet").onclick = () => go("#/settings");
+route();
+</script>
+</body>
+</html>

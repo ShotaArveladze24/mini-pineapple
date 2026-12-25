@@ -1,0 +1,199 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/ShotaArveladze24/mini-pineapple/main/fundscout/import/funding-scout.schema.json",
+  "title": "Funding Scout import (funding-scout/1)",
+  "description": "Calls for funding that UN agencies can apply to, imported into Funding Scout. See template.json next to this file.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "format",
+    "opportunities"
+  ],
+  "properties": {
+    "format": {
+      "const": "funding-scout/1"
+    },
+    "searched_at": {
+      "type": "string",
+      "description": "ISO 8601 date-time of the search"
+    },
+    "generated_by": {
+      "type": "string"
+    },
+    "criteria": {
+      "type": "object",
+      "properties": {
+        "topics": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "keywords": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "min_usd": {
+          "type": "number"
+        },
+        "max_usd": {
+          "type": "number"
+        }
+      }
+    },
+    "summary": {
+      "type": "string"
+    },
+    "opportunities": {
+      "type": "array",
+      "maxItems": 200,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "title",
+          "funder",
+          "funder_type",
+          "funder_city",
+          "funder_country",
+          "apply_url",
+          "deadline",
+          "deadline_text",
+          "amount_min_usd",
+          "amount_max_usd",
+          "amount_text",
+          "topics",
+          "un_eligibility"
+        ],
+        "properties": {
+          "title": {
+            "type": "string",
+            "description": "Name of the call, fund or programme"
+          },
+          "funder": {
+            "type": "string",
+            "description": "The entity that gives the money"
+          },
+          "funder_type": {
+            "enum": [
+              "foundation",
+              "government",
+              "multilateral",
+              "development_bank",
+              "eu",
+              "private_company",
+              "philanthropy",
+              "ngo",
+              "other"
+            ]
+          },
+          "funder_city": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "City of the funder's headquarters"
+          },
+          "funder_country": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Country of the funder's headquarters"
+          },
+          "apply_url": {
+            "type": "string",
+            "description": "Page where the application is made or explained (call page or portal)"
+          },
+          "info_url": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The call's main page, if different from apply_url"
+          },
+          "deadline": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+            "description": "Next deadline, YYYY-MM-DD; null if rolling or not stated"
+          },
+          "deadline_text": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Deadline as stated on the page (time, time zone, 'rolling'…)"
+          },
+          "amount_min_usd": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "Smallest grant per applicant, in USD"
+          },
+          "amount_max_usd": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "Largest grant per applicant, in USD"
+          },
+          "amount_text": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Amount as written on the page, with its currency"
+          },
+          "topics": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The search topics the call matches"
+          },
+          "un_eligibility": {
+            "enum": [
+              "eligible",
+              "likely",
+              "unclear"
+            ],
+            "description": "eligible: UN/international organisations named; likely: nothing excludes them; unclear: not stated"
+          },
+          "eligibility": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Who can apply, as the page says"
+          },
+          "regions": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Countries or regions covered"
+          },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "notes": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Co-financing, stages, anything to watch out for"
+          }
+        }
+      }
+    }
+  }
+}

@@ -215,6 +215,9 @@ classified as House › Room › Place (GVA, TVK…) (`bash deploy/homeorg/insta
 **🏷️ Offer Scout** (ours, in `offerscout/`) has AI agents (Claude or Gemini, with web search) look every morning for
 offers on the products you set, in online shops delivering to Switzerland and in Geneva shops, until you switch a
 product off (`bash deploy/offerscout/install.sh`, see [docs/OFFERSCOUT.md](docs/OFFERSCOUT.md)).
+**💰 Funding Scout** (ours, in `fundscout/`, in 📚 Knowledge) lists calls for funding that UN agencies can apply to
+(200k–5M USD at first; topics and budget set by the Admin), found by another AI session and imported as JSON files,
+with personal favourites to send by e-mail (`bash deploy/fundscout/install.sh`, see [docs/FUNDSCOUT.md](docs/FUNDSCOUT.md)).
 
 **🔄 Auto-update:** once installed on the Pi (`bash deploy/autoupdate/install.sh`), what is pushed to GitHub is
 pulled every 5 minutes and only the apps it changed are restarted: see [docs/AUTOUPDATE.md](docs/AUTOUPDATE.md).

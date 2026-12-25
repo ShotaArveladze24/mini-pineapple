@@ -76,7 +76,7 @@ main() {  # in a function, so bash reads the whole script before "git merge" may
 
   # the apps with a folder of their own: a new setup reinstalls, new code restarts
   local app unit
-  for pair in tpgjourney:tpg-journey docscan:docscan tgtghistory:tgtg-history ytaudio:yt-audio ttsreader:tts-reader gameslobby:gameslobby homeorg:home-organizer offerscout:offer-scout; do
+  for pair in tpgjourney:tpg-journey docscan:docscan tgtghistory:tgtg-history ytaudio:yt-audio ttsreader:tts-reader gameslobby:gameslobby homeorg:home-organizer offerscout:offer-scout fundscout:funding-scout; do
     app="${pair%%:*}"; unit="${pair#*:}"
     if has "^(deploy/$app/|$app/requirements)"; then reinstall "$app" "$unit"
     elif has "^$app/"; then restart "$unit"; fi

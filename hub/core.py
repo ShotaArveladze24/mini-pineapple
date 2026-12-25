@@ -648,6 +648,11 @@ LATER_APPS = [
     # Its page has its own 🍍 Hub bar; its Telegram bot (optional) sends the morning digest
     ("offerscout", "Offer Scout", "🏷️", N_("Agents that look every morning for offers on what you want to buy, online in Switzerland and in Geneva shops"),
      "http://127.0.0.1:8020", "offer-scout", "user:offer-scout", "TELEGRAM_BOT_TOKEN", "tools", 0),
+    # Ours: fundscout/ in this repo. Calls for funding that UN agencies can apply to, found by another AI session
+    # (with web search) and imported as JSON files; favourites sent by e-mail. deploy/fundscout/install.sh.
+    # Its page has its own 🍍 Hub bar
+    ("fundscout", "Funding Scout", "💰", N_("Calls for funding that UN agencies can apply to, with favourites to send by e-mail"),
+     "http://127.0.0.1:8021", "funding-scout", "user:funding-scout", "TELEGRAM_BOT_TOKEN", "knowledge", 0),
 ]
 
 # Settings in each app's .env that list who its bot allowed before the hub (shown in Admin → Access)

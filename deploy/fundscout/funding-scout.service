@@ -1,0 +1,13 @@
+# Funding Scout (mini-pineapple fundscout/), behind Pineapple Hub on 127.0.0.1:8021.
+# Installed by deploy/fundscout/install.sh (__CODE__ and __DIR__ are filled in there).
+[Unit]
+Description=Funding Scout: calls for funding for UN agencies, behind Pineapple Hub
+
+[Service]
+ExecStart=/usr/bin/python3 __CODE__/app.py __DIR__ 8021
+WorkingDirectory=__DIR__
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=default.target
