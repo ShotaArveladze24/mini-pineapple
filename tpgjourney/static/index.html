@@ -52,6 +52,8 @@
   .jrow .ed { width:44px; height:40px; padding:0; }
   #drawer .grow { flex:1; }
   #drawer .dbtn { width:100%; text-align:left; margin-top:8px; padding:11px 12px; }
+  #drawer .langrow { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+  #drawer .langrow select { font:inherit; padding:4px 6px; border-radius:8px; }
   .card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:12px; margin:8px 0; box-shadow:var(--shadow); }
   .muted { color:var(--muted); }
   .route { font-weight:650; overflow-wrap:anywhere; }
@@ -183,6 +185,7 @@
       <button class="small" id="addNode" type="button"></button>
       <label class="check"><input type="checkbox" id="edCommon"><span id="edCommonTxt"></span></label>
       <label class="check"><input type="checkbox" id="edAuto"><span data-t="autoSaved"></span></label>
+      <label class="check"><input type="checkbox" id="edCompass"><span data-t="edCompass"></span></label>
       <div class="grid2" style="margin-top:10px">
         <div><label for="edWalk" data-t="walk"></label><input id="edWalk" type="number" min="0" max="60" inputmode="numeric"></div>
         <div><label for="edTransfer" data-t="transfer"></label><input id="edTransfer" type="number" min="0" max="30" inputmode="numeric"></div>
@@ -218,6 +221,7 @@
       <div class="stop" id="cpFind"><div class="row"><input id="cpSearch" autocomplete="off"><button class="small" id="cpUnpin" type="button" hidden></button></div><div class="sugg" id="cpSugg" hidden></div></div>
       <div class="hint2" id="cpStatus"></div>
       <button class="primary" id="cpStart" type="button"></button>
+      <button class="primary" id="cpEnable" type="button" hidden></button>
       <div class="seg" id="cpModes" hidden><button type="button" id="cpModeCompass"></button><button type="button" id="cpModeMeters"></button></div>
       <div id="cpMeters" class="meters" hidden>
         <div><span class="num" id="mtNum"></span><span class="unit">m</span></div>
@@ -259,12 +263,19 @@
   <div class="grow"></div>
   <button class="dbtn" id="dSettings" type="button"></button>
   <button class="dbtn" id="dCompass" type="button"></button>
+  <label class="dbtn langrow"><span data-t="lang"></span><select id="dLang"></select></label>
 </nav>
 
 <script>
 "use strict";
-const IT = (navigator.language || "it").toLowerCase().startsWith("it");
-const T = IT ? {
+const LANGS = { it: "Italiano", en: "English", es: "Español" };
+const LANG = (() => {  // chosen in the menu, else the phone's language
+  try { const s = JSON.parse(localStorage.getItem("tpgj.lang")); if (LANGS[s]) return s; } catch {}
+  const n = (navigator.language || "it").toLowerCase();
+  return n.startsWith("it") ? "it" : n.startsWith("es") ? "es" : "en";
+})();
+const IT = LANG === "it", LOC = { it: "it-CH", en: "en-GB", es: "es-ES" }[LANG];
+const T_IT = {
   newJ: "＋ Nuovo percorso", edit: "✏️ Modifica", name: "Nome (facoltativo)", walk: "Minuti a piedi fino alla prima fermata", transfer: "Minuti minimi per cambiare",
   from: "Partenza", via: "Cambio a", to: "Arrivo", addVia: "＋ Aggiungi una fermata di cambio", remove: "Togli",
   save: "Salva", cancel: "Annulla", reverse: "⇄ Percorso di ritorno", del: "🗑 Elimina", delAsk: "Eliminare questo percorso?",
@@ -309,8 +320,11 @@ const T = IT ? {
   cpNearest: "🎯 quai più vicino", cpCenter: "🎯 centro della fermata (quai non noti)", cpQuai: "quai {p}",
   cpTapDep: "Tocca una partenza o un quai per farti guidare lì.", cpNoPos: "Attiva la posizione per vedere distanza e direzione.",
   cpFar: "{n} km",
+  lang: "🌐 Lingua", edCompass: "🧭 Quando scelgo questo percorso, apri subito la bussola verso la partenza",
+  cpJourney: "🚌 partenza di «{name}»", cpLinesOnly: "solo le linee {lines}", cpEnable: "🧭 Attiva la bussola",
   all: "tutte le linee", foot: "Orari in tempo reale TPG dalla piattaforma svizzera dei dati aperti (transport.opendata.ch). Aggiornati ogni 30 secondi.",
-} : {
+};
+const T_EN = {
   newJ: "＋ New journey", edit: "✏️ Edit", name: "Name (optional)", walk: "Minutes walking to the first stop", transfer: "Minimum minutes to change",
   from: "From", via: "Change at", to: "To", addVia: "＋ Add a stop where you change", remove: "Remove",
   save: "Save", cancel: "Cancel", reverse: "⇄ Return journey", del: "🗑 Delete", delAsk: "Delete this journey?",
@@ -355,15 +369,67 @@ const T = IT ? {
   cpNearest: "🎯 nearest platform", cpCenter: "🎯 centre of the stop (platforms unknown)", cpQuai: "platform {p}",
   cpTapDep: "Tap a departure or a platform to be guided there.", cpNoPos: "Turn on your location to see distance and direction.",
   cpFar: "{n} km",
+  lang: "🌐 Language", edCompass: "🧭 When I pick this journey, open the compass towards the departure straight away",
+  cpJourney: "🚌 departure of “{name}”", cpLinesOnly: "only lines {lines}", cpEnable: "🧭 Turn on the compass",
   all: "all lines", foot: "Live TPG times from the Swiss open data platform (transport.opendata.ch). Updated every 30 seconds.",
 };
-if (!IT) document.documentElement.lang = "en";
-if (IT) document.querySelector("#cpRose .w").textContent = "O"; else document.querySelector("#cpRose .w").textContent = "W";
+const T_ES = {
+  newJ: "＋ Nuevo trayecto", edit: "✏️ Editar", name: "Nombre (opcional)", walk: "Minutos a pie hasta la primera parada", transfer: "Minutos mínimos para transbordar",
+  from: "Salida", via: "Transbordo en", to: "Llegada", addVia: "＋ Añadir una parada de transbordo", remove: "Quitar",
+  save: "Guardar", cancel: "Cancelar", reverse: "⇄ Trayecto de vuelta", del: "🗑 Eliminar", delAsk: "¿Eliminar este trayecto?",
+  newTitle: "Nuevo trayecto", editTitle: "Editar trayecto", search: "Buscar parada…", lines: "Líneas hacia {next} (ninguna elegida = todas):",
+  noLines: "Ninguna línea va de aquí a {next} en los próximos 100 minutos.", pickStops: "Elige las paradas de la lista.",
+  best: "★ Mejor opción", leave: "Sal a las {t}", walkTo: "{n} min a pie", arrive: "llegada", min: "min", inMin: "en {n} min", now: "ahora",
+  change: "transbordo en {stop}: {n} min de espera", stay: "quédate a bordo en {stop}", options: "Opciones", fastest: "más rápido",
+  depsAt: "Próximos buses en {stop}", towards: "hacia {stop}", platform: "Andén", arrAt: "{stop} {t}", tooSoon: "🚶 demasiado pronto",
+  late: "+{n}′", early: "{n}′", none: "Ninguna salida de las líneas elegidas hacia {stop} en los próximos 100 minutos.",
+  noWay: "No se ha encontrado ninguna conexión en los próximos 100 minutos con estas líneas.", platChanged: "andén cambiado",
+  emptyAll: "Crea tu primer trayecto: salida, paradas de transbordo y llegada, con las líneas que usas.",
+  updated: "actualizado {t}", refresh: "↻", e_upstream: "El servicio de horarios no responde: lo intento de nuevo en un momento.", e_net: "El Pi no responde.",
+  e_stops: "Elige cada parada de la lista.", e_same_stop: "Dos paradas seguidas son iguales.", e_minutes: "Minutos no válidos.", e_too_many: "Demasiados trayectos guardados.",
+  nodesBtn: "📍 Nodos", nodesTitle: "📍 Nodos de transbordo (para todos los trayectos)", menu: "Menú", myJourneys: "🚌 Mis trayectos",
+  settings: "⚙️ Ajustes", settingsBtn: "⚙️ Ajustes · nodos de transbordo", compassBtn: "🧭 Cerca", noJourney: "Ningún trayecto",
+  editOne: "Editar {name}", editorTitle: "✏️ Editar", newTitleBar: "＋ Nuevo trayecto",
+  nodesHint: "Paradas donde podrías transbordar. Cada trayecto las prueba, también dos seguidas: solo se usan si llevan a una conexión mejor; si no, se ignoran.",
+  node: "Nodo", addNode: "＋ Añadir un nodo", jNodes: "Nodos opcionales", jNodesHint: "Como los nodos comunes, pero solo para este trayecto: se usan solo si ayudan.",
+  useCommon: "Usar también mis nodos comunes ({n})", autoSaved: "🤖 Calcular siempre también en automático (planificador suizo, todas las líneas)",
+  autoOnce: "🤖 Calcular en automático", autoOn: "🤖 Automático activado · apagar", autoAlways: "🤖 cálculo automático siempre activado",
+  autoErr: "El cálculo automático no responde ahora.", autoTag: "🤖 automático", viaNodes: "por {stops}", nodesUsed: "📍 Nodos probados: {list}",
+  withoutNodes: "Sin nodos: {dep} → {arr} (+{n} min)", withLines: "Con tus líneas: {dep} → {arr} (+{n} min)",
+  nodeLines: "Líneas que tomas aquí (ninguna elegida = todas):", linesNodes: "Líneas que tomas aquí, hacia {next} o los nodos (ninguna elegida = todas):",
+  walkStep: "a pie hasta {stop}", e_nodes: "Demasiados nodos.", e_lines: "Demasiadas líneas.",
+  addFromAlt: "＋ Segunda parada de salida", addToAlt: "＋ Segunda parada de llegada", fromAlt: "O sal desde", toAlt: "O llega a",
+  altWalkFrom: "minutos a pie hasta esta parada", altWalkTo: "minutos a pie desde esta parada hasta tu destino", endWalk: "minutos a pie desde la parada de llegada hasta tu destino",
+  endsTitle: "Paradas de salida y llegada comparadas", noConn: "sin conexión", laterBy: "+{n} min", bestTag: "★ mejor",
+  fromTag: "desde {stop}", toTag: "a {stop}", doorAt: "en destino a las {t}", walkAfter: "+{n} min a pie",
+  compass: "🧭 Parada cercana", cpTitle: "🧭 Parada más cercana", cpNear: "Paradas a tu alrededor", cpStart: "📍 Buscar la parada más cercana",
+  cpAsk: "El teléfono pedirá usar la ubicación y la brújula.", cpLocating: "Buscando dónde estás…",
+  cpNoGeo: "Ubicación no disponible: permite que esta página use tu ubicación.", cpNoCompass: "Sin brújula: la flecha indica la dirección respecto al norte (N arriba).",
+  cpTurn: "Mantén el teléfono plano: la flecha apunta a la parada.", cpAcc: "precisión ±{n} m", cpWalkMin: "≈ {n} min a pie",
+  cpNone: "No se ha encontrado ninguna parada a tu alrededor.", cpDeps: "Próximas salidas en {stop}", cpUseFrom: "Usar como salida", cpUseTo: "Usar como llegada",
+  close: "Cerrar", e_place: "Ubicación no válida.",
+  cpModeCompass: "🧭 Brújula", cpModeMeters: "📏 Distancia", cpRule: "≈ {n} min a pie (1 min cada 100 m)",
+  cpCloser: "▼ {n} m más cerca", cpFarther: "▲ {n} m más lejos", cpHere: "📍 Estás en la parada",
+  cpNextBus: "🚌 El próximo bus que puedes coger", cpCatch: "llegas con {n} min de margen", cpCatchNow: "llegas justo a tiempo: ¡ve!",
+  cpMiss: "🚶 no llegas (necesitas {n} min)", cpNoCatch: "Ninguna de las próximas salidas se alcanza a pie a tiempo.",
+  cpLeaveBy: "{line} hacia {to} a las {t}",
+  cpSearch: "🔎 Buscar una parada (también lejana)…", cpUnpin: "✕ Cercanas", cpPinned: "📌 parada buscada",
+  cpAuto: "🎯 andén del próximo bus que coges", cpManual: "🎯 andén {p}, elegido por ti", cpAutoBtn: "↺ próximo bus",
+  cpNearest: "🎯 andén más cercano", cpCenter: "🎯 centro de la parada (andenes desconocidos)", cpQuai: "andén {p}",
+  cpTapDep: "Toca una salida o un andén para que te guíe hasta allí.", cpNoPos: "Activa la ubicación para ver distancia y dirección.",
+  cpFar: "{n} km",
+  lang: "🌐 Idioma", edCompass: "🧭 Al elegir este trayecto, abrir enseguida la brújula hacia la salida",
+  cpJourney: "🚌 salida de «{name}»", cpLinesOnly: "solo las líneas {lines}", cpEnable: "🧭 Activar la brújula",
+  all: "todas las líneas", foot: "Horarios TPG en tiempo real de la plataforma suiza de datos abiertos (transport.opendata.ch). Actualizados cada 30 segundos.",
+};
+const T = { it: T_IT, en: T_EN, es: T_ES }[LANG];
+document.documentElement.lang = LANG;
+document.querySelector("#cpRose .w").textContent = LANG === "en" ? "W" : "O";
 document.querySelectorAll("[data-t]").forEach(e => { e.textContent = T[e.dataset.t]; });
 const $ = id => document.getElementById(id);
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const fill = (s, v) => s.replace(/\{(\w+)\}/g, (_, k) => v[k]);
-const hm = iso => iso ? new Date(iso).toLocaleTimeString(IT ? "it-CH" : "en-GB", { hour: "2-digit", minute: "2-digit" }) : "–";
+const hm = iso => iso ? new Date(iso).toLocaleTimeString(LOC, { hour: "2-digit", minute: "2-digit" }) : "–";
 const short = name => (name || "").replace(/^Genève,\s*/, "");
 const store = { get: (k, d) => { try { return JSON.parse(localStorage.getItem("tpgj." + k)) ?? d; } catch { return d; } },
                 set: (k, v) => { try { localStorage.setItem("tpgj." + k, JSON.stringify(v)); } catch {} } };
@@ -400,7 +466,7 @@ function renderChips() {
     const row = el("div", "jrow" + (j.id === current ? " on" : ""));
     const pick = el("button", "pick"); pick.type = "button";
     pick.append(el("div", "n", j.name), el("div", "r", j.stops.map(s => short(s.name)).join(" → ")));
-    pick.onclick = () => { closeDrawer(); showJourney(j.id); };
+    pick.onclick = () => { closeDrawer(); if (j.compass) openJourneyCompass(j); else showJourney(j.id); };
     const ed = el("button", "ed", "✏️"); ed.type = "button"; ed.title = ed.ariaLabel = fill(T.editOne, { name: j.name });
     ed.onclick = () => { closeDrawer(); current = j.id; store.set("current", current); openEditor(j); };
     row.append(pick, ed); box.append(row);
@@ -421,7 +487,13 @@ document.addEventListener("keydown", e => { if (e.key === "Escape") closeDrawer(
 $("dNew").textContent = T.newJ; $("dNew").onclick = () => { closeDrawer(); openEditor(null); };
 $("dSettings").textContent = T.settingsBtn; $("dSettings").onclick = () => { closeDrawer(); openNodes(); };
 $("dCompass").textContent = T.compass; $("dCompass").onclick = () => { closeDrawer(); openCompass(); };
-$("compassBtn").onclick = () => { if ($("compass").hidden) openCompass(); else closeCompass(); };
+$("compassBtn").onclick = () => {
+  if (!$("compass").hidden) return closeCompass();
+  const cur = journeys.find(j => j.id === current);
+  if (cur && cur.compass && $("compass").hidden && !$("view").hidden) openJourneyCompass(cur); else openCompass();
+};
+for (const [k, label] of Object.entries(LANGS)) { const o = el("option", "", label); o.value = k; o.selected = k === LANG; $("dLang").append(o); }
+$("dLang").onchange = e => { localStorage.setItem("tpgj.lang", JSON.stringify(e.target.value)); location.reload(); };
 $("ttl").onclick = () => { if (current) showJourney(current); };
 
 async function loadJourneys() {
@@ -430,8 +502,12 @@ async function loadJourneys() {
   store.set("current", current);
   renderChips();
   if (!journeys.length) { $("view").textContent = ""; $("view").append(el("div", "card empty", T.emptyAll)); openEditor(null); return; }
+  const cur = journeys.find(j => j.id === current);
+  if (firstLoad && cur && cur.compass) { firstLoad = false; return openJourneyCompass(cur); }  // opening the app
+  firstLoad = false;
   load();
 }
+let firstLoad = true;
 
 // ---------------------------------------------------------------- plan view
 async function load() {
@@ -441,7 +517,7 @@ async function load() {
   try {
     const p = await api(`api/journeys/${current}/plan${autoOnce ? "?auto=1" : ""}`);
     render(p);
-    $("updated").textContent = fill(T.updated, { t: new Date().toLocaleTimeString(IT ? "it-CH" : "en-GB") });
+    $("updated").textContent = fill(T.updated, { t: new Date().toLocaleTimeString(LOC) });
   } catch (e) {
     const msg = el("div", "card err", T["e_" + e.code] || T.e_net);
     if (!view.querySelector(".card")) view.textContent = "";
@@ -743,6 +819,7 @@ function openEditor(j) {
   $("edTransfer").value = j ? j.transfer : 2;
   fillStops(j ? j.stops : [null, null]);
   setEditorNodes(j ? j.nodes || [] : [], j ? j.common !== false : true, j ? !!j.auto : false);
+  $("edCompass").checked = j ? !!j.compass : false;
   $("edDelete").hidden = !j;
   refreshLines();
 }
@@ -772,7 +849,7 @@ function closeEditor() { $("editor").hidden = true; $("nodesEd").hidden = true; 
 function editorJourney() {
   return { name: $("edName").value.trim(), walk: +$("edWalk").value || 0, transfer: $("edTransfer").value === "" ? 2 : +$("edTransfer").value,
            stops: edStops().map((b, i, all) => stopOf(b, i, all.length)), nodes: edNodes().filter(b => b.dataset.id).map(boxStop),
-           common: $("edCommon").checked, auto: $("edAuto").checked };
+           common: $("edCommon").checked, auto: $("edAuto").checked, compass: $("edCompass").checked };
 }
 
 $("addNode").textContent = T.addNode;
@@ -808,6 +885,7 @@ $("edReverse").onclick = () => {
   $("edWalk").value = j.walk; $("edTransfer").value = j.transfer;
   fillStops(rev);
   setEditorNodes(j.nodes.map(n => ({ ...n, lines: [] })), j.common, j.auto);
+  $("edCompass").checked = j.compass;
   refreshLines();
 };
 
@@ -839,7 +917,10 @@ $("edDelete").onclick = async () => {
 };
 
 // ---------------------------------------------------------------- compass: the closest stop
-const cp = { pinned: store.get("cpPinned", null), plat: null, mode: store.get("cpMode", "compass"), deps: null, depsStop: null, last: null, heading: null, pos: null, stops: [], sel: null, watch: null, fetchedAt: null, depsTimer: null, compassSeen: false };
+const cp = { pinned: store.get("cpPinned", null), plat: null, mode: store.get("cpMode", "compass"), deps: null, depsStop: null, last: null, heading: null, pos: null, stops: [], sel: null, watch: null, fetchedAt: null, depsTimer: null, compassSeen: false, journey: null };
+// a journey's compass: towards its departure stop, counting only the lines of its first leg
+const journeyHere = stop => cp.journey && stop && cp.journey.stop === stop.id;
+const lineOk = (stop, d) => !journeyHere(stop) || !cp.journey.lines.length || cp.journey.lines.includes(d.line);
 const toRad = d => d * Math.PI / 180;
 function distance(a, b) {  // metres
   const R = 6371000, dLat = toRad(b.lat - a.lat), dLon = toRad(b.lon - a.lon);
@@ -870,7 +951,24 @@ function onOrientation(ev) {
   drawCompass();
 }
 
-function openCompass() {
+async function openJourneyCompass(j) {
+  if (current !== j.id) autoOnce = false;
+  current = j.id; store.set("current", current);
+  const s = j.stops[0];
+  cp.journey = { stop: s.id, name: j.name, lines: s.lines || [] };
+  cp.pinned = null; cp.sel = null; cp.plat = null; cp.last = null;
+  openCompass(true);
+  try {
+    const p = await api(`api/platforms?stop=${s.id}`);
+    if (cp.journey && cp.journey.stop === s.id) { cp.pinned = p; selectStop(p.id); drawCompass(); }
+  } catch (e) { $("cpStatus").textContent = T["e_" + e.code] || T.e_net; }
+  if (cp.watch == null) startCompass();
+}
+
+function openCompass(forJourney) {
+  if (!forJourney && cp.journey) {  // the plain "nearby" compass: back to the stop you searched, if any
+    cp.journey = null; cp.pinned = store.get("cpPinned", null); cp.sel = null; cp.plat = null;
+  }
   clearTimeout(timer);
   $("view").hidden = true; $("editor").hidden = true; $("nodesEd").hidden = true; $("compass").hidden = false;
   renderChips();
@@ -891,7 +989,10 @@ function closeCompass() { stopCompass(); $("view").hidden = false; renderChips()
 async function startCompass() {
   // iPhone: the compass needs permission, asked straight from the tap
   if (typeof DeviceOrientationEvent !== "undefined" && typeof DeviceOrientationEvent.requestPermission === "function") {
-    try { await DeviceOrientationEvent.requestPermission(); } catch {}
+    // opened by itself (no tap), iPhone refuses to ask: a button asks on the next tap
+    let ok = false;
+    try { ok = (await DeviceOrientationEvent.requestPermission()) === "granted"; } catch {}
+    $("cpEnable").hidden = ok;
   }
   window.addEventListener("deviceorientationabsolute", onOrientation);
   window.addEventListener("deviceorientation", onOrientation);
@@ -936,7 +1037,7 @@ function aim(stop) {
   if (cp.plat) { const pt = platformPoint(stop, cp.plat); if (pt) return { pt, how: "manual" }; }
   if (cp.deps && cp.depsStop === stop.id && pts.length) {
     const now = Date.now();
-    const d = cp.deps.find(x => platformPoint(stop, x.platform) && spareOf(stop, x, now) >= 0);
+    const d = cp.deps.find(x => lineOk(stop, x) && platformPoint(stop, x.platform) && spareOf(stop, x, now) >= 0);
     if (d) return { pt: platformPoint(stop, d.platform), how: "auto", dep: d };
   }
   if (pts.length) return { pt: nearestOf(pts), how: "nearest" };
@@ -962,7 +1063,7 @@ async function loadDeps(id) {
 function drawCompass() {
   const pos = cp.pos, list = allStops();
   $("cpUnpin").hidden = !cp.pinned;
-  if (pos && cp.stops.length && !cp.pinned && (!cp.sel || !stopById(cp.sel))) {
+  if (pos && cp.stops.length && !cp.pinned && !cp.journey && (!cp.sel || !stopById(cp.sel))) {
     const nearest = cp.stops.map(s => ({ s, d: Math.min(...(s.platforms && s.platforms.length ? s.platforms : [s]).map(x => distance(pos, x))) }))
       .sort((a, b) => a.d - b.d)[0].s;
     selectStop(nearest.id);
@@ -986,7 +1087,10 @@ function drawTarget(stop) {
   const name = $("cpName"); name.textContent = short(stop.name);
   if (pt.p) name.append(plat(pt.p));
   const am = $("cpAim"); am.textContent = "";
-  if (cp.pinned && cp.pinned.id === stop.id) am.append(el("span", "tag", T.cpPinned));
+  if (journeyHere(stop)) {
+    am.append(el("span", "tag", fill(T.cpJourney, { name: cp.journey.name })));
+    if (cp.journey.lines.length) am.append(el("span", "tag", fill(T.cpLinesOnly, { lines: cp.journey.lines.join(", ") })));
+  } else if (cp.pinned && cp.pinned.id === stop.id) am.append(el("span", "tag", T.cpPinned));
   am.append(el("span", "", a.how === "manual" ? fill(T.cpManual, { p: pt.p }) : a.how === "auto" ? T.cpAuto : a.how === "nearest" ? T.cpNearest : T.cpCenter));
   if (a.how === "manual") { const back = el("button", "small", T.cpAutoBtn); back.type = "button"; back.onclick = () => { cp.plat = null; cp.last = null; drawCompass(); }; am.append(back); }
   // the platforms of the stop, with their distance and the lines leaving from each
@@ -1012,7 +1116,7 @@ function drawTarget(stop) {
     $("cpWalk").textContent = fill(T.cpWalkMin, { n: walkMin(m) });
     // the distance screen: metres to the platform, minutes on foot, getting closer or farther
     const r = Math.round(m), key = stop.id + "|" + (pt.p || "");
-    $("mtNum").textContent = r.toLocaleString(IT ? "it-CH" : "en-GB");
+    $("mtNum").textContent = r.toLocaleString(LOC);
     const w = $("mtWalk"); w.textContent = "";
     if (m <= AT_STOP) w.append(el("span", "here", T.cpHere));
     else w.textContent = fill(T.cpRule, { n: walkMin(m) });
@@ -1041,7 +1145,7 @@ function drawNearby(list) {
     const nm = el("span", "", short(r.s.name) + " ");
     if (r.s.platforms && r.s.platforms.length) nm.append(el("span", "pl", [...new Set(r.s.platforms.map(x => x.p))].join(" ")));
     row.append(arrow, nm, el("span", "dist", `${Math.round(r.d)} m · ${walkMin(r.d)} ${T.min}`));
-    row.onclick = () => { cp.pinned = null; store.set("cpPinned", null); selectStop(r.s.id); drawCompass(); window.scrollTo({ top: 0, behavior: "smooth" }); };
+    row.onclick = () => { cp.journey = null; cp.pinned = null; store.set("cpPinned", null); selectStop(r.s.id); drawCompass(); window.scrollTo({ top: 0, behavior: "smooth" }); };
     box.append(row);
   }
 }
@@ -1055,7 +1159,8 @@ function drawDeps(stop, a) {
   const nx = $("cpNext"); nx.textContent = ""; $("cpNextWrap").hidden = !cp.deps || !pos;
   if (!cp.deps) { c.append(el("div", "err", T.e_upstream)); return; }
   if (!cp.deps.length) { c.append(el("div", "empty", "–")); nx.append(el("div", "empty", "–")); return; }
-  const first = pos && cp.deps.find(d => spareOf(stop, d, now) >= 0);
+  const deps = cp.deps.filter(d => lineOk(stop, d));
+  const first = pos && deps.find(d => spareOf(stop, d, now) >= 0);
   if (first) {
     const pt = platformPoint(stop, first.platform) || stop, m = metresTo(pt);
     const row = el("div", "nextbus");
@@ -1069,7 +1174,8 @@ function drawDeps(stop, a) {
     row.style.cursor = "pointer"; row.onclick = () => { if (first.platform) { cp.plat = first.platform; cp.last = null; drawCompass(); } };
     nx.append(row);
   } else if (pos) nx.append(el("div", "empty", T.cpNoCatch));
-  for (const d of cp.deps) {
+  if (!deps.length) { c.append(el("div", "empty", "–")); }
+  for (const d of deps) {
     const ok = !pos || spareOf(stop, d, now) >= 0;
     const row = el("div", "dep" + (ok ? "" : " gone") + (d.platform && d.platform === a.pt.p ? " aim" : ""));
     row.append(badge(d.line, d.category), el("span", "to", short(d.to)));
@@ -1118,7 +1224,7 @@ function useStop(which) {  // a new journey starting (or ending) at the stop sho
         b.onclick = async () => {
           sugg.hidden = true; input.value = ""; input.blur();
           try { cp.pinned = await api(`api/platforms?stop=${s.id}`); } catch (e) { $("cpStatus").textContent = T["e_" + e.code] || T.e_net; return; }
-          store.set("cpPinned", cp.pinned);
+          cp.journey = null; store.set("cpPinned", cp.pinned);
           selectStop(cp.pinned.id); drawCompass();
         };
         sugg.append(b);
@@ -1128,10 +1234,14 @@ function useStop(which) {  // a new journey starting (or ending) at the stop sho
   };
   input.onblur = () => setTimeout(() => { sugg.hidden = true; }, 200);
   $("cpUnpin").textContent = T.cpUnpin;
-  $("cpUnpin").onclick = () => { cp.pinned = null; store.set("cpPinned", null); cp.sel = null; cp.plat = null; $("cpDepsWrap").hidden = true; $("cpNextWrap").hidden = true; drawCompass(); };
+  $("cpUnpin").onclick = () => { cp.journey = null; cp.pinned = null; store.set("cpPinned", null); cp.sel = null; cp.plat = null; $("cpDepsWrap").hidden = true; $("cpNextWrap").hidden = true; drawCompass(); };
 })();
 
 $("cpStart").textContent = T.cpStart; $("cpStart").onclick = startCompass;
+$("cpEnable").textContent = T.cpEnable;
+$("cpEnable").onclick = async () => {
+  try { if ((await DeviceOrientationEvent.requestPermission()) === "granted") $("cpEnable").hidden = true; } catch {}
+};
 $("cpModeCompass").textContent = T.cpModeCompass; $("cpModeMeters").textContent = T.cpModeMeters;
 $("cpModeCompass").onclick = () => { cp.mode = "compass"; store.set("cpMode", cp.mode); drawCompass(); };
 $("cpModeMeters").onclick = () => { cp.mode = "meters"; store.set("cpMode", cp.mode); drawCompass(); };

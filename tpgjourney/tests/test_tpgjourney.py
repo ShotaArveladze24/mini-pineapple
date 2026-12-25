@@ -406,7 +406,12 @@ def test_web():
         direct = {"stops": [{"id": A, "name": NAMES[A]}, {"id": B, "name": NAMES[B]}]}
         jid = call(base + "/api/journeys", direct)[1]["id"]
         saved = call(base + "/api/journeys")[1]["journeys"][0]
-        assert (saved["nodes"], saved["common"], saved["auto"]) == ([], True, False)
+        assert (saved["nodes"], saved["common"], saved["auto"], saved["compass"]) == ([], True, False, False)
+        # 🧭 open the compass straight away when this journey is chosen
+        call(base + f"/api/journeys/{jid}", direct | {"compass": True})
+        assert call(base + "/api/journeys")[1]["journeys"][0]["compass"] is True
+        call(base + f"/api/journeys/{jid}", direct | {"compass": "yes"})
+        assert call(base + "/api/journeys")[1]["journeys"][0]["compass"] is False
         p = call(base + f"/api/journeys/{jid}/plan")[1]
         best = next(o for o in p["options"] if o["best"])
         assert best["via"] == [NAMES[N]] and p["auto"] is False and p["nodes"] == [{"id": N, "name": NAMES[N]}]

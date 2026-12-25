@@ -760,7 +760,7 @@ class Store:
                       (user, json.dumps(nodes, ensure_ascii=False)))
 
     def save(self, user: str, j: dict, jid: int | None = None) -> int:
-        data = json.dumps({k: j[k] for k in ("stops", "walk", "transfer", "nodes", "common", "auto")},
+        data = json.dumps({k: j[k] for k in ("stops", "walk", "transfer", "nodes", "common", "auto", "compass")},
                           ensure_ascii=False)
         now = datetime.now().isoformat(timespec="seconds")
         with self.conn() as c:
@@ -783,7 +783,7 @@ class Store:
 
 def journey_of(row) -> dict:
     data = json.loads(row["data"])
-    return {"id": row["id"], "name": row["name"], "nodes": [], "common": True, "auto": False, **data}
+    return {"id": row["id"], "name": row["name"], "nodes": [], "common": True, "auto": False, "compass": False, **data}
 
 
 def clean_stop(s) -> dict:
@@ -858,7 +858,8 @@ def clean_journey(body: dict) -> dict:
     if not (0 <= walk <= 60 and 0 <= transfer <= 30):
         raise ValueError("minutes")
     return {"name": name, "stops": stops, "walk": walk, "transfer": transfer, "nodes": nodes,
-            "common": body.get("common", True) is not False, "auto": body.get("auto") is True}
+            "common": body.get("common", True) is not False, "auto": body.get("auto") is True,
+            "compass": body.get("compass") is True}
 
 
 # ------------------------------------------------------------------ web
