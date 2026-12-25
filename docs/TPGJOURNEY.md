@@ -119,7 +119,7 @@ around a point rounded to about 100 m.) GPS and compass stop when you leave the 
   - minutes until it leaves;
   - when it arrives at the next stop.
 
-The page refreshes every 30 seconds while it is open. It is in Italian, English or Spanish, following the phone's language; ☰ → 🌐 Language changes it on that phone.
+The page refreshes every 30 seconds while it is open. It is in Italian, English or Spanish, following the phone's language unless you choose one in ☰ → 🌐 Language. The choice belongs to the person (kept on the Pi), so it holds on all their devices and does not change anybody else's.
 
 **🧭 Compass for a journey.** In ✏️ Edit, tick "When I pick this journey, open the compass towards the departure straight away". Picking that journey in ☰ (or opening the app on it) then opens the compass aimed at its departure stop, counting only the lines chosen for the first leg, so the arrow leads to the platform of the next of those buses you can catch. 🧭 in the top bar does the same for that journey; ☰ → 🧭 Nearby stop is still the plain nearest-stop compass. On iPhone, Safari only lets the compass start from a tap, so a "🧭 Turn on the compass" button appears the first time; until then the arrow works from north.
 
