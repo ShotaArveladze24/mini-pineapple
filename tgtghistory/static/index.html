@@ -62,15 +62,17 @@
 <main class="wrap" id="list"></main>
 <script>
 "use strict";
-const IT = (navigator.language || "it").toLowerCase().startsWith("it");
-const T = IT ? {
+// the person's language chosen in the hub (it writes data-hub-lang), else the browser's
+const LANG = (l => l.startsWith("it") ? "it" : l.startsWith("es") ? "es" : "en")((document.documentElement.dataset.hubLang || navigator.language || "it").toLowerCase());
+const T_IT = {
   title: "Storico TGTG", search: "Cerca negozio o testo", allShops: "Tutti i negozi", total: "Totale", today: "Oggi",
   week: "Ultimi 7 giorni", allTime: "Sempre", last7: "Ultimi 7 giorni", last30: "Ultimi 30 giorni", allKinds: "Tutte",
   items: "Offerte", reservations: "Prenotazioni", available: "disponibili", reserved: "Prenotata", pickup: "Ritiro",
   open: "Apri in Too Good To Go ↗", message: "Messaggio inviato", more: "Mostra altre", none: "Nessuna notifica inviata finora.",
   noMatch: "Nessuna notifica corrisponde ai filtri.", notReady: "Il database delle notifiche non esiste ancora: si crea alla prima notifica inviata.",
   failed: "Aggiornamento non riuscito", yesterday: "Ieri", shown: "mostrate",
-} : {
+};
+const T_EN = {
   title: "TGTG History", search: "Search shop or text", allShops: "All shops", total: "Total", today: "Today",
   week: "Last 7 days", allTime: "All time", last7: "Last 7 days", last30: "Last 30 days", allKinds: "All",
   items: "Offers", reservations: "Reservations", available: "available", reserved: "Reserved", pickup: "Pickup",
@@ -78,7 +80,17 @@ const T = IT ? {
   noMatch: "No notification matches the filters.", notReady: "The notifications database does not exist yet: it is created with the first notification sent.",
   failed: "Update failed", yesterday: "Yesterday", shown: "shown",
 };
-if (!IT) document.documentElement.lang = "en";
+const T_ES = {
+  title: "Historial TGTG", search: "Buscar tienda o texto", allShops: "Todas las tiendas", total: "Total", today: "Hoy",
+  week: "Últimos 7 días", allTime: "Siempre", last7: "Últimos 7 días", last30: "Últimos 30 días", allKinds: "Todas",
+  items: "Ofertas", reservations: "Reservas", available: "disponibles", reserved: "Reservada", pickup: "Recogida",
+  open: "Abrir en Too Good To Go ↗", message: "Mensaje enviado", more: "Mostrar más", none: "Todavía no se ha enviado ninguna notificación.",
+  noMatch: "Ninguna notificación coincide con los filtros.", notReady: "La base de datos de notificaciones aún no existe: se crea con la primera notificación enviada.",
+  failed: "No se pudo actualizar", yesterday: "Ayer", shown: "mostradas",
+};
+const LOC = { it: "it-IT", en: "en-GB", es: "es-ES" }[LANG];
+const T = { it: T_IT, en: T_EN, es: T_ES }[LANG];
+document.documentElement.lang = LANG;
 document.title = T.title;
 document.querySelectorAll("[data-t]").forEach(e => { e.textContent = T[e.dataset.t]; });
 
@@ -99,7 +111,7 @@ function dayLabel(d) {
   const diff = Math.round((today - day) / 86400000);
   if (diff === 0) return T.today;
   if (diff === 1) return T.yesterday;
-  return d.toLocaleDateString(IT ? "it-IT" : "en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+  return d.toLocaleDateString(LOC, { weekday: "long", day: "numeric", month: "long", year: "numeric" });
 }
 
 function card(r) {

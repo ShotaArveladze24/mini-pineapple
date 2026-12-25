@@ -24,6 +24,7 @@
 <footer class="langs" aria-label="Language">
   {% for code, label in LANGUAGES.items() %}<a href="/hub/lang/{{ code }}?next={{ path | urlencode }}" lang="{{ code }}"
      {{ 'aria-current=true' if code == lang() }}>{{ label }}</a>{% endfor %}
+  {% if me and me.lang %}<a href="/hub/lang/auto?next={{ path | urlencode }}">Same as the phone</a>{% endif %}
 </footer>
 </body>
 </html>

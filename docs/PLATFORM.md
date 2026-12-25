@@ -61,8 +61,10 @@ phone ──https──▶ Tailscale Funnel ──▶ Hub 127.0.0.1:8100 ──�
   Wrong passwords are limited to 5 every 15 minutes per address, and 30 an hour from all
   addresses together. Wrong codes are also limited to 15 an hour per Telegram ID, from any address.
 - The hub's pages (login, app list, Admin menu) and its Telegram messages are in **English,
-  Italian or Spanish**. They follow the browser's language until someone picks one at the
-  bottom of the page; the choice is remembered in that browser. Texts live in
+  Italian or Spanish**. They follow the browser's language until the person picks one at the bottom of the apps page.
+  The choice is **the person's own, kept in their account, and every app follows it**, on all their devices ("Same as
+  the phone" forgets it). One picked on the login page is kept in that browser and becomes the person's when they log
+  in, if they have none yet. How apps learn it: "Adding an app", point 4. Texts live in
   `hub/locales/it.json` and `es.json`; check them with `.venv/bin/python -m hub.i18n_check`.
 
 ## Security
@@ -164,9 +166,13 @@ An app only has to:
    `X-Hub-Required: 1`; `/static` may stay open;
 3. read who is logged in from `X-Hub-User` (Telegram ID; `0` = the Admin without a linked
    ID), `X-Hub-Name` (URL-encoded) and `X-Hub-Admin` (`1`/`0`);
-4. show a **🔀 Apps** link to `/hub`, and send "log out" to `/hub/logout`. If it cannot, tick
+4. follow the person's language. Only when they chose one, the hub adds the header `X-Hub-Lang` (`it`, `en` or `es`),
+   puts that language first in `Accept-Language`, marks HTML pages with `<html data-hub-lang="es">` and makes
+   `navigator.language` answer it. So an app that already follows the browser needs nothing; our own pages read
+   `document.documentElement.dataset.hubLang || navigator.language`;
+5. show a **🔀 Apps** link to `/hub`, and send "log out" to `/hub/logout`. If it cannot, tick
    "floating 🍍 Hub button" in the Admin menu instead;
-5. optionally, let its Telegram bot answer the people the Admin menu allows: ask
+6. optionally, let its Telegram bot answer the people the Admin menu allows: ask
    `GET http://127.0.0.1:8100/hub/api/apps/<app>/telegram-ids` with the header
    `X-Hub-Secret: <its HUB_SECRET>` (about once a minute). The answer is
    `{"app": "<app>", "telegram_ids": [...]}`: active people with access to the app, plus the

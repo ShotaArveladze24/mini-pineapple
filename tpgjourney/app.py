@@ -47,7 +47,6 @@ from urllib.parse import parse_qs, urlencode, urlparse
 
 HERE = Path(__file__).resolve().parent
 PAGE_FILE = HERE / "static" / "index.html"
-LANGS = ("it", "en", "es")
 API = "https://transport.opendata.ch/v1"
 USER_AGENT = "PineappleHub-TPGJourney/1.0"
 STATION_ID = re.compile(r"\d{5,12}")
@@ -760,17 +759,6 @@ class Store:
                       "ON CONFLICT (user, key) DO UPDATE SET value = excluded.value",
                       (user, json.dumps(nodes, ensure_ascii=False)))
 
-    def lang(self, user: str) -> str:
-        """The language this person chose, on every phone; "" = follow the phone."""
-        with self.conn() as c:
-            r = c.execute("SELECT value FROM settings WHERE user = ? AND key = 'lang'", (user,)).fetchone()
-        return r["value"] if r and r["value"] in LANGS else ""
-
-    def set_lang(self, user: str, lang: str) -> None:
-        with self.conn() as c:
-            c.execute("INSERT INTO settings (user, key, value) VALUES (?, 'lang', ?) "
-                      "ON CONFLICT (user, key) DO UPDATE SET value = excluded.value", (user, lang))
-
     def save(self, user: str, j: dict, jid: int | None = None) -> int:
         data = json.dumps({k: j[k] for k in ("stops", "walk", "transfer", "nodes", "common", "auto", "compass")},
                           ensure_ascii=False)
@@ -972,8 +960,7 @@ def make_handler(folder: Path, store: Store, source: Source, dev: bool, clock=No
             user = self._user()
             try:
                 if url.path in ("/", "/index.html"):
-                    page = PAGE_FILE.read_bytes().replace(b'data-lang=""', f'data-lang="{store.lang(user)}"'.encode(), 1)
-                    return self._send(200, page, "text/html; charset=utf-8")
+                    return self._send(200, PAGE_FILE.read_bytes(), "text/html; charset=utf-8")
                 if url.path == "/api/journeys":
                     return self._json({"journeys": store.list(user), "nodes": store.nodes(user)})
                 if url.path == "/api/stops":
@@ -1042,12 +1029,6 @@ def make_handler(folder: Path, store: Store, source: Source, dev: bool, clock=No
                     return self._json({"id": jid})
                 if url.path == "/api/plan":  # a journey not saved yet (preview while editing)
                     return self._json(self._plan(clean_journey(body), user))
-                if url.path == "/api/lang":
-                    lang = body.get("lang")
-                    if lang != "" and lang not in LANGS:
-                        raise ValueError("lang")
-                    store.set_lang(user, lang)
-                    return self._json({"lang": lang})
                 if url.path == "/api/nodes":
                     nodes = clean_nodes(body.get("nodes"), COMMON_NODES)
                     store.set_nodes(user, nodes)

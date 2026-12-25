@@ -396,17 +396,6 @@ def test_web():
         call(base + f"/api/journeys/{jid}/delete", {})
         assert call(base + "/api/journeys")[1]["journeys"] == []
 
-        # The language belongs to the person, on every device
-        def page_lang(user):
-            req = urllib.request.Request(base + "/", headers={"X-Hub-User": user, "X-Hub-Secret": "s3cret"})
-            return urllib.request.urlopen(req).read().decode().split('data-lang="')[1].split('"')[0]
-        assert page_lang("111") == ""
-        assert call(base + "/api/lang", {"lang": "es"})[1] == {"lang": "es"}
-        assert (page_lang("111"), page_lang("222")) == ("es", "")
-        assert call(base + "/api/lang", {"lang": "xx"})[0] == 400 and call(base + "/api/lang", {})[0] == 400
-        assert call(base + "/api/lang", {"lang": ["es"]})[0] == 400 and page_lang("111") == "es"
-        assert call(base + "/api/lang", {"lang": ""})[0] == 200 and page_lang("111") == ""
-
         # Common change nodes, used by every journey (unless turned off for one); 🤖 for one look or always
         assert call(base + "/api/journeys")[1]["nodes"] == []
         node = {"id": N, "name": NAMES[N], "lines": ["30", "x y"]}

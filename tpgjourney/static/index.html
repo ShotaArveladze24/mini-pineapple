@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="it" data-lang="">
+<html lang="it">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -269,7 +269,7 @@
 <script>
 "use strict";
 const LANGS = { it: "Italiano", en: "English", es: "Español" };
-const USER_LANG = document.documentElement.dataset.lang;  // this person's choice, kept on the Pi ("" = none)
+const USER_LANG = document.documentElement.dataset.hubLang || "";  // this person's choice, from the hub ("" = none)
 const LANG = (() => {  // else the phone's language
   if (LANGS[USER_LANG]) return USER_LANG;
   const n = (navigator.language || "it").toLowerCase();
@@ -494,10 +494,8 @@ $("compassBtn").onclick = () => {
   if (cur && cur.compass && $("compass").hidden && !$("view").hidden) openJourneyCompass(cur); else openCompass();
 };
 for (const [k, label] of [["", T.langAuto], ...Object.entries(LANGS)]) { const o = el("option", "", label); o.value = k; o.selected = k === USER_LANG; $("dLang").append(o); }
-$("dLang").onchange = async e => {
-  try { await api("api/lang", { lang: e.target.value }); location.reload(); }
-  catch (err) { e.target.value = USER_LANG; alert(T["e_" + err.code] || T.e_net); }
-};
+// the choice is the hub's: it holds for every app, on all this person's devices
+$("dLang").onchange = e => { location.href = `/hub/lang/${e.target.value || "auto"}?next=/`; };
 $("ttl").onclick = () => { if (current) showJourney(current); };
 
 async function loadJourneys() {

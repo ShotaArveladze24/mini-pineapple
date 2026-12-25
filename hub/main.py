@@ -116,12 +116,13 @@ def identity(request: Request) -> dict | None:
             return {"admin": True, "uid": None, "telegram_id": int(tid) if tid.isdigit() else 0,
                     "name": core.get_setting(conn, "admin_name", "Admin") or "Admin",
                     "apps": {a["slug"] for a in core.list_apps(conn, enabled_only=True)},
-                    "current": core.get_setting(conn, "admin_app") or None}
+                    "current": core.get_setting(conn, "admin_app") or None, "lang": core.admin_language(conn)}
         user = core.get_user(conn, sess["user_id"]) if sess["user_id"] else None
         if not user or not user["active"]:
             return None
         return {"admin": False, "uid": user["id"], "telegram_id": user["telegram_id"], "name": user["name"],
-                "apps": core.user_app_slugs(conn, user), "current": user["last_app"]}
+                "apps": core.user_app_slugs(conn, user), "current": user["last_app"],
+                "lang": user["lang"]}
 
 
 def render(request: Request, name: str, status_code: int = 200, **ctx) -> HTMLResponse:
@@ -343,11 +344,33 @@ def open_app(request: Request, slug: str, rest: str = ""):
 
 @app.get("/hub/lang/{code}")
 def set_language(request: Request, code: str, next: str = ""):
+    """The language of the hub and of every app. Logged in: kept with the person, on all their devices ("auto" =
+    follow the browser). On the login page nobody is known yet: a cookie, taken over at the login (hardening)."""
     response = go(safe_next(next) or "/hub")
-    if code in i18n.LANGUAGES:
+    if code not in i18n.LANGUAGES and code != "auto":
+        return response
+    me = identity(request)
+    if me:
+        with db() as conn:
+            core.set_language(conn, me["uid"], "" if code == "auto" else code)
+        response.delete_cookie("hub_lang")
+    elif code != "auto":
         response.set_cookie("hub_lang", code, max_age=365 * 86400, httponly=True, samesite="lax",
                             secure=settings.cookie_secure)
     return response
+
+
+def own_language(request: Request) -> tuple[str, bool]:
+    """The language this person chose ("" = none), and whether the login page's cookie has now done its job."""
+    cookie = request.cookies.get("hub_lang", "")
+    me = identity(request)
+    if not me:
+        return cookie, False
+    if cookie in i18n.LANGUAGES and not me["lang"] and not request.url.path.startswith("/hub/lang/"):
+        with db() as conn:
+            core.set_language(conn, me["uid"], cookie)
+        return cookie, True
+    return me["lang"], bool(cookie)
 
 
 @app.get("/hub/api/apps/{slug}/telegram-ids")
@@ -413,7 +436,20 @@ async def to_app(request: Request, path: str):
     return response
 
 
-# Added last so it wraps everything (the session is available everywhere)
+@app.middleware("http")
+async def speak_their_language(request: Request, call_next):  # inside the session: it needs to know who it is
+    chosen, cookie_used = ("", False) if request.url.path.startswith(LOADABLE) else own_language(request)
+    token = i18n.use(i18n.pick(chosen, request.headers.get("accept-language")))
+    try:
+        response = await call_next(request)
+    finally:
+        i18n.reset(token)
+    if cookie_used:
+        response.delete_cookie("hub_lang")
+    return response
+
+
+# Added after the ones that need it: the session is available in them
 app.add_middleware(
     SessionMiddleware,
     secret_key=settings.secret_key,
@@ -462,11 +498,7 @@ async def hardening(request: Request, call_next):
     if unwanted_hub_request(request):
         return Response("Blocked: open this page directly.", status_code=403, media_type="text/plain",
                         headers={"Cache-Control": "no-store", "X-Content-Type-Options": "nosniff"})
-    token = i18n.use(i18n.pick(request.cookies.get("hub_lang"), request.headers.get("accept-language")))
-    try:
-        response = await call_next(request)
-    finally:
-        i18n.reset(token)
+    response = await call_next(request)
     if is_hub_path(request.url.path):
         response.headers.setdefault("X-Frame-Options", "DENY")
         response.headers.setdefault("X-Content-Type-Options", "nosniff")

@@ -154,8 +154,9 @@
 
 <script>
 "use strict";
-const IT = (navigator.language || "it").toLowerCase().startsWith("it");
-const T = IT ? {
+// the person's language chosen in the hub (it writes data-hub-lang), else the browser's
+const LANG = (l => l.startsWith("it") ? "it" : l.startsWith("es") ? "es" : "en")((document.documentElement.dataset.hubLang || navigator.language || "it").toLowerCase());
+const T_IT = {
   intro: "Incolla un link di YouTube: il Pi scarica solo l'audio e lo rimpicciolisce, così ascolti consumando pochi dati.",
   url: "Link YouTube (video, shorts, youtu.be…)", paste: "Incolla", add: "Aggiungi",
   q_voice: "Voce · 48 kbps mono (~22 MB/ora)", q_standard: "Standard · 96 kbps (~43 MB/ora)", q_high: "Alta · 128 kbps (~58 MB/ora)",
@@ -185,7 +186,8 @@ const T = IT ? {
   purgeAdmin: "Solo l'Admin può cambiarla.", lastPurge: "Ultima pulizia: {when}, {n} eliminati.",
   purgeAsk: "{n} audio più vecchi di {d} giorni (senza 📌) verranno eliminati subito. Continuare?",
   e_admin_only: "Solo l'Admin può cambiare questa impostazione.",
-} : {
+};
+const T_EN = {
   intro: "Paste a YouTube link: the Pi fetches only the audio and shrinks it, so you listen using little data.",
   url: "YouTube link (video, shorts, youtu.be…)", paste: "Paste", add: "Add",
   q_voice: "Voice · 48 kbps mono (~22 MB/hour)", q_standard: "Standard · 96 kbps (~43 MB/hour)", q_high: "High · 128 kbps (~58 MB/hour)",
@@ -216,14 +218,46 @@ const T = IT ? {
   purgeAsk: "{n} audio older than {d} days (without 📌) will be deleted now. Continue?",
   e_admin_only: "Only the Admin can change this setting.",
 };
-if (!IT) document.documentElement.lang = "en";
+const T_ES = {
+  intro: "Pega un enlace de YouTube: el Pi descarga solo el audio y lo reduce, así escuchas gastando pocos datos.",
+  url: "Enlace de YouTube (vídeo, shorts, youtu.be…)", paste: "Pegar", add: "Añadir",
+  q_voice: "Voz · 48 kbps mono (~22 MB/hora)", q_standard: "Estándar · 96 kbps (~43 MB/hora)", q_high: "Alta · 128 kbps (~58 MB/hora)",
+  working: "En proceso", library: "Biblioteca", search: "Buscar título o canal",
+  queued: "En cola", fetching: "Leyendo el vídeo…", downloading: "Descargando el audio…", converting: "Convirtiendo…", failed: "No se pudo",
+  cancel: "Cancelar", retry: "Reintentar", dismiss: "Cerrar", details: "Detalles",
+  added: "Añadido: en un momento estará en la biblioteca.", exists: "Ya está en la biblioteca.", already: "Ya está en proceso.",
+  e_not_youtube: "No parece un enlace de YouTube.", e_playlist: "Es el enlace de una lista: abre un solo vídeo y copia su enlace.",
+  e_queue_full: "Demasiados vídeos en cola: espera a que terminen.", e_blocked: "YouTube ha bloqueado la solicitud (\"confirma que no eres un bot\"). Inténtalo más tarde.",
+  e_age: "Vídeo con restricción de edad: no se puede descargar sin una cuenta.", e_private: "Vídeo privado o solo para miembros.",
+  e_live: "Es un directo o un estreno: inténtalo cuando haya terminado.", e_unavailable: "Vídeo no disponible.",
+  e_network: "Problema de red: inténtalo de nuevo.", e_too_long: "Vídeo demasiado largo", e_disk_full: "Casi no queda espacio en el Pi: elimina algún audio.",
+  e_convert: "No se pudo convertir.", e_failed: "No se pudo.", e_not_yours: "Solo quien lo añadió (o el Admin) puede eliminarlo.",
+  e_net: "El Pi no responde. Inténtalo de nuevo.",
+  empty: "La biblioteca está vacía: pega arriba el enlace de un vídeo.", noMatch: "Ningún audio coincide con la búsqueda.",
+  save: "⬇ Guardar", del: "🗑 Eliminar", delAsk: "¿Eliminar este audio del Pi?", yt: "YouTube ↗", heard: "Escuchado",
+  by: "añadido por", free: "libres", items: "audios",
+  sleepEnd: "⏾ Fin de la pista", min: "min",
+  foot: "El teléfono recibe solo el pequeño archivo de audio, no el vídeo. Una vez escuchado, volver a escucharlo no gasta más datos.",
+  engine: "yt-dlp",
+  keep: "📌 Conservar", kept: "📌 Conservado", keptBadge: "📌 conservado", purgeOn: "🧹 se elimina el", added_on: "añadido el", byShort: "por",
+  history: "Últimas conversiones", settings: "Ajustes", showAll: "Mostrar todas",
+  inLib: "▶ En la biblioteca", deleted: "🗑 Eliminado", purged: "🧹 Eliminado automáticamente",
+  purgeLabel: "Eliminar automáticamente los audios de más de {d} días",
+  purgeNoteOn: "Activado: cada hora el Pi elimina los audios añadidos hace más de {d} días, salvo los marcados con 📌 Conservar.",
+  purgeNoteOff: "Desactivado: los audios se quedan hasta que alguien los elimine.",
+  purgeAdmin: "Solo el Admin puede cambiarlo.", lastPurge: "Última limpieza: {when}, {n} eliminados.",
+  purgeAsk: "Se eliminarán ahora {n} audios de más de {d} días (sin 📌). ¿Continuar?",
+  e_admin_only: "Solo el Admin puede cambiar este ajuste.",
+};
+const T = { it: T_IT, en: T_EN, es: T_ES }[LANG];
+document.documentElement.lang = LANG;
 document.querySelectorAll("[data-t]").forEach(el => { el.textContent = T[el.dataset.t]; });
 
 const $ = id => document.getElementById(id);
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const fmtTime = s => { s = Math.max(0, Math.floor(s || 0)); const h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60, x = String(s % 60).padStart(2, "0");
   return h ? `${h}:${String(m).padStart(2, "0")}:${x}` : `${m}:${x}`; };
-const LOC = IT ? "it-IT" : "en-GB";
+const LOC = { it: "it-IT", en: "en-GB", es: "es-ES" }[LANG];
 const fmtDay = iso => new Date(iso).toLocaleDateString(LOC, { day: "numeric", month: "short" });
 const fmtWhen = iso => { const d = new Date(iso); return d.toLocaleDateString(LOC, { day: "numeric", month: "short" }) + " " + d.toLocaleTimeString(LOC, { hour: "2-digit", minute: "2-digit" }); };
 const fill = (text, vars) => text.replace(/\{(\w+)\}/g, (_, k) => vars[k]);

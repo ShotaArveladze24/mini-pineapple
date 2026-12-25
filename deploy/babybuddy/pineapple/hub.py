@@ -1,13 +1,14 @@
 """Sign-in through the Pineapple Hub.
 
 The hub proxies every request to Baby Buddy and adds X-Hub-Secret (the secret it wrote into the app folder's .env as
-HUB_SECRET), X-Hub-User (Telegram ID, 0 for the hub admin without one), X-Hub-Name and X-Hub-Admin. With HUB_SECRET
-set:
+HUB_SECRET), X-Hub-User (Telegram ID, 0 for the hub admin without one), X-Hub-Name and X-Hub-Admin, and
+X-Hub-Lang when the person chose a language in the hub. With HUB_SECRET set:
 
 * HubGateMiddleware refuses every request without the right secret (403), so only the hub reaches Baby Buddy;
 * HubLoginMiddleware signs the request in as the Baby Buddy user "hub-<telegram id>", created the first time.
   Everybody the hub lets in is a full Baby Buddy user (a "superuser" in Baby Buddy's terms: can record feedings,
-  sleep, etc.); the hub admin is also staff (Baby Buddy's settings and users pages).
+  sleep, etc.); the hub admin is also staff (Baby Buddy's settings and users pages). A language chosen in the hub
+  becomes the person's Baby Buddy language.
 """
 
 import hmac
@@ -19,6 +20,7 @@ from django.contrib.auth import get_user_model, login
 from django.http import HttpResponseForbidden
 
 SECRET = os.environ.get("HUB_SECRET", "")
+LANGUAGES = {"it": "it", "es": "es", "en": "en-GB"}  # the hub's codes in Baby Buddy's own list
 _USER_RE = re.compile(r"^\d{1,20}$")
 
 
@@ -50,7 +52,17 @@ class HubLoginMiddleware:
         telegram_id = request.META.get("HTTP_X_HUB_USER", "")
         if SECRET and _USER_RE.match(telegram_id):
             self._sign_in(request, telegram_id)
+            self._speak(request)
         return self.get_response(request)
+
+    @staticmethod
+    def _speak(request):
+        """Baby Buddy's language middleware, later in the chain, reads it from the person's settings."""
+        wanted = LANGUAGES.get(request.META.get("HTTP_X_HUB_LANG", ""))
+        settings = getattr(request.user, "settings", None)
+        if wanted and settings is not None and settings.language[:2] != wanted[:2]:
+            settings.language = wanted
+            settings.save()
 
     @staticmethod
     def _sign_in(request, telegram_id):

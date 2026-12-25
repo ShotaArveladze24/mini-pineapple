@@ -124,7 +124,9 @@ PUBLIC_PREFIXES = ("/login", "/static", "/healthz")
 
 @app.middleware("http")
 async def require_login(request: Request, call_next):
-    lang = i18n.use(i18n.site_language)  # the web follows the language chosen in Settings; the bot stays English
+    # the web follows the person's language in the hub, else the one chosen in Settings; the bot stays English
+    hub_lang = request.headers.get("x-hub-lang", "") if settings.hub_secret and _from_hub(request) else ""
+    lang = i18n.use(hub_lang if hub_lang in i18n.LANGUAGES else i18n.site_language)
     try:
         return await _guarded(request, call_next)
     finally:

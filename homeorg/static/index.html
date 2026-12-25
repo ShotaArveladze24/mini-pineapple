@@ -136,9 +136,10 @@
 <div class="toast" id="toast" hidden></div>
 <script>
 "use strict";
-const IT = (navigator.language || "it").toLowerCase().startsWith("it");
-if (!IT) document.documentElement.lang = "en";
-const T = IT ? {
+// the person's language chosen in the hub (it writes data-hub-lang), else the browser's
+const LANG = (l => l.startsWith("it") ? "it" : l.startsWith("es") ? "es" : "en")((document.documentElement.dataset.hubLang || navigator.language || "it").toLowerCase());
+document.documentElement.lang = LANG;
+const T_IT = {
   app: "Dove l'ho messo?", search: "🔍 Cerca", places: "🗂 Posti", add: "＋ Aggiungi",
   q: "Cerca un oggetto, un documento, una stanza…", all: "Tutte", allRooms: "Tutte le stanze", allKinds: "Tutto",
   objects: "📦 Oggetti", documents: "📄 Documenti", hereToo: "📍 Cos'altro c'è qui", roomToo: "🚪 Tutto nella stanza",
@@ -172,7 +173,8 @@ const T = IT ? {
     place_has_items: "In questo posto ci sono ancora delle cose: spostale prima.", bad_place: "Posto non valido.",
     bad_photo: "Questa foto non si può usare.", too_many_photos: "Massimo 12 foto per cosa.", too_big: "Foto troppo grande.",
     not_found: "Non trovato (forse eliminato da qualcun altro).", network: "Il Raspberry non risponde: riprova.", other: "Errore" },
-} : {
+};
+const T_EN = {
   app: "Where did I put it?", search: "🔍 Search", places: "🗂 Places", add: "＋ Add",
   q: "Search an object, a document, a room…", all: "All", allRooms: "All rooms", allKinds: "Everything",
   objects: "📦 Objects", documents: "📄 Documents", hereToo: "📍 What else is here", roomToo: "🚪 All in the room",
@@ -207,6 +209,43 @@ const T = IT ? {
     bad_photo: "This photo cannot be used.", too_many_photos: "At most 12 photos per thing.", too_big: "Photo too big.",
     not_found: "Not found (maybe deleted by someone else).", network: "The Raspberry does not answer: try again.", other: "Error" },
 };
+const T_ES = {
+  app: "¿Dónde lo puse?", search: "🔍 Buscar", places: "🗂 Sitios", add: "＋ Añadir",
+  q: "Busca un objeto, un documento, una habitación…", all: "Todas", allRooms: "Todas las habitaciones", allKinds: "Todo",
+  objects: "📦 Objetos", documents: "📄 Documentos", hereToo: "📍 Qué más hay aquí", roomToo: "🚪 Todo en la habitación",
+  object: "Objeto", document: "Documento", inPlace: "En", items: n => n === 1 ? "1 cosa" : `${n} cosas`,
+  none: "Nada aquí. Toca «＋ Añadir» para registrar dónde has puesto algo.", noMatch: "Sin resultados.",
+  incomplete: "⚠ por completar", where: "Dónde está", details: "Detalles", tags: "Etiquetas",
+  edit: "✏️ Editar", del: "🗑 Eliminar", back: "← Atrás", delAsk: n => `¿Eliminar «${n}» y sus fotos?`,
+  added: (w, d) => `Añadido por ${w} el ${d}`, changed: (w, d) => `modificado por ${w} el ${d}`,
+  newItem: "Nueva cosa", editItem: "Editar", name: "Nombre", namePh: "p. ej. Pasaporte, Taladro, Garantía del frigorífico",
+  photos: "Fotos", camera: "📷 Hacer una foto", gallery: "🖼 De la galería",
+  detailsPh: "Color, marca, número, caducidad, de quién es…", tagsPh: "separadas por comas: herramientas, invierno",
+  locations: "Dónde lo has puesto", addLoc: "＋ Otro sitio (también en otra casa)",
+  house: "🏠 Casa", room: "🚪 Habitación", place: "📍 Sitio", choose: "— elige —",
+  lvHouse: "Casa", lvRoom: "Habitación", lvPlace: "Sitio",
+  qty: "Cantidad", notePh: "p. ej. arriba a la derecha, caja azul", newRoom: "➕ Nueva habitación…", newPlace: "➕ Nuevo sitio…",
+  newRoomIn: h => `Nueva habitación en ${h} (p. ej. Cocina, Dormitorio, Trastero):`,
+  newPlaceIn: r => `Nuevo sitio en «${r}» (mueble, cajón, caja, estante…):`,
+  save: "Guardar", cancel: "Cancelar", saving: "Guardando…", uploading: (a, b) => `Subiendo las fotos ${a}/${b}…`,
+  saved: "Guardado", removeLoc: "Quitar", needName: "Escribe el nombre.", needLoc: "Elige casa, habitación y sitio en cada fila.",
+  photoDel: "¿Eliminar esta foto?", main: "Foto principal",
+  placesTitle: "Casas, habitaciones y sitios",
+  placesHint: "Cada cosa está en Casa › Habitación › Sitio. El sitio es dónde la pones en la habitación: un mueble, un cajón, una caja, un estante. Toca una habitación o un sitio para ver qué contiene.",
+  addRoom: "＋ Habitación", addPlace: "Añadir un sitio", noPlaces: "Ningún sitio: toca ➕", rename: "Nombre",
+  moveTo: "Mover a la habitación", remove: "Eliminar", removeAsk: n => `¿Eliminar «${n}»?`,
+  addHouse: "＋ Casa", houseAsk: "Nombre de la nueva casa (p. ej. CHA):",
+  houseRename: "Nombre de la casa", houseDel: "Eliminar la casa", houseDelAsk: n => `¿Eliminar la casa «${n}» con sus habitaciones y sitios vacíos?`,
+  errors: { name_required: "Escribe el nombre.", location_required: "Indica dónde lo has puesto.",
+    location_incomplete: "Elige casa, habitación y sitio en cada fila.", house_exists: "Ya existe una casa con este nombre.",
+    house_not_empty: "La casa todavía contiene cosas: muévelas antes.", room_has_places: "Esta habitación todavía tiene sitios: elimínalos o muévelos antes.",
+    room_has_items: "En esta habitación todavía hay cosas: muévelas antes.",
+    place_has_items: "En este sitio todavía hay cosas: muévelas antes.", bad_place: "Sitio no válido.",
+    bad_photo: "Esta foto no se puede usar.", too_many_photos: "Máximo 12 fotos por cosa.", too_big: "Foto demasiado grande.",
+    not_found: "No encontrado (quizá lo ha eliminado otra persona).", network: "La Raspberry no responde: inténtalo de nuevo.", other: "Error" },
+};
+const LOC = { it: "it-CH", en: "en-GB", es: "es-ES" }[LANG];
+const T = { it: T_IT, en: T_EN, es: T_ES }[LANG];
 
 // ---------------------------------------------------------------- helpers
 const $ = id => document.getElementById(id);
@@ -229,7 +268,7 @@ function toast(msg, ms = 2500) {
   clearTimeout(toast.t); toast.t = setTimeout(() => { t.hidden = true; }, ms);
 }
 function fail(e) { toast(e.message || String(e), 4000); }
-const day = iso => iso ? new Date(iso).toLocaleDateString(IT ? "it-CH" : "en-GB", { day: "numeric", month: "short", year: "numeric" }) : "";
+const day = iso => iso ? new Date(iso).toLocaleDateString(LOC, { day: "numeric", month: "short", year: "numeric" }) : "";
 async function loadState() { Object.assign(S, await api("GET", "/api/state")); }
 const houseById = id => S.houses.find(h => h.id === id);
 const roomById = id => S.rooms.find(r => r.id === id);

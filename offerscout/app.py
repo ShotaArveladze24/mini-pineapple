@@ -479,11 +479,11 @@ class Runner:
         if watch["notify"] == "news" and not new and not drops and status != "error":
             return
         lang = self.store.settings()["lang"]
-        it = lang == "it"
+        say = lambda it, en, es: {"it": it, "es": es}.get(lang, en)
         esc = lambda s: (s or "").replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
         lines = [f"🏷️ <b>{esc(watch['product'])}</b> {watch['min_price']:g}–{watch['max_price']:g} CHF"]
         if status == "error":
-            lines.append(("⚠️ Ricerca non riuscita: " if it else "⚠️ Search failed: ") + esc("; ".join(log))[:300])
+            lines.append(say("⚠️ Ricerca non riuscita: ", "⚠️ Search failed: ", "⚠️ Búsqueda fallida: ") + esc("; ".join(log))[:300])
         marks = {o["key"]: "🆕" for o in new} | {o["key"]: f"↘️ {o['prev_price']:g}→" for o in drops}
         best = sorted(offers, key=lambda o: (o["key"] not in marks, o["price"]))[:6]
         for o in best:
@@ -492,9 +492,10 @@ class Runner:
             lines.append(f"{marks.get(o['key'], '•')} <b>{o['price']:g} CHF</b> {esc(o['title'][:70])} — "
                          f"{esc(where[:80])}{link}")
         if not offers and status != "error":
-            lines.append("Nessuna offerta sotto il prezzo massimo oggi." if it else "No offers under the maximum today.")
+            lines.append(say("Nessuna offerta sotto il prezzo massimo oggi.", "No offers under the maximum today.",
+                             "Hoy no hay ofertas por debajo del precio máximo."))
         if env.get("HUB_URL"):
-            lines.append(f'\n<a href="{esc(env["HUB_URL"].rstrip("/"))}/hub">{"Apri" if it else "Open"} Offer Scout</a>')
+            lines.append(f'\n<a href="{esc(env["HUB_URL"].rstrip("/"))}/hub">{say("Apri", "Open", "Abrir")} Offer Scout</a>')
         agents.telegram_send(env.get("TELEGRAM_BOT_TOKEN", ""), watch["owner_id"], "\n".join(lines))
 
 
@@ -592,7 +593,7 @@ def make_handler(folder: Path, store: Store, runner: Runner, dev: bool = False):
                                                                        else "GEMINI_API_KEY")),
                     "template_url": agents.TEMPLATE_URL,
                     "telegram": bool(env.get("TELEGRAM_BOT_TOKEN")),
-                    "agents": {k: {"icon": v["icon"], "it": v["it"], "en": v["en"]} for k, v in agents.AGENTS.items()},
+                    "agents": {k: {"icon": v["icon"], "it": v["it"], "en": v["en"], "es": v["es"]} for k, v in agents.AGENTS.items()},
                     "watches": store.watches(), "running": runner.current}
 
         def do_HEAD(self) -> None:

@@ -89,16 +89,68 @@ const IT = {
   details_btn: 'Dettagli', adding: 'Aggiungo le pagine…', busy: 'Un momento…', err_bad_options: 'Opzioni non valide.',
   need_page: 'Un documento deve avere almeno una pagina.',
 };
-const italian = (navigator.language || 'it').toLowerCase().startsWith('it');
-const t = (key) => (italian && IT[key]) || EN[key] || key;
+const ES = {
+  tab_scan: 'Escanear', tab_library: 'Archivo', take_photo: 'Hacer una foto', choose_images: 'Elegir imágenes',
+  pages_hint: 'Cada foto es una página. Añade más fotos para un documento de varias páginas.',
+  look: 'Aspecto', mode_color: 'Color', mode_gray: 'Grises', mode_bw: 'Blanco y negro',
+  quality: 'Calidad y tamaño', q_small: 'Pequeña', q_medium: 'Media', q_high: 'Alta',
+  crop: 'Recortar y enderezar la hoja automáticamente', no_opencv: 'El recorte automático no está disponible en este servidor.',
+  details: 'Detalles (opcionales)', title: 'Título', title_ph: 'p. ej. Factura de la luz de diciembre', tags: 'Etiquetas',
+  tags_ph: 'p. ej. casa, facturas', notes: 'Notas', position: 'Ubicación', use_position: '📍 Usar mi ubicación',
+  place_ph: 'Lugar (p. ej. Oficina, Milán)', place: 'Lugar',
+  exif_hint: 'Si lo dejas vacío, se usa la ubicación guardada en la foto (si la hay).', file_name: 'Nombre del archivo',
+  make_pdf: 'Crear el PDF', search_ph: 'Buscar por título, etiqueta, notas, lugar…',
+  zip_selected: '⬇ Descargar los seleccionados (ZIP)', zip_all: '⬇ Descargar todos (ZIP)', edit: 'Editar', cancel: 'Cancelar',
+  save: 'Guardar', open: 'Abrir', download: 'Descargar', delete: 'Eliminar', all: 'Todos',
+  confirm_delete: '¿Eliminar este documento? No se puede deshacer.', uploading: 'Enviando las fotos…',
+  working: 'Creando el PDF…', done: 'PDF guardado: ', cropped: 'hoja encontrada en %n de %t páginas',
+  pages: 'páginas', page: 'página', empty: 'Todavía no hay documentos.', none_found: 'Sin resultados.', docs: 'documentos',
+  locating: 'Buscando tu ubicación…', no_position: 'Ubicación no disponible', map: 'mapa',
+  error: 'Algo ha salido mal', err_bad_image: 'La foto %n no es una imagen legible.',
+  err_file_too_large: 'Una foto es demasiado grande (máx. 30 MB).', err_too_many_files: 'Demasiadas fotos (máx. 30).',
+  rotate: 'Girar', left: 'Mover a la izquierda', right: 'Mover a la derecha', remove: 'Quitar', scanned: 'Creado', photo: 'foto',
+  crop_btn: 'Recortar a mano', crop_title: 'Recortar la página', crop_hint: 'Arrastra los cuatro puntos a las esquinas de la hoja.',
+  crop_detect: '🔍 Encontrar la hoja', crop_full: '⬜ Toda la foto', crop_auto: '↺ Automático', apply: 'Aplicar',
+  detecting: 'Buscando la hoja…', not_found: 'Hoja no encontrada: coloca los puntos a mano.',
+  share: 'Compartir', share_title: 'Compartir el PDF', share_ready: 'El PDF está listo para enviar.', share_now: '📤 Compartir ahora',
+  share_desktop: 'Este navegador no puede pasar archivos a otras aplicaciones: descarga el PDF y adjúntalo en WhatsApp (o en otra aplicación).',
+  open_whatsapp: 'Abrir WhatsApp Web', preparing: 'Preparando…', pages_btn: 'Páginas', pages_title: 'Editar las páginas',
+  add_pages: '➕ Añadir páginas', save_changes: 'Guardar los cambios', saved: 'Guardado.', lighter: 'Hacerlo más ligero',
+  lighter_hint: 'Vuelve a comprimir todas las páginas: útil antes de enviarlo por WhatsApp o correo.', keep_look: 'Mismo aspecto',
+  lighter_done: 'De %a a %b.', lighter_same: 'Ya es así de ligero: nada ha cambiado.',
+  unsaved: 'Los cambios en las páginas no están guardados. ¿Cerrar de todos modos?', rotate_left: 'Girar a la izquierda', rotate_right: 'Girar a la derecha',
+  merge: '🔗 Unir en un PDF', merge_prompt: 'Título del PDF unido (los originales se quedan):', merged: 'PDF unido creado.',
+  err_bad_pages: 'No se pudieron guardar las páginas.', err_merge_needs_two: 'Elige al menos dos documentos.', close: 'Cerrar',
+  details_btn: 'Detalles', adding: 'Añadiendo las páginas…', busy: 'Un momento…', err_bad_options: 'Opciones no válidas.',
+  need_page: 'Un documento debe tener al menos una página.',
+  err_network: 'El envío no llegó al Pi (conexión interrumpida). Comprueba la conexión e inténtalo de nuevo.',
+  err_session: 'Tu acceso al hub ha caducado: recarga la página y entra de nuevo.',
+  err_server: 'El Pi no pudo crear el PDF. El problema ha quedado registrado: inténtalo de nuevo, o con menos fotos.',
+  err_unreadable: 'No se pudo leer la foto %n del teléfono: elígela de nuevo.',
+  err_bad_request: 'El Pi no entendió la solicitud: recarga la página e inténtalo de nuevo.',
+  err_pdf_too_large: 'Un PDF es demasiado grande (máx. 60 MB).', err_bad_pdf: 'El archivo %n no es un PDF legible.',
+  err_encrypted: 'El PDF %n está protegido con contraseña: ábrelo, guárdalo sin contraseña e inténtalo de nuevo.',
+  import_pdfs: 'Unir PDF', import_title: '📑 Unir y comprimir PDF',
+  import_hint: 'Los PDF se unen en el orden de esta lista en un solo documento, guardado aquí en el Archivo.',
+  import_more: '➕ Añadir PDF', compression: 'Compresión', c_keep: 'Ninguna', keep_colors: 'Colores originales',
+  import_go: 'Unir y comprimir', import_one: 'Comprimir', importing: 'Enviando los PDF…', import_working: 'Uniendo y comprimiendo…',
+  import_done: 'Guardado: %f (%a → %b).', import_empty: 'Elige al menos un PDF.',
+  err_no_files_received: 'Las fotos no llegaron con la solicitud (el teléfono las omitió). Elígelas de nuevo y reinténtalo.',
+  err_file_empty: 'El archivo %n llegó vacío: elígelo de nuevo.', details_label: 'Detalles', no_answer: 'sin respuesta',
+  updating: 'Hay una versión más reciente de DocScan: recargando…',
+};
+// the person's language chosen in the hub (it writes data-hub-lang), else the browser's
+const LANG = ((l) => (l.startsWith('it') ? 'it' : l.startsWith('es') ? 'es' : 'en'))((document.documentElement.dataset.hubLang || navigator.language || 'it').toLowerCase());
+const TEXTS = { it: IT, en: EN, es: ES }[LANG];
+const t = (key) => TEXTS[key] || EN[key] || key;
 const $ = (sel, root = document) => root.querySelector(sel);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 function translatePage() {
-  document.documentElement.lang = italian ? 'it' : 'en';
-  if (italian) return; // the HTML is written in Italian
-  document.querySelectorAll('[data-t]').forEach((el) => { if (EN[el.dataset.t]) el.textContent = EN[el.dataset.t]; });
-  document.querySelectorAll('[data-tp]').forEach((el) => { if (EN[el.dataset.tp]) el.placeholder = EN[el.dataset.tp]; });
+  document.documentElement.lang = LANG;
+  if (LANG === 'it') return; // the HTML is written in Italian
+  document.querySelectorAll('[data-t]').forEach((el) => { if (TEXTS[el.dataset.t]) el.textContent = TEXTS[el.dataset.t]; });
+  document.querySelectorAll('[data-tp]').forEach((el) => { if (TEXTS[el.dataset.tp]) el.placeholder = TEXTS[el.dataset.tp]; });
 }
 
 // ------------------------------------------------------------------ tabs
@@ -398,7 +450,7 @@ function size(bytes) {
   return bytes > 1048576 ? `${(bytes / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`;
 }
 function when(iso) {
-  return new Date(iso).toLocaleString(italian ? 'it-IT' : undefined, { dateStyle: 'medium', timeStyle: 'short' });
+  return new Date(iso).toLocaleString({ it: 'it-IT', es: 'es-ES' }[LANG], { dateStyle: 'medium', timeStyle: 'short' });
 }
 let searchTimer = null;
 $('#q').addEventListener('input', () => { clearTimeout(searchTimer); searchTimer = setTimeout(loadLibrary, 250); });

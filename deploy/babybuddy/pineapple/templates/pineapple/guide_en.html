@@ -1,0 +1,303 @@
+{% extends "babybuddy/page.html" %}
+{% comment %}
+📖 Guide for new parents (Pineapple): the English version of guide.html. Same advice, same numbers, same order:
+change the three together. Emergency numbers, offices and vaccination calendar are the Italian ones.
+{% endcomment %}
+{% block title %}Guide for new parents{% endblock %}
+{% block breadcrumbs %}
+    <li class="breadcrumb-item active" aria-current="page">📖 Guide for new parents</li>
+{% endblock %}
+{% block content %}
+<style>
+  #guida { max-width: 900px; margin: 0 auto; }
+  #guida h2 { font-size: 1.35rem; margin: 0 0 .6rem; }
+  #guida h3 { font-size: 1.05rem; margin: 1rem 0 .4rem; color: var(--bs-info); }
+  #guida section.card { margin-bottom: 1rem; scroll-margin-top: 70px; }
+  #guida ul { padding-left: 1.2rem; margin-bottom: .6rem; }
+  #guida li { margin-bottom: .25rem; }
+  #guida .toc a { display: inline-block; margin: .2rem .15rem; }
+  #guida .call { border-left: 4px solid var(--bs-warning); padding: .5rem .8rem; background: rgba(255, 193, 7, .08); border-radius: .3rem; margin: .6rem 0; }
+  #guida .call b { color: var(--bs-warning); }
+  #guida .actions a { margin: .2rem .3rem .2rem 0; }
+  #guida-empty { display: none; }
+</style>
+
+<div id="guida">
+  <h1 class="h3 mb-2">📖 Guide for new parents</h1>
+  <p class="text-body-secondary">Practical advice for the first months with your baby. This is general information, based on the recommendations of the WHO, the Italian Ministry of Health and the Italian Society of Paediatrics: <b>it does not replace your paediatrician</b>. Every baby is different: if in doubt, ask the paediatrician or the midwife. Paperwork and phone numbers are the Italian ones.</p>
+
+  <div class="alert alert-danger">
+    <h2 class="h5">🚨 Call <b>112</b> (or 118) at once if the baby:</h2>
+    <ul class="mb-2">
+      <li>struggles to breathe: the tummy or the space between the ribs sinks in with each breath, grunts, has long pauses in breathing;</li>
+      <li>has blue, grey or very pale lips or face;</li>
+      <li>is floppy, does not react, is extremely hard to wake;</li>
+      <li>has a seizure (jerking, stiffening, a fixed stare without response);</li>
+      <li>has red-purple spots that <b>do not fade</b> when you press a clear glass on them;</li>
+      <li>vomits green, or has a swollen, tense fontanelle (the soft spot on the head);</li>
+      <li>has fallen or hit the head and then vomits, cries strangely or is unusually sleepy.</li>
+    </ul>
+    <p class="mb-0"><b>Call the paediatrician at once</b> (at night and on holidays: the out-of-hours doctor or a children's emergency department) if the baby is <b>under 3 months with a fever of 38 °C or more</b>, refuses several feeds in a row, wets very few nappies, if jaundice appears in the first 24 hours or gets worse, or if the baby seems "not their usual self". Your instinct counts.</p>
+  </div>
+
+  <input type="search" id="guida-search" class="form-control mb-2" placeholder="🔎 Search the guide (e.g. fever, burping, bath)…">
+  <nav class="toc mb-3">
+    <a class="btn btn-sm btn-outline-secondary" href="#allattamento">🤱 Breastfeeding</a>
+    <a class="btn btn-sm btn-outline-secondary" href="#biberon">🍼 Bottle</a>
+    <a class="btn btn-sm btn-outline-secondary" href="#sonno">😴 Safe sleep</a>
+    <a class="btn btn-sm btn-outline-secondary" href="#pannolini">🧷 Nappies and poo</a>
+    <a class="btn btn-sm btn-outline-secondary" href="#bagnetto">🛁 Bath and skin</a>
+    <a class="btn btn-sm btn-outline-secondary" href="#cordone">🩹 Umbilical cord</a>
+    <a class="btn btn-sm btn-outline-secondary" href="#pianto">😢 Crying and colic</a>
+    <a class="btn btn-sm btn-outline-secondary" href="#febbre">🌡️ Fever</a>
+    <a class="btn btn-sm btn-outline-secondary" href="#ittero">💛 Jaundice</a>
+    <a class="btn btn-sm btn-outline-secondary" href="#crescita">⚖️ Growth</a>
+    <a class="btn btn-sm btn-outline-secondary" href="#sviluppo">🤸 Development and play</a>
+    <a class="btn btn-sm btn-outline-secondary" href="#sicurezza">🚗 Safety</a>
+    <a class="btn btn-sm btn-outline-secondary" href="#pratiche">🗂️ Paediatrician, vaccines and documents</a>
+    <a class="btn btn-sm btn-outline-secondary" href="#genitori">💜 For you, the parents</a>
+  </nav>
+  <p id="guida-empty" class="text-body-secondary">No topic found. Try another word.</p>
+
+  <section class="card" id="allattamento"><div class="card-body">
+    <h2>🤱 Breastfeeding</h2>
+    <p>The WHO recommends breast milk <b>alone for the first 6 months</b> and then, together with other foods, for as long as mother and baby wish. Every drop counts: partial breastfeeding is good too.</p>
+    <h3>How much and when</h3>
+    <ul>
+      <li><b>On demand</b>, without fixed times: in the first weeks usually <b>8–12 feeds in 24 hours</b>, at night too.</li>
+      <li>Signs of hunger: turns looking for the breast, opens the mouth, sucks the hands. Crying is a <i>late</i> sign.</li>
+      <li>Let the baby finish one breast before offering the other; at the next feed, start from the other one.</li>
+      <li>In the first days there is colostrum, little but very precious; the milk usually "comes in" between day 2 and day 5.</li>
+    </ul>
+    <h3>A good latch</h3>
+    <ul>
+      <li>Baby's tummy against yours, with ear, shoulder and hip in line.</li>
+      <li>Mouth wide open, lower lip turned out, chin touching the breast; more areola visible above than below.</li>
+      <li>Hearing rhythmic sucking and swallowing is a good sign. Pain that lasts through the whole feed, or sore nipples, <b>are not normal</b>: ask the midwife or the family health centre (consultorio, free) for help.</li>
+    </ul>
+    <h3>How to tell that the baby eats enough</h3>
+    <ul>
+      <li>From day 5–6: <b>at least 6 wet nappies</b> a day, with pale urine.</li>
+      <li>In the first weeks, usually several yellow poos a day.</li>
+      <li>Is back to birth weight within about 2 weeks (see <a href="#crescita">Growth</a>).</li>
+    </ul>
+    <div class="call"><b>Ask the paediatrician</b> if the baby is very sleepy and does not wake to eat, wets few nappies, does not regain the weight, or if your breast is red, hot and painful with a fever (possible mastitis).</div>
+    <p class="mb-2">💊 The paediatrician normally prescribes <b>vitamin D</b> (400 IU a day) for the whole first year, both for breastfed babies and for those on formula.</p>
+    <div class="actions"><a class="btn btn-sm btn-primary" href="{% url 'core:feeding-add' %}">➕ Log a feed</a></div>
+  </div></section>
+
+  <section class="card" id="biberon"><div class="card-body">
+    <h2>🍼 Formula and bottle</h2>
+    <p>Use the "1" (infant) milk your paediatrician recommends. The amount changes from baby to baby: take the table on the pack as a guide and above all follow the <b>signs of hunger and fullness</b>.</p>
+    <h3>Safe preparation</h3>
+    <ul>
+      <li>Wash your hands; in the first months wash and sterilise bottles and teats.</li>
+      <li>Use boiled water left to cool for no more than 30 minutes (it must still be at least 70 °C): this kills any germs in the powder. Or follow the instructions on the pack.</li>
+      <li>Keep exactly to the doses: <b>never more or less powder</b>.</li>
+      <li>Cool the bottle under running water and try a few drops on your wrist: it must be lukewarm.</li>
+      <li><b>Never in the microwave</b>: it heats unevenly and can burn the mouth.</li>
+      <li>Throw away leftover milk at the end of the feed; prepared milk must be used within 2 hours.</li>
+    </ul>
+    <h3>During the feed</h3>
+    <ul>
+      <li>Hold the baby in your arms, almost sitting, and look at them; tilt the bottle a little. Never leave them alone with a propped-up bottle.</li>
+      <li>Take breaks: if they let go, turn the head or slow down, they are probably full. Do not insist on finishing.</li>
+      <li><b>Burping</b>: halfway and at the end, holding them upright on your shoulder or sitting on your lap, with small pats on the back. If nothing comes after a few minutes, that is fine.</li>
+      <li>A little spit-up after a meal is normal if the baby grows well and is well.</li>
+    </ul>
+    <div class="call"><b>Call the paediatrician</b> if the baby vomits forcefully (in a jet) after many feeds, if the vomit is green or has blood in it, or if they refuse the bottle several times in a row.</div>
+    <div class="actions"><a class="btn btn-sm btn-primary" href="{% url 'core:bottle-feeding-add' %}">➕ Log a bottle</a></div>
+  </div></section>
+
+  <section class="card" id="sonno"><div class="card-body">
+    <h2>😴 Safe sleep</h2>
+    <p>A newborn sleeps 14–17 hours a day in all, in stretches of 1–4 hours, day and night. The day/night rhythm comes little by little, usually after 3 months. These rules lower the risk of SIDS (sudden infant death syndrome):</p>
+    <ul>
+      <li><b>Always on the back</b>, for every sleep, naps too. Awake and watched, on the other hand, time on the tummy is good.</li>
+      <li><b>In their own cradle or cot, in your room</b>, at least for the first 6 months.</li>
+      <li>Firm, flat mattress with only a fitted sheet. <b>No</b> pillows, bumpers, soft toys or loose blankets: use a sleeping bag of the right size.</li>
+      <li>Baby's feet at the foot of the cot; head and face always uncovered.</li>
+      <li>Room not too warm (about 18–20 °C); do not overdress them, and no hat for sleeping indoors.</li>
+      <li><b>No smoking</b>, in pregnancy, at home or in the car.</li>
+      <li>A dummy when falling asleep can protect; if you breastfeed, wait until breastfeeding is well established (3–4 weeks).</li>
+      <li><b>Never sleep with the baby on a sofa or armchair</b>. The parents' bed is riskier if a parent smokes, has drunk alcohol, takes medicines that cause drowsiness or is exhausted, and if the baby was born premature or small.</li>
+      <li>Infant carriers and car seats are for the car: if they fall asleep there, move them to the cot as soon as you can.</li>
+    </ul>
+    <div class="actions"><a class="btn btn-sm btn-primary" href="{% url 'core:sleep-add' %}">➕ Log a sleep</a></div>
+  </div></section>
+
+  <section class="card" id="pannolini"><div class="card-body">
+    <h2>🧷 Nappies and poo</h2>
+    <h3>What is normal</h3>
+    <ul>
+      <li><b>First 1–2 days</b>: meconium, greenish-black and sticky.</li>
+      <li>Then it turns green-brown and, with breast milk, <b>mustard yellow, soft, "grainy"</b>; with formula it is firmer, yellow-brown.</li>
+      <li>After the first month some breastfed babies poo only once every few days: if it is soft and the baby is well, that is normal.</li>
+      <li>Urine: from day 5–6 at least 6 wet nappies a day.</li>
+    </ul>
+    <h3>Changing and rashes</h3>
+    <ul>
+      <li>Change often and get everything ready first. Clean with lukewarm water; for girls always <b>from front to back</b>.</li>
+      <li>Dry the folds well; if the skin is red, leave it in the air for a few minutes and use a zinc oxide cream.</li>
+      <li>On the changing table <b>always keep one hand on the baby</b>.</li>
+    </ul>
+    <div class="call"><b>Call the paediatrician</b> if the poo is <b>white, grey or very pale</b> (even once: it matters), if it is black after the first days, if there is blood, if the baby has diarrhoea, if there is little, dark urine, or if a rash does not improve in 2–3 days or has blisters and crusts.</div>
+    <div class="actions"><a class="btn btn-sm btn-primary" href="{% url 'core:diaperchange-add' %}">➕ Log a nappy change</a></div>
+  </div></section>
+
+  <section class="card" id="bagnetto"><div class="card-body">
+    <h2>🛁 Bath and skin care</h2>
+    <ul>
+      <li>Many paediatricians advise sponge baths until the cord has fallen off; after that a bath <b>2–3 times a week</b> is enough (every day wash the face, neck, hands and nappy area).</li>
+      <li>Get everything ready first: towel, nappy, clothes. Warm room, no draughts.</li>
+      <li>Water at about <b>37 °C</b>: measure it with a thermometer or your elbow. A few centimetres of water, 5–10 minutes.</li>
+      <li><b>Never leave them alone, not even for a moment</b>: a little water is enough to drown. If the doorbell rings, take them with you.</li>
+      <li>Gentle, unscented cleansers, very little. Dry the folds well.</li>
+      <li><b>Nails</b>: with a small file or round-tipped scissors, perhaps while they sleep.</li>
+      <li>Normal and temporary: white dots on the nose (milia), small spots, peeling skin, cradle cap on the head (soften it with a little oil and brush gently).</li>
+    </ul>
+  </div></section>
+
+  <section class="card" id="cordone"><div class="card-body">
+    <h2>🩹 Umbilical cord</h2>
+    <ul>
+      <li>It dries and falls off by itself, usually between 5 and 15 days (sometimes up to 3 weeks). Do not pull it.</li>
+      <li>Keep it <b>clean and dry</b>, in the air: fold the edge of the nappy below the stump. If it gets dirty, wash with water and dry well. Follow the instructions you got at the hospital.</li>
+      <li>A few drops of blood when it falls off are normal.</li>
+    </ul>
+    <div class="call"><b>Call the paediatrician</b> if the skin around it is red and the redness spreads, if there is pus or a bad smell, if it bleeds and does not stop, or if the baby has a fever.</div>
+  </div></section>
+
+  <section class="card" id="pianto"><div class="card-body">
+    <h2>😢 Crying and colic</h2>
+    <p>Crying is their way of talking. It usually increases until 6–8 weeks and then eases towards 3–4 months.</p>
+    <h3>Try to understand</h3>
+    <ul>
+      <li>Hungry? Dirty nappy? Too hot or cold (touch the nape and tummy, not the hands)? Tired or overstimulated?</li>
+      <li>They may just want to be held: you do not "spoil" a newborn by holding them.</li>
+    </ul>
+    <h3>What helps</h3>
+    <ul>
+      <li>Skin-to-skin contact, rocking, walking, a baby sling, a calm voice, a steady noise (a hairdryer far away, "shhh").</li>
+      <li>Low lights and fewer stimuli in the evening.</li>
+      <li><b>Colic</b>: inconsolable crying for more than 3 hours a day, more than 3 days a week, in a baby who grows well. It passes by itself, usually within 3–4 months. Talk to the paediatrician before using drops or remedies.</li>
+    </ul>
+    <div class="alert alert-warning mb-2">⚠️ If you feel you cannot cope any more: <b>put the baby safely in the cot, on the back, leave the room</b> for a few minutes, breathe, call someone. <b>Never shake a baby</b>: even a few seconds can cause serious brain damage (shaken baby syndrome). Asking for help is an act of care.</div>
+    <div class="call"><b>Call the paediatrician</b> if the crying is different from usual (very high-pitched, weak or moaning), if there is fever or vomiting, if they refuse to eat, or if they cry inconsolably for hours and something does not feel right.</div>
+  </div></section>
+
+  <section class="card" id="febbre"><div class="card-body">
+    <h2>🌡️ Fever and illness</h2>
+    <ul>
+      <li>Use a <b>digital thermometer</b>. The paediatrician will tell you where to measure (under the arm is the most common way; for newborns a rectal reading, more accurate, is sometimes advised). Never mercury thermometers.</li>
+      <li>Fever means <b>38 °C</b> or more.</li>
+      <li><b>Under 3 months any fever (38 °C or more) must be seen by the paediatrician at once</b>, even if the baby seems well.</li>
+      <li>No medicines unless the paediatrician says so: the paracetamol dose depends on the weight. <b>Never aspirin</b> for children.</li>
+      <li>With a fever offer the breast or milk more often, and do not overdress them.</li>
+      <li>Colds: rinsing the nose with saline before feeds helps them breathe and eat.</li>
+      <li>Signs of dehydration: few wet nappies, dry mouth, crying without tears, sunken fontanelle, drowsiness → paediatrician at once.</li>
+    </ul>
+    <div class="actions">
+      <a class="btn btn-sm btn-primary" href="{% url 'core:temperature-add' %}">➕ Log the temperature</a>
+      <a class="btn btn-sm btn-outline-primary" href="{% url 'core:medication-add' %}">➕ Log a medicine</a>
+    </div>
+  </div></section>
+
+  <section class="card" id="ittero"><div class="card-body">
+    <h2>💛 Jaundice (yellow skin)</h2>
+    <p>Many newborns turn a little yellow (skin and whites of the eyes) between day 2 and day 4. It usually goes away by itself in 1–2 weeks; in breastfed babies it can last a little longer. Frequent feeds help.</p>
+    <div class="call"><b>Call the paediatrician</b> if the yellow colour appears <b>in the first 24 hours</b>, if it gets stronger or moves down to the tummy and legs, if the baby is very sleepy and eats little, if the poo is pale or the urine dark, or if it lasts more than 2 weeks (3 if born premature).</div>
+  </div></section>
+
+  <section class="card" id="crescita"><div class="card-body">
+    <h2>⚖️ Growth and weight</h2>
+    <ul>
+      <li>In the first days a <b>weight loss</b> is normal (up to about 7–10%). Birth weight is usually regained within <b>10–14 days</b>.</li>
+      <li>Then, in the first months, the baby gains on average about <b>150–200 grams a week</b>, with some weeks faster and others slower.</li>
+      <li>What counts is the curve over time, not one weighing: always weigh in the same way (same scales, no clothes).</li>
+      <li>Baby Buddy draws the weight chart with the WHO percentiles: show it to the paediatrician at the check-ups.</li>
+      <li>There are "growth spurts" (often around 2–3 weeks, 6 weeks, 3 months): for a few days they want to eat more often. That is normal.</li>
+    </ul>
+    <div class="actions"><a class="btn btn-sm btn-primary" href="{% url 'core:weight-add' %}">➕ Log the weight</a></div>
+  </div></section>
+
+  <section class="card" id="sviluppo"><div class="card-body">
+    <h2>🤸 Development and play</h2>
+    <ul>
+      <li><b>Tummy time</b>: awake and always watched, put them on the tummy for a few minutes several times a day, from the first days, increasing little by little. It strengthens neck and shoulders and prevents a flat head.</li>
+      <li>Talk to them, sing, read aloud, look them in the eyes: that is how they learn. Answer their sounds.</li>
+      <li>Rough milestones (every baby has their own pace): follows faces in the first weeks; <b>first "social" smile around 6–8 weeks</b>; around 3–4 months holds the head better, coos and laughs.</li>
+      <li>No screens (TV, tablet, phone) before age 2: voices, faces and simple games are better.</li>
+    </ul>
+    <div class="call"><b>Talk to the paediatrician</b> if around 2 months they do not smile, do not look at you, do not react to loud noises, or if they seem very stiff or very "floppy".</div>
+    <div class="actions"><a class="btn btn-sm btn-primary" href="{% url 'core:tummytime-add' %}">➕ Log tummy time</a></div>
+  </div></section>
+
+  <section class="card" id="sicurezza"><div class="card-body">
+    <h2>🚗 Safety in the car and at home</h2>
+    <ul>
+      <li><b>Rear-facing car seat</b> from the very first trip home from the hospital, with the straps tight. If you put it in the front, <b>switch off the airbag</b>.</li>
+      <li>In Italy, for children under 4 an <b>anti-abandonment alarm</b> on the car seat is compulsory.</li>
+      <li><b>Never leave them alone in the car</b>, not even for a minute.</li>
+      <li>Changing table, sofa and bed: a newborn can roll or slip suddenly. Always one hand on them, or put them on the floor.</li>
+      <li>No hot drinks while you hold them; always check the bath water.</li>
+      <li>Smoke-free home and car. Never leave pets alone with the baby.</li>
+      <li>No direct sun under 6 months: shade, light clothes and a sun hat.</li>
+      <li>Keep the numbers of the paediatrician, the out-of-hours doctor and the Poison Centre (Centro Antiveleni) at hand.</li>
+    </ul>
+  </div></section>
+
+  <section class="card" id="pratiche"><div class="card-body">
+    <h2>🗂️ Paediatrician, vaccines and documents (Italy)</h2>
+    <h3>First things to do</h3>
+    <ul>
+      <li><b>Birth registration</b>: at the hospital within 3 days, or at the town hall (Comune) within 10 days.</li>
+      <li>The <b>tax code (codice fiscale)</b> usually comes with the registration at the registry office.</li>
+      <li><b>Registration with the National Health Service</b> at your ASL and choice of the <b>family paediatrician (pediatra di libera scelta)</b>: do it soon, so you can have the first visit in the first weeks.</li>
+    </ul>
+    <h3>Check-ups and vaccines</h3>
+    <ul>
+      <li>The hospital does the <b>newborn screenings</b> (metabolic diseases, hearing, red reflex of the eyes). Keep the paperwork.</li>
+      <li>The paediatrician does <b>health check-ups</b> at set ages: growth and development. Bring your questions in writing (and Baby Buddy's charts).</li>
+      <li>The first <b>vaccinations</b> start at 2 months (from day 61 of life). The ASL sends you the calendar or gives you the appointments; the paediatrician answers your doubts.</li>
+    </ul>
+    <div class="actions"><a class="btn btn-sm btn-outline-primary" href="{% url 'core:note-add' %}">📝 Note a question for the paediatrician</a></div>
+  </div></section>
+
+  <section class="card" id="genitori"><div class="card-body">
+    <h2>💜 For you, the parents</h2>
+    <ul>
+      <li>Sleep when the baby sleeps, at least once a day. Eat and drink regularly, especially if you breastfeed.</li>
+      <li><b>Accept help</b>: meals, shopping, laundry. Limit visits if you are tired.</li>
+      <li>Share the tasks: a partner can also change, rock, bathe, give the bottle or bring the baby to the breast at night.</li>
+      <li>The <b>"baby blues"</b> (mood swings, crying, anxiety) are common in the first days and pass within about 2 weeks.</li>
+      <li>If sadness, anxiety or lack of interest last more than 2 weeks, or are very strong, it can be <b>postnatal depression</b>: it is common, it can be treated, and it affects fathers too. Talk to your doctor, the midwife or the family health centre.</li>
+      <li>After the birth there is a check-up for the mother (usually around 40 days).</li>
+    </ul>
+    <div class="alert alert-danger mb-0">If you have thoughts of harming yourself or the baby, <b>ask for help at once</b>: call 112 or go to the emergency department. You are not alone and it is not your fault.</div>
+  </div></section>
+
+  <p class="text-body-secondary small">Sources: public recommendations of the WHO, the Italian Ministry of Health and the Italian Society of Paediatrics. This guide is for information and does not replace the advice of the paediatrician or the midwife.</p>
+</div>
+{% endblock %}
+{% block javascript %}
+<script>
+(function () {
+  var input = document.getElementById('guida-search');
+  var sections = document.querySelectorAll('#guida section.card');
+  var empty = document.getElementById('guida-empty');
+  function norm(s) { return s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, ''); }
+  input.addEventListener('input', function () {
+    var words = norm(input.value).split(/\s+/).filter(Boolean);
+    var shown = 0;
+    sections.forEach(function (s) {
+      var text = norm(s.textContent);
+      var ok = words.every(function (w) { return text.indexOf(w) !== -1; });
+      s.style.display = ok ? '' : 'none';
+      if (ok) shown++;
+    });
+    empty.style.display = shown ? 'none' : 'block';
+  });
+})();
+</script>
+{% endblock %}

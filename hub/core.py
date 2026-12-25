@@ -74,6 +74,7 @@ CREATE TABLE IF NOT EXISTS users (
     verified_at TEXT,
     last_login_at TEXT,
     last_app TEXT,
+    lang TEXT NOT NULL DEFAULT '',
     created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 CREATE TABLE IF NOT EXISTS apps (
@@ -161,12 +162,38 @@ def init_db() -> None:
             conn.execute("UPDATE apps SET section = 'other' WHERE in_other = 1")
         if "icon_image" not in columns:  # a picture instead of the emoji (Admin → Apps & bots)
             conn.execute("ALTER TABLE apps ADD COLUMN icon_image TEXT NOT NULL DEFAULT ''")
+        if "lang" not in {r["name"] for r in conn.execute("PRAGMA table_info(users)")}:  # each person's language
+            conn.execute("ALTER TABLE users ADD COLUMN lang TEXT NOT NULL DEFAULT ''")
         for key, moves in LAYOUT_CHANGES:  # each applied once: afterwards the Admin decides
             if get_setting(conn, key):
                 continue
             set_setting(conn, key, "1")
             for slug, section in moves.items():
                 conn.execute("UPDATE apps SET section = ?, in_other = ? WHERE slug = ?", (section, int(bool(section)), slug))
+
+
+# ------------------------------------------------------------------ each person's language (hub and apps)
+
+def _admin_row(conn):
+    """The Admin's own row among the people, if the Admin linked a Telegram ID that is also a person."""
+    tid = get_setting(conn, "admin_telegram_id")
+    return conn.execute("SELECT id, lang FROM users WHERE telegram_id = ?", (int(tid),)).fetchone() if tid.isdigit() else None
+
+
+def admin_language(conn) -> str:
+    row = _admin_row(conn)
+    return row["lang"] if row else get_setting(conn, "admin_lang")
+
+
+def set_language(conn, uid: int | None, code: str) -> None:
+    """uid None: the Admin. code "" = follow the browser."""
+    if uid is None:
+        row = _admin_row(conn)
+        if not row:
+            set_setting(conn, "admin_lang", code)
+            return
+        uid = row["id"]
+    conn.execute("UPDATE users SET lang = ? WHERE id = ?", (code, uid))
 
 
 # ------------------------------------------------------------------ app pictures (instead of the emoji)

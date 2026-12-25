@@ -78,9 +78,10 @@
 <div class="toast" id="toast" hidden></div>
 <script>
 "use strict";
-const IT = (navigator.language || "it").toLowerCase().startsWith("it");
-if (!IT) document.documentElement.lang = "en";
-const T = IT ? {
+// the person's language chosen in the hub (it writes data-hub-lang), else the browser's
+const LANG = (l => l.startsWith("it") ? "it" : l.startsWith("es") ? "es" : "en")((document.documentElement.dataset.hubLang || navigator.language || "it").toLowerCase());
+document.documentElement.lang = LANG;
+const T_IT = {
   app: "Caccia all'offerta", list: "🏷️ Prodotti", settings: "⚙️ Impostazioni", add: "＋ Prodotto",
   introImport: "Apri un prodotto, copia la richiesta per un'altra sessione Claude e importa qui il file JSON che produce: il Raspberry controlla prezzi e link e segna le novità.",
   intro: h => `Ogni mattina alle ${h} gli agenti cercano offerte per i prodotti attivi: negozi online che consegnano in Svizzera e negozi a Ginevra. Disattiva un prodotto quando non ti serve più.`,
@@ -116,7 +117,8 @@ const T = IT ? {
   errors: { product_required: "Scrivi cosa cerchi.", price_required: "Indica un prezzo massimo.", bad_site: "Un sito non è un indirizzo web valido.", bad_min_price: "Il prezzo minimo deve essere sotto il massimo.", admin_only: "Solo l'Admin può farlo.", agents_required: "Scegli almeno un agente.",
     busy: "C'è già una ricerca in corso.", admin_only: "Solo l'Admin.", bad_model: "Nome del modello non valido.", bad_time: "Ora non valida (HH:MM).",
     not_json: "Il file non contiene JSON valido.", no_offers: "Nel JSON manca la lista \"offers\".", bad_key: "Chiave non valida.", no_key: "Incolla prima la chiave.", no_telegram: "Nessun bot Telegram configurato.", not_found: "Non trovato.", network: "Il Raspberry non risponde.", other: "Errore" },
-} : {
+};
+const T_EN = {
   app: "Offer Scout", list: "🏷️ Products", settings: "⚙️ Settings", add: "＋ Product",
   introImport: "Open a product, copy the request for another Claude session and import here the JSON file it makes: the Raspberry checks prices and links and marks what is new.",
   intro: h => `Every morning at ${h} the agents look for offers on the active products: online shops that deliver to Switzerland and shops in Geneva. Switch a product off when you no longer need it.`,
@@ -153,12 +155,51 @@ const T = IT ? {
     busy: "A search is already running.", admin_only: "Admin only.", bad_model: "Not a valid model name.", bad_time: "Not a valid time (HH:MM).",
     not_json: "The file is not valid JSON.", no_offers: "The JSON has no \"offers\" list.", bad_key: "Not a valid key.", no_key: "Paste the key first.", no_telegram: "No Telegram bot set up.", not_found: "Not found.", network: "The Raspberry does not answer.", other: "Error" },
 };
+const T_ES = {
+  app: "Cazaofertas", list: "🏷️ Productos", settings: "⚙️ Ajustes", add: "＋ Producto",
+  introImport: "Abre un producto, copia la solicitud para otra sesión de Claude e importa aquí el archivo JSON que genera: la Raspberry comprueba precios y enlaces y marca las novedades.",
+  intro: h => `Cada mañana a las ${h} los agentes buscan ofertas para los productos activos: tiendas en línea que entregan en Suiza y tiendas en Ginebra. Desactiva un producto cuando ya no lo necesites.`,
+  max: "máx.", active: "Activo", paused: "En pausa", offers: n => n === 1 ? "1 oferta" : `${n} ofertas`, best: "mejor",
+  never: "Nunca buscado", lastRun: "Última búsqueda", noOffers: "Ninguna oferta por debajo del precio máximo.",
+  runNow: "🔎 Buscar ahora", running: a => `Búsqueda en curso${a ? " · " + a : ""}… (unos minutos)`, busy: "Ya hay una búsqueda en curso.",
+  started: "Búsqueda iniciada", edit: "✏️ Editar", del: "🗑 Eliminar", delAsk: p => `¿Eliminar «${p}» con sus ofertas?`,
+  back: "← Atrás", current: "Ofertas de hoy", older: "Vistas en días anteriores (ya no encontradas)",
+  summary: "Qué dicen los agentes", history: "Búsquedas", hidden: "Ocultas", hide: "Ocultar", unhide: "Mostrar",
+  newB: "nueva", drop: "rebaja", rise: "subida", was: "antes", changes: "Precios respecto a la vez anterior", noChange: n => n === 1 ? "1 oferta al mismo precio." : `${n} ofertas al mismo precio.`, nothingChanged: "Ningún precio ha cambiado.", lowest: "mínimo visto", verified: { found: "✓ precio en la página", not_found: "precio no confirmado", unreachable: "página no abierta", none: "" },
+  online: "🛒 en línea", store: "📍 tienda", since: d => `desde el ${d}`, seen: d => `vista el ${d}`, open: "Abrir ↗",
+  status: { ok: "ok", partial: "en parte", error: "error", running: "en curso", no_key: "falta la clave" },
+  cost: "coste", month: "este mes", searches: "búsquedas web", free: "gratis",
+  form: "Producto", product: "Qué buscas", productPh: "p. ej. Lavadora de carga superior", details: "Requisitos y detalles",
+  detailsPh: "Tipo, medidas, marca, capacidad, color, nuevo o usado…", maxPrice: "Precio máximo (CHF)", minPrice: "Precio mínimo (CHF)", sites: "Sitios que se comprueban siempre (uno por línea)", sitesNote: "Para cada producto: en la solicitud que se copia y en los agentes en línea y de promociones.", exBrands: "Marcas excluidas (separadas por comas)", exBrandsPh: "p. ej. Candy, Beko", pricesAdmin: "El Admin decide los precios mínimo y máximo.", without: "sin",
+  agents: "Agentes", notify: "Mensaje de Telegram", notifyOpts: { news: "Solo si hay algo nuevo o una rebaja", always: "Cada mañana", never: "Nunca" },
+  enabled: "Buscar cada mañana", save: "Guardar", cancel: "Cancelar", saved: "Guardado",
+  noKey: "Falta la clave API: el Admin la introduce en ⚙️ Ajustes. Hasta entonces no hay búsquedas.",
+  noKeyUser: "Falta la clave API: pide al Admin que la introduzca.",
+  sTitle: "Ajustes", adminOnly: "Solo el Admin puede cambiar los ajustes.", provider: "Inteligencia artificial de los agentes",
+  providers: { none: "Ninguna: importo yo los resultados (archivo JSON)", claude: "Claude (Anthropic) con búsqueda web · de pago", gemini: "Gemini (Google) con Google Search · plan gratuito" },
+  claudeKey: "Clave API de Anthropic", geminiKey: "Clave API de Gemini (aistudio.google.com/apikey)", keyPh: s => s ? `guardada (${s}): deja vacío para conservarla` : "pega la clave",
+  clear: "Borrar la clave guardada", claudeModel: "Modelo de Claude", geminiModel: "Modelo de Gemini", effort: "Esfuerzo de los agentes (Claude)",
+  efforts: { low: "bajo (más barato)", medium: "medio", high: "alto (más preciso, más caro)" }, runTime: "Hora de la búsqueda (Ginebra)",
+  lang: "Idioma de los resúmenes", telegram: "Telegram", tgOk: "Bot configurado.", tgNo: "Ningún bot: el Admin lo configura en el hub, Admin → Aplicaciones → Offer Scout → Bot de Telegram (sirve el mismo bot del hub).",
+  imp: "📥 Importar resultados", impHelp: "1. Copia la solicitud y pégala en otra sesión de Claude (con búsqueda web). 2. Guarda un archivo .json. 3. Cárgalo aquí, o pega el texto.",
+  copyPrompt: "📋 Copiar la solicitud", copied: "Solicitud copiada", template: "Plantilla JSON", pickFile: "📄 Elegir el archivo .json", pasteHere: "…o pega aquí el JSON",
+  doImport: "Importar", imported: (k, n) => `Importadas ${k} ofertas de ${n}: compruebo los enlaces…`, nothingToImport: "Elige un archivo o pega el JSON.",
+  test: "Probar la clave", testOk: m => `Clave válida, modelo ${m} disponible.`,
+  testOther: (m, s) => s ? `Clave válida, pero ${m} no existe: uso ${s} (pulsa Guardar).` : `Clave válida, pero ${m} no existe y no encuentro un modelo Flash.`,
+  geminiNote: "Gratis dentro de los límites diarios de Google. Si el modelo elegido desaparece, la app pasa sola al Flash más reciente.",
+  tgTest: "Envíame un mensaje de prueba", tgSent: "Mensaje enviado", costNote: "Claude: unos 4 $ por millón de tokens de entrada, 20 $ de salida (Opus 5.6) más 10 $ por cada 1000 búsquedas web. El coste de cada búsqueda se muestra en el historial.",
+  errors: { product_required: "Escribe qué buscas.", price_required: "Indica un precio máximo.", bad_site: "Un sitio no es una dirección web válida.", bad_min_price: "El precio mínimo debe ser menor que el máximo.", admin_only: "Solo el Admin puede hacerlo.", agents_required: "Elige al menos un agente.",
+    busy: "Ya hay una búsqueda en curso.", bad_model: "Nombre de modelo no válido.", bad_time: "Hora no válida (HH:MM).",
+    not_json: "El archivo no contiene JSON válido.", no_offers: "Falta la lista \"offers\" en el JSON.", bad_key: "Clave no válida.", no_key: "Pega primero la clave.", no_telegram: "Ningún bot de Telegram configurado.", not_found: "No encontrado.", network: "La Raspberry no responde.", other: "Error" },
+};
+const LOC = { it: "it-CH", en: "en-GB", es: "es-ES" }[LANG];
+const T = { it: T_IT, en: T_EN, es: T_ES }[LANG];
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const chf = n => n == null ? "" : `${Number(n).toLocaleString("de-CH", { minimumFractionDigits: n % 1 ? 2 : 0, maximumFractionDigits: 2 })} CHF`;
-const when = iso => iso ? new Date(iso).toLocaleString(IT ? "it-CH" : "en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "";
-const dayOf = d => d ? new Date(d + "T12:00").toLocaleDateString(IT ? "it-CH" : "en-GB", { day: "numeric", month: "short" }) : "";
-const agentName = k => S.agents[k] ? `${S.agents[k].icon} ${IT ? S.agents[k].it : S.agents[k].en}` : k;
+const when = iso => iso ? new Date(iso).toLocaleString(LOC, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "";
+const dayOf = d => d ? new Date(d + "T12:00").toLocaleDateString(LOC, { day: "numeric", month: "short" }) : "";
+const agentName = k => S.agents[k] ? `${S.agents[k].icon} ${S.agents[k][LANG]}` : k;
 const S = { agents: {}, watches: [], settings: {}, me: {}, running: null };
 let poll = null;
 
@@ -175,7 +216,7 @@ const fail = e => toast(e.message || String(e), 4000);
 async function loadState() { Object.assign(S, await api("GET", "/api/state")); }
 function runBox(r) {
   if (!r) return "";
-  const a = r.agent === "verify" ? (IT ? "controllo i link" : "checking links") : r.agent ? agentName(r.agent) : "";
+  const a = r.agent === "verify" ? { it: "controllo i link", en: "checking links", es: "compruebo los enlaces" }[LANG] : r.agent ? agentName(r.agent) : "";
   return `<div class="running"><span class="spin"></span>${esc(T.running(a))}</div>`;
 }
 function costText(run) {
@@ -376,7 +417,7 @@ function showSettings() {
         ${a ? `<div class="row"><button class="btn" id="sTest">${T.test}</button><span class="small" id="sTestOut"></span></div>` : ""}
         <p class="small muted">${T.geminiNote}</p></div>
       <label class="field"><span>${T.runTime}</span><input id="sTime" type="time" value="${esc(s.run_time)}" ${dis}></label>
-      <label class="field"><span>${T.lang}</span><select id="sLang" ${dis}>${[["it", "Italiano"], ["en", "English"], ["fr", "Français"], ["de", "Deutsch"]].map(([k, l]) =>
+      <label class="field"><span>${T.lang}</span><select id="sLang" ${dis}>${[["it", "Italiano"], ["en", "English"], ["es", "Español"], ["fr", "Français"], ["de", "Deutsch"]].map(([k, l]) =>
         `<option value="${k}" ${s.lang === k ? "selected" : ""}>${l}</option>`).join("")}</select></label>
       <label class="field"><span>${T.sites}</span><textarea id="sSites" rows="4" ${dis} placeholder="galaxus.ch">${esc(s.always_sites)}</textarea></label>
       <p class="small muted" style="margin-top:0">${T.sitesNote}</p>

@@ -28,7 +28,7 @@ A private baby tracker for a Raspberry Pi 5: a **web app** plus the Telegram bot
 Milestones sit in the **Progresses** group; Photos, Docs, Knowledge and Videos in the **Multimedia**
 group. Home shows tiles, two per row on a phone; tap anywhere on a tile to open that page. The less-used pages
 (Milestones, Photos, Videos, Knowledge) are grouped in the **More** card at the bottom of Home. The website can be shown in **English, Italian or
-Spanish** (Settings → Language, for everyone); the Telegram bot always answers in English.
+Spanish** (the language each person chose in the hub; for the others Settings → Language); the Telegram bot always answers in English.
 
 Telegram reminders: appointments and deadlines, vaccination visits 14 days ahead, daily medicines, an optional feed reminder,
 low stock, plus a morning summary at 08:00. **Parents** get everything. **Family** chats (approved as "family" in Settings) only

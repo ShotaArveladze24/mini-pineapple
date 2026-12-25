@@ -6,7 +6,7 @@ from pathlib import Path
 from babybuddy.settings.base import *  # noqa: F401,F403
 from babybuddy.settings.base import MIDDLEWARE, TEMPLATES
 
-# New people start in Italian (each person can change it in their Baby Buddy settings)
+# New people start in Italian, or in the language they chose in the hub (hub.py)
 LANGUAGE_CODE = "it"
 
 MIDDLEWARE = ["pineapple.hub.HubGateMiddleware"] + list(MIDDLEWARE)

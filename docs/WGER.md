@@ -11,7 +11,7 @@ What the coach adds to wger (menu **Coach**):
 | **Create my plan** | Level (beginner / intermediate), goal (build muscle, get stronger, get fit), where you train (no equipment, dumbbells at home, gym), 2–5 days a week, 4–12 weeks. Creates a normal wger routine (sets, reps, rest, RiR) from 50 curated exercises, with a page showing form cues and a video for each exercise. |
 | **Exercise videos** | 100 curated YouTube videos (an English and an Italian one for each of the 50 exercises). Anybody can add videos to any of wger's ~1,000 exercises, by YouTube search or by pasting a link. wger's own exercise pages get a "▶ YouTube videos" button. |
 | **My playlists** | Personal YouTube playlists, played on the page or opened on YouTube. "Make a playlist with all the videos" turns a plan into a playlist. |
-| **Italian** | wger is translated into Italian; the coach too, with Italian exercise names and cues. The language follows the browser (or wger's language menu). |
+| **Italian and Spanish** | wger is translated into both; the coach too, with exercise names and cues in both. Pages open in the language chosen in the hub (at the bottom of the apps page); without a choice they follow the browser or wger's language menu. |
 
 Everything else is wger: training calendar, workout logs, gym mode, body weight, measurements, nutrition plans.
 

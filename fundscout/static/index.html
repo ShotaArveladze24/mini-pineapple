@@ -66,9 +66,10 @@
 <div class="toast" id="toast" hidden></div>
 <script>
 "use strict";
-const IT = (navigator.language || "it").toLowerCase().startsWith("it");
-if (!IT) document.documentElement.lang = "en";
-const T = IT ? {
+// the person's language chosen in the hub (it writes data-hub-lang), else the browser's
+const LANG = (l => l.startsWith("it") ? "it" : l.startsWith("es") ? "es" : "en")((document.documentElement.dataset.hubLang || navigator.language || "it").toLowerCase());
+document.documentElement.lang = LANG;
+const T_IT = {
   app: "Caccia ai fondi", calls: "📋 Bandi", favs: "⭐ Preferiti", imp: "📥 Importa",
   intro: (lo, hi) => `Bandi e fondi a cui le agenzie ONU possono candidarsi, da ${lo} a ${hi}. Li trova un'altra sessione Claude con la ricerca web: copia la richiesta in 📥 Importa e carica qui il file JSON che produce.`,
   search: "Cerca: titolo, finanziatore, paese, parola…", allTopics: "Tutti i temi", onlyOpen: "Solo aperti", showHidden: "Mostra nascosti",
@@ -97,7 +98,8 @@ const T = IT ? {
     bad_email: "Indirizzo e-mail non valido (massimo 5).", no_smtp: "Invio e-mail non configurato.", smtp_auth: "Il server di posta ha rifiutato utente o password.", smtp_failed: "Invio non riuscito: controlla server e porta.",
     no_favorites: "Nessun preferito da inviare.", bad_smtp: "Server o porta non validi.", admin_only: "Solo l'Admin può farlo.", too_big: "File troppo grande (max 3 MB).", busy: "Un invio è già in corso.", no_user: "Apri l'app dal hub per usare i preferiti.",
     not_found: "Non trovato.", network: "Il Raspberry non risponde.", other: "Errore" },
-} : {
+};
+const T_EN = {
   app: "Funding Scout", calls: "📋 Calls", favs: "⭐ Favourites", imp: "📥 Import",
   intro: (lo, hi) => `Calls and funds that UN agencies can apply to, from ${lo} to ${hi}. Another Claude session finds them with web search: copy the request in 📥 Import and upload here the JSON file it makes.`,
   search: "Search: title, funder, country, word…", allTopics: "All topics", onlyOpen: "Open only", showHidden: "Show hidden",
@@ -127,13 +129,45 @@ const T = IT ? {
     no_favorites: "No favourites to send.", bad_smtp: "Invalid server or port.", admin_only: "Only the Admin can do this.", too_big: "File too big (3 MB max).", busy: "A mail is already being sent.", no_user: "Open the app from the hub to use favourites.",
     not_found: "Not found.", network: "The Raspberry does not answer.", other: "Error" },
 };
+const T_ES = {
+  app: "Cazafondos", calls: "📋 Convocatorias", favs: "⭐ Favoritas", imp: "📥 Importar",
+  intro: (lo, hi) => `Convocatorias y fondos a los que pueden presentarse las agencias de la ONU, de ${lo} a ${hi}. Las encuentra otra sesión de Claude con búsqueda web: copia la solicitud en 📥 Importar y carga aquí el archivo JSON que genera.`,
+  search: "Buscar: título, financiador, país, palabra…", allTopics: "Todos los temas", onlyOpen: "Solo abiertas", showHidden: "Mostrar ocultas",
+  sort: { deadline: "Fecha límite", amount: "Importe", newest: "Más recientes" },
+  count: n => n === 1 ? "1 convocatoria" : `${n} convocatorias`, none: "Ninguna convocatoria: importa un archivo JSON en 📥 Importar.", noneFilter: "Ninguna convocatoria con estos filtros.",
+  apply: "Presentarse ↗", info: "Info ↗", based: "con sede en", deadline: "Fecha límite", rolling: "sin fecha límite fija", daysLeft: n => n === 0 ? "hoy" : n === 1 ? "mañana" : `en ${n} días`, expired: "vencida",
+  noAmount: "importe no indicado", upTo: "hasta", from: "desde", elig: { eligible: "ONU admitida", likely: "ONU probablemente admitida", unclear: "admisibilidad de la ONU por comprobar" },
+  newB: "nueva", changed: "actualizada", was: "antes", details: "Detalles", eligibility: "Quién puede presentarse", regions: "Países y regiones", notes: "Notas",
+  hide: "Ocultar", unhide: "Mostrar", ftype: { foundation: "fundación", government: "gobierno", multilateral: "multilateral", development_bank: "banco de desarrollo", eu: "UE", private_company: "empresa", philanthropy: "filantropía", ngo: "ONG", other: "otro" },
+  favTitle: n => `⭐ Mis favoritas (${n})`, favNone: "Ninguna favorita: toca ☆ en una convocatoria para añadirla.", note: "Nota personal", noteSaved: "Nota guardada",
+  exportT: "Exportar las favoritas", mailTo: "Direcciones de correo (hasta 5, separadas por comas)", send: "✉️ Enviar por correo", sent: n => n === 1 ? "1 convocatoria enviada por correo." : `${n} convocatorias enviadas por correo.`,
+  mailApp: "✉️ Escribir con mi app de correo", csv: "⬇️ CSV (Excel)", json: "⬇️ JSON", noSmtp: "El envío directo no está configurado (lo hace el Admin en ⚙️). Puedes usar tu app de correo: el texto está listo; adjunta el CSV si la lista es larga.",
+  mailCut: "Texto acortado: adjunta el CSV para la lista completa.",
+  impT: "Nueva búsqueda", step1: "1. Copia la solicitud y pégala en otra sesión de Claude (con búsqueda web activada).", copy: "📋 Copiar la solicitud", copied: "Solicitud copiada",
+  step2: "2. Guarda un archivo .json con esta estructura:", template: "Plantilla JSON ↗", schema: "Esquema ↗", promptGh: "Solicitud en GitHub ↗",
+  step3: "3. Carga aquí uno o varios archivos .json (o pega el texto).", pick: "📄 Elegir los archivos .json", paste: "…o pega aquí el JSON", doImport: "Importar", nothing: "Elige un archivo o pega el JSON.",
+  showPrompt: "Ver la solicitud", importedT: (f, r) => `${f}: ${r.kept} convocatorias de ${r.count} (${r.new} nuevas, ${r.updated} actualizadas)`,
+  history: "Archivos importados", undo: "Deshacer", undoAsk: "¿Quitar las convocatorias que llegaron con este archivo (y sus favoritas)?", removed: n => n === 1 ? "1 convocatoria quitada" : `${n} convocatorias quitadas`,
+  sTitle: "Criterios de búsqueda", adminOnly: "Solo el Admin puede cambiar los criterios.", topics: "Temas (uno por línea)", keywords: "Palabras clave adicionales (una por línea)",
+  excluded: "Excluir convocatorias sobre (una por línea)", minUsd: "Importe mínimo (USD)", maxUsd: "Importe máximo (USD)", lang: "Idioma del resumen",
+  critNote: "Valen para la próxima solicitud copiada y para los archivos importados desde ahora: las convocatorias fuera de presupuesto, vencidas o excluidas se descartan.",
+  mailT: "Envío de correo (SMTP)", mailNote: "Para enviar las favoritas desde la Raspberry. P. ej. Outlook: smtp-mail.outlook.com, puerto 587, STARTTLS; Gmail: smtp.gmail.com, 587, con una contraseña de aplicación.",
+  host: "Servidor SMTP", port: "Puerto", security: "Seguridad", user: "Usuario", pw: "Contraseña", pwKeep: s => `guardada (${s}): deja vacío para conservarla`, pwClear: "Borrar la contraseña",
+  from: "Remitente (dirección)", test: "Prueba: enviar un correo a", testOk: "Correo de prueba enviado", save: "Guardar", saved: "Guardado",
+  errors: { not_json: "El archivo no contiene JSON válido.", no_calls: "Falta la lista \"opportunities\" en el JSON.", bad_budget: "El mínimo debe ser menor que el máximo.", topics_required: "Indica al menos un tema.",
+    bad_email: "Dirección de correo no válida (máximo 5).", no_smtp: "El envío de correo no está configurado.", smtp_auth: "El servidor de correo rechazó el usuario o la contraseña.", smtp_failed: "No se pudo enviar: comprueba servidor y puerto.",
+    no_favorites: "Ninguna favorita para enviar.", bad_smtp: "Servidor o puerto no válidos.", admin_only: "Solo el Admin puede hacerlo.", too_big: "Archivo demasiado grande (máx. 3 MB).", busy: "Ya hay un envío en curso.", no_user: "Abre la app desde el hub para usar las favoritas.",
+    not_found: "No encontrado.", network: "La Raspberry no responde.", other: "Error" },
+};
+const LOC = { it: "it-CH", en: "en-GB", es: "es-ES" }[LANG];
+const T = { it: T_IT, en: T_EN, es: T_ES }[LANG];
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const S = { me: {}, settings: {}, criteria: {}, imports: [], urls: {}, calls: [] };
 const F = { q: "", topic: "", open: true, hidden: false, sort: "deadline" };
 const usd = n => n >= 1e6 ? `${+(n / 1e6).toFixed(2)}M USD` : n >= 1e3 ? `${+(n / 1e3).toFixed(1)}k USD` : `${n} USD`;
 const fold = s => String(s || "").normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
-const fmtDate = d => new Date(d + "T12:00").toLocaleDateString(IT ? "it-CH" : "en-GB", { day: "numeric", month: "short", year: "numeric" });
+const fmtDate = d => new Date(d + "T12:00").toLocaleDateString(LOC, { day: "numeric", month: "short", year: "numeric" });
 const days = d => Math.round((new Date(d + "T12:00") - new Date(S.today + "T12:00")) / 864e5);
 
 async function api(method, path, body) {
@@ -272,7 +306,7 @@ function showImport() {
       <label class="field"><textarea id="txt" rows="4" placeholder="${esc(T.paste)}"></textarea></label>
       <div class="row end"><button class="btn primary" id="go">${T.doImport}</button></div><div id="res" class="small"></div></div>
     ${S.imports.length ? `<div class="card"><h3>${T.history}</h3><table class="list">${S.imports.map(i => `<tr>
-      <td>${esc(new Date(i.at).toLocaleString(IT ? "it-CH" : "en-GB", { dateStyle: "short", timeStyle: "short" }))}<br><span class="muted">${esc(i.user_name || "")}</span></td>
+      <td>${esc(new Date(i.at).toLocaleString(LOC, { dateStyle: "short", timeStyle: "short" }))}<br><span class="muted">${esc(i.user_name || "")}</span></td>
       <td><b>${esc(i.filename || "—")}</b> ${esc(i.generated_by || "")}<br>${T.importedT("", i).slice(2)}
         ${i.summary ? `<div class="muted" style="white-space:pre-wrap;margin-top:.2rem">${esc(i.summary)}</div>` : ""}
         ${i.notes ? `<div class="muted" style="white-space:pre-wrap">${esc(i.notes)}</div>` : ""}</td>

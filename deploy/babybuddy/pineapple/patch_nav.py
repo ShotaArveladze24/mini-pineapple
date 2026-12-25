@@ -18,7 +18,7 @@ if "pineapple-guide" not in html:
 """
     assert html.count(desktop_anchor) == 1 and html.count(phone_anchor) == 1, "Baby Buddy's menu changed: update patch_nav.py"
     html = html.replace(desktop_anchor, desktop_anchor + """                    <li class="nav-item{% if request.path == '/guida/' %} active{% endif %}">
-                        <a class="nav-link" href="{% url 'pineapple-guide' %}">📖 Guida</a>
+                        <a class="nav-link" href="{% url 'pineapple-guide' %}">📖 {% get_current_language as PINEAPPLE_LANG %}{% if PINEAPPLE_LANG == 'es' %}Guía{% elif PINEAPPLE_LANG|slice:':2' == 'en' %}Guide{% else %}Guida{% endif %}</a>
                     </li>
 """)
     html = html.replace(phone_anchor, phone_anchor + """                <div>

@@ -6,13 +6,13 @@ for newborns, made for parents and caregivers: record **feedings** (breast left/
 **temperature**, **medicine**, notes and photos. A **timer** runs while you feed or the baby sleeps. The dashboard
 answers the questions of the first weeks: when was the last feed, which side, how long since the last nappy,
 how much sleep today. **Reports** show the baby's rhythm over days and weeks (feeding pattern, sleep pattern,
-growth charts) to share with the paediatrician. The interface is in **Italian** by default (each person can switch
-language under their settings).
+growth charts) to share with the paediatrician. The interface is in **Italian** by default; a language chosen in the hub (at the
+bottom of the apps page: Italian, English or Spanish) becomes the person's Baby Buddy language.
 
 It is on the hub's **main page**, with the floating 🍍 Hub button.
 
 **📖 Guida per neogenitori** (ours, in the menu and as 📖 in the phone's top bar, at `/guida/`): practical advice for the
-first months, in Italian, from the public recommendations of the WHO, the Italian Ministry of Health and the Italian
+first months, in Italian, English and Spanish, from the public recommendations of the WHO, the Italian Ministry of Health and the Italian
 Society of Paediatrics. It covers breastfeeding, bottles, safe sleep, nappies, bath, umbilical cord, crying and colic,
 fever, jaundice, growth, development, car and home safety, paediatrician/vaccines/documents, and the parents
 themselves. A red box at the top says when to call 112 or the paediatrician; every topic says when to call, and has a
@@ -40,7 +40,7 @@ is in `~/Webapp_PNC/babybuddy/config`.
 `pineapple/hub.py` refuses requests without the hub's secret and signs each person in as `hub-<telegram id>`
 (the hub Admin is `hub-admin`). Everybody is a full Baby Buddy user; the hub Admin also sees Baby Buddy's settings
 and users pages. Baby Buddy's default `admin` account has no usable password. `pineapple/settings.py` makes Italian
-the default language.
+the default language; `hub.py` copies the hub's language (`X-Hub-Lang`) into the person's Baby Buddy settings.
 
 ## Useful commands
 

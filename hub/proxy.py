@@ -1,5 +1,6 @@
 """Forwards a request to the app the user is in, telling the app who the user is."""
 
+import re
 from urllib.parse import quote
 
 import httpx
@@ -63,6 +64,32 @@ def _switch_button(app) -> bytes:
     return script.encode()
 
 
+# The person's language, for the apps. Each app gets it three ways, so that ours and other people's apps follow it:
+# the X-Hub-Lang header, the Accept-Language header, and in the pages <html data-hub-lang> plus navigator.language.
+# Someone who never chose one (identity["lang"] == "") leaves the apps to the browser's language and own settings.
+LOCALES = {"en": "en-GB", "it": "it-IT", "es": "es-ES"}
+_HTML_TAG = re.compile(rb"<html\b", re.I)
+_HEAD_TAG = re.compile(rb"<head\b[^>]*>", re.I)
+
+
+def _speak(html: bytes, lang: str) -> bytes:
+    if lang not in LOCALES:
+        return html
+    script = ("<script>(function(l){if(navigator.language.slice(0,2)===l.slice(0,2))return;try{"
+              "Object.defineProperty(navigator,'language',{get:function(){return l},configurable:true});"
+              "Object.defineProperty(navigator,'languages',{get:function(){return [l,l.slice(0,2)]},configurable:true})"
+              f"}}catch(e){{}}}})('{LOCALES[lang]}')</script>").encode()
+    html = _HEAD_TAG.sub(lambda m: m.group(0) + script, html, count=1)
+    return _HTML_TAG.sub(lambda m: m.group(0) + f' data-hub-lang="{lang}"'.encode(), html, count=1)
+
+
+def _accept_language(lang: str, sent: str) -> str:
+    """The chosen language first (with the browser's own region when it is the same language), then English."""
+    if sent[:2].lower() == lang:
+        return sent
+    return f"{LOCALES[lang]},{lang};q=0.9" + ("" if lang == "en" else ",en;q=0.5")
+
+
 def _is_page_load(request: Request) -> bool:
     """True when the browser is opening a page (not a script fetching something). Browsers that do not send
     Sec-Fetch-Dest count as page loads."""
@@ -76,11 +103,17 @@ async def forward(request: Request, client: httpx.AsyncClient, app, identity: di
     upstream = app["upstream"].rstrip("/")
     url = upstream + request.url.path + (f"?{request.url.query}" if request.url.query else "")
 
+    lang = identity.get("lang") if identity.get("lang") in LOCALES else ""
+    page_load = _is_page_load(request)
     headers = []
     for key, value in request.headers.raw:
         k = key.lower()
         if k in HOP_BY_HOP or k in (b"host", b"content-length", b"accept-encoding") or k.startswith(b"x-hub-") \
                 or k.startswith(b"x-forwarded-"):
+            continue
+        if page_load and k in (b"if-none-match", b"if-modified-since"):
+            continue  # pages are changed below (language, button): the browser's old copy may say something else
+        if lang and k == b"accept-language":
             continue
         if k == b"cookie":
             value = _strip_hub_cookies(value.decode("latin-1")).encode("latin-1")
@@ -100,6 +133,9 @@ async def forward(request: Request, client: httpx.AsyncClient, app, identity: di
         (b"x-hub-name", quote(identity["name"] or "").encode()),
         (b"x-hub-admin", b"1" if identity["admin"] else b"0"),
     ]
+    if lang:
+        headers += [(b"x-hub-lang", lang.encode()),
+                    (b"accept-language", _accept_language(lang, request.headers.get("accept-language", "")).encode("latin-1"))]
 
     body = await request.body()
     req = client.build_request(request.method, url, headers=headers, content=body or None)
@@ -124,7 +160,7 @@ async def forward(request: Request, client: httpx.AsyncClient, app, identity: di
 
     ctype = r.headers.get("content-type", "")
     if ctype.startswith("text/html") and not r.headers.get("content-encoding") and request.method != "HEAD" \
-            and _is_page_load(request):
+            and page_load:
         html = await r.aread()
         await r.aclose()
         snippet = _switch_button(app)
@@ -132,9 +168,9 @@ async def forward(request: Request, client: httpx.AsyncClient, app, identity: di
         # Only full pages get the snippet: an HTML piece a page fetches for itself (e.g. a game's dialog
         # templates) must reach it unchanged.
         if idx >= 0:
-            html = html[:idx] + snippet + html[idx:]
+            html = _speak(html[:idx] + snippet + html[idx:], lang)
         resp = Response(html, status_code=r.status_code)
-        resp.raw_headers = [(k, v) for k, v in out_headers if k != b"content-length"] + [
+        resp.raw_headers = [(k, v) for k, v in out_headers if k not in (b"content-length", b"etag", b"last-modified")] + [
             (b"content-length", str(len(html)).encode())]
         return resp
 

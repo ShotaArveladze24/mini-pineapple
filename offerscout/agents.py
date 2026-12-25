@@ -22,6 +22,7 @@ DELIVERY = f"{DELIVERY_ZIP} Genève, Switzerland"
 AGENTS = {
     "online": {
         "icon": "🛒", "it": "Negozi online (consegna in Svizzera)", "en": "Online shops (delivery to Switzerland)",
+        "es": "Tiendas en línea (entrega en Suiza)",
         "brief": (
             "You are the ONLINE SHOPS agent. Find offers in online shops that deliver to an address in Switzerland. "
             f"The delivery address is in {DELIVERY}: where a shop asks for a postcode, use {DELIVERY_ZIP}, and put the "
@@ -34,6 +35,7 @@ AGENTS = {
     },
     "stores": {
         "icon": "📍", "it": "Negozi fisici a Ginevra", "en": "Physical shops in Geneva",
+        "es": "Tiendas físicas en Ginebra",
         "brief": (
             "You are the GENEVA STORES agent. Find the product in physical shops located in the canton of Geneva, "
             "Switzerland (for example Fust, MediaMarkt, Interdiscount, Conforama, Manor, Melectronics and independent "
@@ -45,6 +47,7 @@ AGENTS = {
     },
     "deals": {
         "icon": "🏷️", "it": "Promozioni e confronto prezzi", "en": "Promotions and price comparison",
+        "es": "Promociones y comparación de precios",
         "brief": (
             "You are the DEALS agent. Look for promotions valid today: Swiss price comparison (toppreise.ch), daily "
             "deals (for example the Galaxus daily deal), discount, clearance, outlet and ex-display offers of Swiss "
@@ -83,7 +86,7 @@ SYSTEM = ("You are a careful shopping research agent for a household in Geneva, 
           "shop pages and report only offers you actually saw. You never invent a shop, a price or a link: when you "
           "cannot confirm a price, you leave the offer out. Prices are in Swiss francs (CHF) including VAT.")
 
-LANGS = {"it": "Italian", "en": "English", "fr": "French", "de": "German"}
+LANGS = {"it": "Italian", "en": "English", "es": "Spanish", "fr": "French", "de": "German"}
 
 # Estimates only (USD per million tokens, input/output); web search costs USD 10 per 1,000 searches.
 CLAUDE_PRICES = {"claude-opus-5-6": (4, 20), "claude-opus-5-5": (4, 20), "claude-sonnet-5-6": (2, 10),

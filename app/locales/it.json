@@ -327,7 +327,7 @@
   "Birth date": "Data di nascita",
   "Sex": "Sesso",
   "Language": "Lingua",
-  "For the whole website and everyone who uses it. The Telegram bot stays in English": "Per tutto il sito e per chiunque lo usi. Il bot Telegram resta in inglese",
+  "For the people who have not chosen a language in the hub (at the bottom of the apps page). The Telegram bot stays in English": "Per chi non ha scelto una lingua nell'hub (in fondo alla pagina delle app). Il bot Telegram resta in inglese",
   "The bot is disabled (no token or TELEGRAM_ENABLED=false in": "Il bot è disattivato (nessun token o TELEGRAM_ENABLED=false in",
   "Bot not connected": "Bot non connesso",
   "parent": "genitore",

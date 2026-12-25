@@ -218,10 +218,69 @@ def test_retire_apps():
     assert all(a[0] != "gameanything" for a in core.LATER_APPS)
 
 
+def test_language():
+    """Chosen once, kept with the person on every device, and told to the app in every way apps understand."""
+    page = b'<!doctype html><html lang="it"><head><title>x</title></head><body>hi</body></html>'
+
+    def html_app(request):
+        upstream_calls.append(request)
+        return httpx.Response(200, headers=[("content-type", "text/html"), ("etag", '"1"')], stream=httpx.ByteStream(page))
+
+    old, main.app.state.http = main.app.state.http, httpx.AsyncClient(transport=httpx.MockTransport(html_app))
+    try:
+        with core.db() as conn:
+            for tid in (701, 702):
+                conn.execute("INSERT INTO users (telegram_id, name, all_apps, active) VALUES (?, 'L', 1, 1)", (tid,))
+        en = NAV | {"Accept-Language": "en-US,en;q=0.9"}
+
+        def person(tid, before=None):
+            c = client()
+            if before:
+                c.get(f"/hub/lang/{before}", headers=en)
+            user_login(c, tid)
+            return c
+
+        def app_page(c, headers=en):
+            c.get("/hub/open/alpha", headers=headers)
+            r = c.get("/", headers=headers)
+            return r, upstream_calls[-1].headers
+
+        a = person(701)
+        r, sent = app_page(a)                                      # nothing chosen: the app is left to the browser
+        assert "x-hub-lang" not in sent and sent["accept-language"] == "en-US,en;q=0.9" and r.content == page
+        a.get("/hub/lang/xx", headers=en)
+        assert 'lang="en"' in a.get("/hub", headers=en).text
+        a.get("/hub/lang/es?next=/hub", headers=en)
+        assert '<html lang="es">' in a.get("/hub", headers=en).text
+        r, sent = app_page(a, en | {"X-Hub-Lang": "it", "If-None-Match": '"1"'})
+        assert sent.get_list("x-hub-lang") == ["es"] and sent.get_list("accept-language") == ["es-ES,es;q=0.9,en;q=0.5"]
+        assert "if-none-match" not in sent and "etag" not in r.headers
+        assert '<html data-hub-lang="es" lang="it"><head><script>' in r.text and "'es-ES'" in r.text
+        assert int(r.headers["content-length"]) == len(r.content)
+        assert app_page(a, en | {"Accept-Language": "es-MX"})[1]["accept-language"] == "es-MX"
+        assert '<html lang="es">' in person(701).get("/hub", headers=en).text       # another device
+        b = person(702)
+        assert '<html lang="en">' in b.get("/hub", headers=en).text                 # somebody else: untouched
+        c = person(702, before="it")                               # chosen on the login page: kept at the login
+        assert '<html lang="it">' in c.get("/hub", headers=en).text and "hub_lang" not in c.cookies
+        assert '<html lang="it">' in b.get("/hub", headers=en).text
+        assert '<html lang="es">' in person(701, before="it").get("/hub", headers=en).text   # an old choice stays
+        a.get("/hub/lang/auto", headers=en)
+        assert '<html lang="en">' in a.get("/hub", headers=en).text
+        adm = client()
+        admin_login(adm)
+        adm.get("/hub/lang/es", headers=en)
+        assert '<html lang="es">' in adm.get("/hub", headers=en).text and app_page(adm)[1]["x-hub-lang"] == "es"
+        adm.get("/hub/lang/auto", headers=en)
+    finally:
+        main.app.state.http = old
+
+
 if __name__ == "__main__":
     test_sessions()
     test_fetch_metadata_and_headers()
     test_private_files()
     test_relocate_moved_apps()
     test_retire_apps()
+    test_language()
     print("ALL OK")
