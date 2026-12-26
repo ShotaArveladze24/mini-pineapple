@@ -109,8 +109,16 @@ around a point rounded to about 100 m.) GPS and compass stop when you leave the 
   every line with its platform and time, the wait at each change, and the arrival time. If the vehicle you are on
   goes on as the next line of the journey, it says **stay on board**.
 - **Options**: up to 4 connections in departure order (5 with nodes or 🤖); 📍 shows the nodes a connection
-  changes at and 🤖 an automatic one. ★ marks the best and *fastest* the shortest trip; tap one
-  for its details.
+  changes at and 🤖 an automatic one. ★ marks the best and *fastest* the shortest trip.
+  **Tap one and it takes the place at the top** (● Chosen option), with all its details and its compass;
+  **↩ Back to the best** returns to the default. A chosen option stays there until it arrives, also after its bus has
+  left and when the page is reopened, so it follows you along the way.
+- **🧭 The compass of the option at the top** (the best or the chosen one) points to the **closest stop and platform
+  of that connection**: its departure, one of its changes, or its arrival; no other stop counts. The distances to all
+  of them are listed under it, and it moves on by itself as you travel. A stop where you stay on board is not a
+  change. The first time tap **🧭 Turn on the compass** (or an option); then it starts by itself. The arrival platform
+  is the one the same line leaves from in the same direction; when that is not known (a terminus, for example) it
+  points to the nearest platform of that stop.
 - **Next buses at each stop** (all but the last): the next 4 departures of the chosen lines that go to the next
   stop, with:
   - line and destination;

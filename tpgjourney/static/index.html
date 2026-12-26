@@ -64,6 +64,7 @@
   .plat { display:inline-grid; place-items:center; min-width:26px; height:22px; padding:0 5px; border-radius:6px; border:1.5px solid currentColor; font-weight:700; font-size:.78rem; }
   .plat.changed { color:var(--late); }
   .best { background:var(--best); border-color:var(--best-line); }
+  #topOption { scroll-margin-top:66px; }
   .best .title { color:var(--best-line); font-weight:800; font-size:.8rem; text-transform:uppercase; letter-spacing:.05em; }
   .big { font-size:1.6rem; font-weight:800; font-variant-numeric:tabular-nums; }
   .steps { margin:8px 0 0; padding:0; list-style:none; }
@@ -101,6 +102,17 @@
   .dial .needle::after { content:""; position:absolute; left:50%; top:calc(13% + 50px); width:6px; height:25%; transform:translateX(-50%); background:var(--accent); border-radius:3px; }
   .dial .center { position:absolute; inset:34% 18% auto; text-align:center; pointer-events:none; }
   .dial .center b { display:block; font-size:2rem; font-variant-numeric:tabular-nums; line-height:1.1; }
+  /* the compass inside the option shown at the top */
+  .oc { margin-top:10px; padding-top:10px; border-top:1px dashed var(--best-line); text-align:center; }
+  .oc .dial { width:min(60vw, 210px); }
+  .oc .far { margin:2px 0; } .oc .far b { font-size:1.7rem; font-variant-numeric:tabular-nums; margin-right:8px; }
+  .oc .dial .needle::before { border-width:14px; border-bottom-width:40px; border-top:0; }
+  .oc .dial .needle::after { top:calc(13% + 38px); }
+  .oc .meta { justify-content:center; }
+  .oc .pts { display:flex; gap:6px; flex-wrap:wrap; justify-content:center; margin-top:8px; }
+  .oc .pt { display:flex; align-items:center; gap:6px; padding:4px 8px; border:1px solid var(--line); border-radius:10px; font-size:.8rem; background:var(--card); }
+  .oc .pt.on { outline:2.5px solid var(--accent); outline-offset:-1px; }
+  .opt.on { background:var(--best); margin:0 -8px; padding-left:8px; padding-right:8px; border-radius:8px; }
   .cp-name { text-align:center; font-weight:750; font-size:1.1rem; }
   .near { display:grid; grid-template-columns:28px 1fr auto; gap:8px; align-items:center; padding:9px 0; border-top:1px solid var(--line); cursor:pointer; }
   .near:first-child { border-top:0; }
@@ -282,6 +294,9 @@ const T_IT = {
   save: "Salva", cancel: "Annulla", reverse: "⇄ Percorso di ritorno", del: "🗑 Elimina", delAsk: "Eliminare questo percorso?",
   newTitle: "Nuovo percorso", editTitle: "Modifica percorso", search: "Cerca fermata…", lines: "Linee verso {next} (nessuna scelta = tutte):",
   noLines: "Nessuna linea va da qui a {next} nei prossimi 100 minuti.", pickStops: "Scegli le fermate dall'elenco.",
+  chosen: "● Opzione scelta", toBest: "↩ Torna alla migliore", onWay: "in viaggio", arriveIn: "arrivo tra {n} min", pickHint: "Tocca un'opzione per vederla in alto, con la bussola.",
+  missed: "⚠️ cambio a {stop}: il prossimo mezzo parte prima del tuo arrivo", ocOn: "🧭 Attiva la bussola", ocDep: "partenza", ocChange: "cambio", ocArr: "arrivo",
+  ocWhy: "🎯 Il punto più vicino di questo percorso", ocNorth: "La freccia parte dal nord (N in alto).", ocNear: "quai più vicino",
   best: "★ Opzione migliore", leave: "Esci alle {t}", walkTo: "{n} min a piedi", arrive: "arrivo", min: "min", inMin: "tra {n} min", now: "ora",
   change: "cambio a {stop}: {n} min di attesa", stay: "resta a bordo a {stop}", options: "Opzioni", fastest: "più veloce",
   depsAt: "Prossimi bus a {stop}", towards: "verso {stop}", platform: "Quai", arrAt: "{stop} {t}", tooSoon: "🚶 troppo presto",
@@ -331,6 +346,9 @@ const T_EN = {
   save: "Save", cancel: "Cancel", reverse: "⇄ Return journey", del: "🗑 Delete", delAsk: "Delete this journey?",
   newTitle: "New journey", editTitle: "Edit journey", search: "Search a stop…", lines: "Lines towards {next} (none chosen = all):",
   noLines: "No line goes from here to {next} in the next 100 minutes.", pickStops: "Pick the stops from the list.",
+  chosen: "● Chosen option", toBest: "↩ Back to the best", onWay: "on the way", arriveIn: "arrives in {n} min", pickHint: "Tap an option to see it at the top, with the compass.",
+  missed: "⚠️ change at {stop}: the next one leaves before you arrive", ocOn: "🧭 Turn on the compass", ocDep: "departure", ocChange: "change", ocArr: "arrival",
+  ocWhy: "🎯 The closest point of this journey", ocNorth: "The arrow starts from north (N at the top).", ocNear: "nearest platform",
   best: "★ Best option", leave: "Leave at {t}", walkTo: "{n} min walk", arrive: "arrive", min: "min", inMin: "in {n} min", now: "now",
   change: "change at {stop}: {n} min wait", stay: "stay on board at {stop}", options: "Options", fastest: "fastest",
   depsAt: "Next buses at {stop}", towards: "towards {stop}", platform: "Platform", arrAt: "{stop} {t}", tooSoon: "🚶 too soon",
@@ -380,6 +398,9 @@ const T_ES = {
   save: "Guardar", cancel: "Cancelar", reverse: "⇄ Trayecto de vuelta", del: "🗑 Eliminar", delAsk: "¿Eliminar este trayecto?",
   newTitle: "Nuevo trayecto", editTitle: "Editar trayecto", search: "Buscar parada…", lines: "Líneas hacia {next} (ninguna elegida = todas):",
   noLines: "Ninguna línea va de aquí a {next} en los próximos 100 minutos.", pickStops: "Elige las paradas de la lista.",
+  chosen: "● Opción elegida", toBest: "↩ Volver a la mejor", onWay: "en camino", arriveIn: "llegada en {n} min", pickHint: "Toca una opción para verla arriba, con la brújula.",
+  missed: "⚠️ transbordo en {stop}: el siguiente sale antes de que llegues", ocOn: "🧭 Activar la brújula", ocDep: "salida", ocChange: "transbordo", ocArr: "llegada",
+  ocWhy: "🎯 El punto más cercano de este trayecto", ocNorth: "La flecha parte del norte (N arriba).", ocNear: "andén más cercano",
   best: "★ Mejor opción", leave: "Sal a las {t}", walkTo: "{n} min a pie", arrive: "llegada", min: "min", inMin: "en {n} min", now: "ahora",
   change: "transbordo en {stop}: {n} min de espera", stay: "quédate a bordo en {stop}", options: "Opciones", fastest: "más rápido",
   depsAt: "Próximos buses en {stop}", towards: "hacia {stop}", platform: "Andén", arrAt: "{stop} {t}", tooSoon: "🚶 demasiado pronto",
@@ -533,7 +554,7 @@ function stepsList(opt, stops) {
   const ul = el("ul", "steps");
   opt.steps.forEach((s, i) => {
     if (i && !s.walk && s.wait != null) {
-      const w = el("li"); const txt = el("div", "wait", s.stay_on ? fill(T.stay, { stop: short(s.from) }) : fill(T.change, { stop: short(s.from), n: s.wait }));
+      const w = el("li"); const txt = el("div", "wait", s.stay_on ? fill(T.stay, { stop: short(s.from) }) : s.wait < 0 ? fill(T.missed, { stop: short(s.from) }) : fill(T.change, { stop: short(s.from), n: s.wait }));
       w.append(txt); ul.append(w);
     }
     const li = el("li");
@@ -556,7 +577,81 @@ function stepsList(opt, stops) {
   return ul;
 }
 
+// ---- the option shown at the top: the best one, or the one tapped in the list. A tapped one stays until it arrives,
+// also once its bus has left (the plan then no longer lists it), so it follows you along the way.
+let sel = store.get("sel", null), lastPlan = null;   // {journey, key, opt}
+const optKey = o => o.steps.filter(s => !s.walk).map(s => [s.line, s.from_id, s.to_id, s.dep_sched].join("/")).join("|");
+const endOf = o => new Date(o.door_arr || o.arr);
+function setSel(opt) { sel = opt ? { journey: current, key: optKey(opt), opt } : null; store.set("sel", sel); }
+
+function freshen(o, p) {  // a kept option no longer in the plan: its next buses with their live times, when shown there
+  const at = (from, to) => [...p.departures.map((deps, i) => ({ stop: p.stops[i], next: p.stops[i + 1], deps })), ...(p.end_departures || []), ...(p.node_departures || [])]
+    .filter(x => x.stop.id === from && x.next.id === to).flatMap(x => x.deps);
+  const rides = o.steps.filter(s => !s.walk);
+  rides.forEach(s => {
+    const d = at(s.from_id, s.to_id).find(x => x.line === s.line && x.sched === s.dep_sched);
+    if (d) Object.assign(s, { dep: d.exp, platform: d.platform || s.platform, delay: d.delay, arr: d.arr_next || s.arr });
+  });
+  o.steps.forEach((s, i) => { if (i && !s.walk && !s.stay_on && s.wait != null && o.steps[i - 1].arr) s.wait = Math.round((new Date(s.dep) - new Date(o.steps[i - 1].arr)) / 60000); });
+  if (rides[0] === o.steps[0]) { const w = new Date(o.dep) - new Date(o.leave); o.dep = rides[0].dep; o.leave = new Date(new Date(o.dep) - w).toISOString(); }
+  const end = o.steps[o.steps.length - 1];
+  if (!end.walk && end.arr) { o.arr = end.arr; o.door_arr = new Date(+new Date(end.arr) + (o.walk_after || 0) * 60000).toISOString(); }
+  o.minutes = Math.round((new Date(o.arr) - new Date(o.dep)) / 60000);
+}
+
+function shownOption(p) {
+  const best = p.options.find(o => o.best) || null;
+  if (!sel || sel.journey !== current) return best;
+  const live = p.options.find(o => optKey(o) === sel.key);
+  if (live) { setSel(live); return live; }
+  if (endOf(sel.opt) < Date.now() - 120000) { setSel(null); return best; }   // arrived
+  const o = sel.opt; o.best = o.fastest = false; freshen(o, p); setSel(o);
+  return o;
+}
+
+function optionCard(p, o) {
+  const c = el("div", "card best"); c.id = "topOption";
+  const head = el("div", "bar"); head.style.marginTop = 0;
+  head.append(el("div", "title", o.best ? T.best : T.chosen));
+  if (!o.best && p.options.some(x => x.best)) {
+    const back = el("button", "small", T.toBest); back.type = "button"; back.id = "toBest";
+    back.onclick = () => { setSel(null); render(lastPlan); };
+    head.append(back);
+  }
+  c.append(head);
+  const row = el("div", "bar");
+  const left = el("div");
+  left.append(el("div", "big", `${hm(o.dep)} → ${hm(o.arr)}`));
+  const m = el("div", "meta");
+  m.append(`${o.minutes} ${T.min}`);
+  const walk = new Date(o.dep) - new Date(o.leave);
+  if (walk > 0) m.append(` · ${fill(T.leave, { t: hm(o.leave) })} (${fill(T.walkTo, { n: Math.round(walk / 60000) })})`);
+  left.append(m);
+  const how = el("div", "meta");
+  if (o.via && o.via.length) how.append(el("span", "tag via", "📍 " + fill(T.viaNodes, { stops: o.via.map(short).join(", ") })));
+  if (o.auto) how.append(el("span", "tag", T.autoTag));
+  if (o.fastest) how.append(el("span", "tag", T.fastest));
+  endTags(o, how);
+  if (how.childNodes.length) left.append(how);
+  if (o.best && p.without_nodes) {
+    const w = p.without_nodes;
+    const viaBest = o.via && o.via.length;
+    left.append(el("div", "meta", fill(viaBest ? T.withoutNodes : T.withLines, { dep: hm(w.dep), arr: hm(w.arr), n: w.later_by })
+      + (!viaBest && w.via && w.via.length ? " · 📍 " + w.via.map(short).join(", ") : "")));
+  }
+  row.append(left);
+  const until = t => Math.max(0, Math.round((new Date(t) - Date.now()) / 60000));
+  if (new Date(o.dep) < Date.now()) {   // already left: when it arrives
+    const r = el("div"); r.style.textAlign = "right";
+    r.append(el("span", "tag", T.onWay), el("div", "meta", fill(T.arriveIn, { n: until(o.arr) })));
+    row.append(r);
+  } else row.append(el("div", "big", until(o.leave) ? fill(T.inMin, { n: until(o.leave) }) : T.now));
+  c.append(row, stepsList(o, p.stops), oc.box);
+  return c;
+}
+
 function render(p) {
+  lastPlan = p;
   const view = $("view"); view.textContent = "";
   const stops = p.stops;
   // route summary
@@ -575,38 +670,10 @@ function render(p) {
   if (p.auto_error) sum.append(el("div", "err", T.autoErr));
   view.append(sum);
 
-  // best option and the others
-  const best = p.options.find(o => o.best);
-  if (best) {
-    const c = el("div", "card best");
-    c.append(el("div", "title", T.best));
-    const row = el("div", "bar");
-    const left = el("div");
-    left.append(el("div", "big", `${hm(best.dep)} → ${hm(best.arr)}`));
-    const m = el("div", "meta");
-    m.append(`${best.minutes} ${T.min}`);
-    const walk = new Date(best.dep) - new Date(best.leave);
-    if (walk > 0) m.append(` · ${fill(T.leave, { t: hm(best.leave) })} (${fill(T.walkTo, { n: Math.round(walk / 60000) })})`);
-    left.append(m);
-    const how = el("div", "meta");
-    if (best.via && best.via.length) how.append(el("span", "tag via", "📍 " + fill(T.viaNodes, { stops: best.via.map(short).join(", ") })));
-    if (best.auto) how.append(el("span", "tag", T.autoTag));
-    endTags(best, how);
-    if (how.childNodes.length) left.append(how);
-    if (p.without_nodes) {
-      const w = p.without_nodes;
-      const viaBest = best.via && best.via.length;
-      left.append(el("div", "meta", fill(viaBest ? T.withoutNodes : T.withLines, { dep: hm(w.dep), arr: hm(w.arr), n: w.later_by })
-        + (!viaBest && w.via && w.via.length ? " · 📍 " + w.via.map(short).join(", ") : "")));
-    }
-    row.append(left);
-    const mins = Math.max(0, Math.round((new Date(best.leave) - Date.now()) / 60000));
-    row.append(el("div", "big", mins ? fill(T.inMin, { n: mins }) : T.now));
-    c.append(row, stepsList(best, stops));
-    view.append(c);
-  } else {
-    view.append(el("div", "card empty", T.noWay));
-  }
+  // the option shown at the top (the best one, or the one you tapped) and the others
+  const shown = shownOption(p);
+  if (shown) { view.append(optionCard(p, shown)); setOptionPoints(shown); }
+  else { view.append(el("div", "card empty", T.noWay)); setOptionPoints(null); }
   // each departure stop with each arrival stop, when there is a second one
   if ((p.ends || []).length) {
     view.append(el("h2", "", T.endsTitle));
@@ -625,11 +692,11 @@ function render(p) {
     }
     view.append(c);
   }
-  if (p.options.length > 1) {
-    view.append(el("h2", "", T.options));
+  if (p.options.length > 1 || (p.options.length && !p.options.includes(shown))) {
+    view.append(el("h2", "", T.options), el("div", "hint2", T.pickHint));
     const c = el("div", "card");
     for (const o of p.options) {
-      const row = el("div", "opt");
+      const row = el("div", "opt" + (o === shown ? " on" : "")); row.tabIndex = 0; row.setAttribute("role", "button"); row.ariaPressed = String(o === shown);
       row.append(el("span", "times", `${hm(o.dep)} → ${hm(o.arr)}`));
       const ls = el("span", "lines");
       o.steps.forEach((s, i) => { if (i) ls.append(el("span", "muted", "›")); ls.append(badge(s.line, s.category)); });
@@ -639,9 +706,11 @@ function render(p) {
       if (o.best) ls.append(el("span", "tag best", "★"));
       if (o.fastest) ls.append(el("span", "tag", T.fastest));
       row.append(ls, el("span", "muted", `${o.minutes} ${T.min}`));
-      const detail = stepsList(o, stops); detail.hidden = true; detail.style.gridColumn = "1 / -1";
-      row.append(detail);
-      row.onclick = () => { detail.hidden = !detail.hidden; };
+      row.onclick = () => {   // it takes the place at the top, and its compass starts (the tap lets the iPhone ask)
+        setSel(o); render(lastPlan); startCompass();
+        $("topOption").scrollIntoView({ behavior: "smooth", block: "start" });
+      };
+      row.onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); row.onclick(); } };
       c.append(row);
     }
     view.append(c);
@@ -950,7 +1019,7 @@ function onOrientation(ev) {
   if (h == null) return;
   cp.heading = (h + ((screen.orientation && screen.orientation.angle) || 0) + 360) % 360;
   cp.compassSeen = true;
-  drawCompass();
+  drawCompass(); drawOption();
 }
 
 async function openJourneyCompass(j) {
@@ -977,6 +1046,7 @@ function openCompass(forJourney) {
   $("cpStart").hidden = cp.watch != null;
   if (cp.pinned && !cp.sel) selectStop(cp.pinned.id);
   drawCompass();
+  if (cp.pos && cp.watch != null) findNearby();   // GPS already on for the option's compass
 }
 
 function stopCompass() {  // GPS and compass off when the compass is not shown (battery)
@@ -988,32 +1058,113 @@ function stopCompass() {  // GPS and compass off when the compass is not shown (
 }
 function closeCompass() { stopCompass(); $("view").hidden = false; renderChips(); load(); }
 
-async function startCompass() {
+async function startCompass() {   // GPS and compass, for the compass page and for the option shown at the top
+  if (cp.starting) return;
+  cp.starting = true;
+  try { await startSensors(); } finally { cp.starting = false; drawOption(); }
+}
+async function startSensors() {
   // iPhone: the compass needs permission, asked straight from the tap
   if (typeof DeviceOrientationEvent !== "undefined" && typeof DeviceOrientationEvent.requestPermission === "function") {
     // opened by itself (no tap), iPhone refuses to ask: a button asks on the next tap
     let ok = false;
     try { ok = (await DeviceOrientationEvent.requestPermission()) === "granted"; } catch {}
-    $("cpEnable").hidden = ok;
+    $("cpEnable").hidden = ok; cp.needTap = !ok;
   }
   window.addEventListener("deviceorientationabsolute", onOrientation);
   window.addEventListener("deviceorientation", onOrientation);
-  if (!navigator.geolocation) { $("cpStatus").textContent = T.cpNoGeo; return; }
+  if (cp.watch != null) return;
+  cp.noGeo = !navigator.geolocation;
+  if (cp.noGeo) { $("cpStatus").textContent = T.cpNoGeo; return; }
   $("cpStart").hidden = true; $("cpStatus").textContent = T.cpLocating;
-  cp.watch = navigator.geolocation.watchPosition(onPosition, () => {
+  cp.watch = navigator.geolocation.watchPosition(onPosition, err => {
+    if (err.code !== 1) {   // no fix for a moment (indoors, a tunnel): the phone keeps trying
+      if (!cp.pos) { $("cpStatus").textContent = T.cpNoGeo; cp.noGeo = true; drawOption(); }
+      return;
+    }
     $("cpStatus").textContent = T.cpNoGeo; $("cpStart").hidden = false;
     if (cp.watch != null) navigator.geolocation.clearWatch(cp.watch); cp.watch = null;
+    cp.noGeo = true; store.set("ocOn", false);   // refused: ask only on a tap
+    drawOption();
   }, { enableHighAccuracy: true, maximumAge: 5000, timeout: 30000 });
 }
 
 async function onPosition(p) {
   cp.pos = { lat: p.coords.latitude, lon: p.coords.longitude, acc: p.coords.accuracy };
+  cp.noGeo = false; store.set("ocOn", true);   // allowed once: from now on the option's compass starts by itself
+  if ($("compass").hidden) return drawOption();
+  await findNearby();
+}
+
+async function findNearby() {
   if (!cp.fetchedAt || distance(cp.fetchedAt, cp.pos) > 100) {  // ask again only after ~100 m
     cp.fetchedAt = cp.pos;
     try { cp.stops = (await api(`api/nearby?lat=${cp.pos.lat.toFixed(5)}&lon=${cp.pos.lon.toFixed(5)}`)).stops; }
     catch (e) { cp.fetchedAt = null; $("cpStatus").textContent = T["e_" + e.code] || T.e_net; return; }
   }
   drawCompass();
+}
+
+// ---- the compass of the option shown at the top: towards the closest of its departure, its changes and its arrival
+const oc = { box: el("div", "oc"), points: [], stops: {}, opt: null };
+{
+  const dial = el("div", "dial"), rose = el("div", "rose"), needle = el("div", "needle"), mid = el("div", "far");
+  for (const [t, k] of [["N", ""], ["E", "e"], ["S", "s"], [LANG === "en" ? "W" : "O", "w"]]) rose.append(el("span", k, t));
+  const dist = el("b"), walk = el("span", "muted"); mid.append(dist, walk); dial.append(rose, needle);
+  const start = el("button", "primary small", T.ocOn); start.type = "button"; start.id = "ocStart"; start.onclick = startCompass;
+  Object.assign(oc, { dial, mid, rose, needle, dist, walk, start, name: el("div", "cp-name"), why: el("div", "meta"), pts: el("div", "pts"), note: el("div", "hint2") });
+  oc.name.id = "ocName"; oc.dist.id = "ocDist";
+  oc.box.append(oc.name, oc.why, dial, mid, start, oc.note, oc.pts);
+}
+
+function setOptionPoints(o) {
+  oc.opt = o; oc.points = [];
+  if (!o) return;
+  const rides = o.steps.filter(s => !s.walk), end = o.steps[o.steps.length - 1];
+  rides.forEach((s, i) => { if (!s.stay_on) oc.points.push({ id: s.from_id, name: s.from, p: s.platform, line: s, role: i ? "ocChange" : "ocDep" }); });
+  oc.points.push({ id: end.to_id, name: end.to_stop, p: o.arr_platform || "", role: "ocArr" });
+  for (const id of new Set(oc.points.map(x => x.id))) {   // where their platforms are (asked once per stop)
+    if (!id || oc.stops[id]) continue;
+    oc.stops[id] = { loading: true };
+    api(`api/platforms?stop=${id}`).then(s => { oc.stops[id] = s; drawOption(); }, () => { delete oc.stops[id]; });   // again at the next refresh
+  }
+  drawOption();
+  if (store.get("ocOn", false) && cp.watch == null && !$("view").hidden) startCompass();
+}
+
+function drawOption() {
+  if (!oc.opt || !$("compass").hidden || $("view").hidden) return;
+  const pos = cp.pos, on = cp.watch != null && pos, h = cp.heading;
+  const pts = oc.points.map(x => {
+    const s = oc.stops[x.id];
+    if (!s || s.loading) return { ...x };
+    const exact = platformPoint(s, x.p), at = exact || (s.platforms && s.platforms.length ? nearestOf(s.platforms) : s);
+    return { ...x, at, exact: !!exact, p: x.p || (pos && at.p) || "", d: pos ? distance(pos, at) : null };
+  });
+  const known = on ? pts.filter(x => x.at) : [];
+  const near = known.length ? known.reduce((a, b) => a.d <= b.d ? a : b) : null;
+  for (const e of [oc.name, oc.why, oc.dial, oc.mid]) e.hidden = !near;
+  oc.start.hidden = cp.watch != null && (!cp.needTap || h != null);
+  oc.note.textContent = cp.noGeo ? T.cpNoGeo : cp.watch != null && !pos ? T.cpLocating : near && h == null ? T.ocNorth : "";
+  if (near) {
+    oc.name.textContent = short(near.name); if (near.at.p) oc.name.append(plat(near.at.p));
+    oc.why.textContent = "";
+    oc.why.append(el("span", "tag", T[near.role]));
+    if (near.line) oc.why.append(badge(near.line.line, near.line.category), el("span", "", hm(near.line.dep)));
+    oc.why.append(el("span", "", T.ocWhy + (near.at.p && !near.exact ? ` · ${T.ocNear}` : "")));
+    const brg = bearing(pos, near.at);
+    rotate(oc.rose, h == null ? 0 : -h); rotate(oc.needle, h == null ? brg : brg - h);
+    oc.dist.textContent = fmtDist(near.d);
+    oc.walk.textContent = near.d <= AT_STOP ? T.cpHere : fill(T.cpWalkMin, { n: walkMin(near.d) });
+  }
+  oc.pts.textContent = "";
+  for (const x of pts) {
+    const chip = el("span", "pt" + (near && x.id === near.id && x.role === near.role && x.at === near.at ? " on" : ""));
+    chip.append(el("span", "muted", T[x.role]), el("b", "", short(x.name)));
+    if (x.p) chip.append(plat(x.p));
+    if (on && x.d != null) chip.append(el("span", "", fmtDist(x.d)));
+    oc.pts.append(chip);
+  }
 }
 
 // ---- where to go: a platform (quai) of the stop shown
@@ -1242,7 +1393,7 @@ function useStop(which) {  // a new journey starting (or ending) at the stop sho
 $("cpStart").textContent = T.cpStart; $("cpStart").onclick = startCompass;
 $("cpEnable").textContent = T.cpEnable;
 $("cpEnable").onclick = async () => {
-  try { if ((await DeviceOrientationEvent.requestPermission()) === "granted") $("cpEnable").hidden = true; } catch {}
+  try { if ((await DeviceOrientationEvent.requestPermission()) === "granted") { $("cpEnable").hidden = true; cp.needTap = false; } } catch {}
 };
 $("cpModeCompass").textContent = T.cpModeCompass; $("cpModeMeters").textContent = T.cpModeMeters;
 $("cpModeCompass").onclick = () => { cp.mode = "compass"; store.set("cpMode", cp.mode); drawCompass(); };

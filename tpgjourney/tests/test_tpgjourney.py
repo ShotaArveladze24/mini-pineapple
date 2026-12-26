@@ -324,6 +324,31 @@ def test_web_platforms():
         server.shutdown()
 
 
+def test_arrival_platform():
+    """Each option says the platform it arrives at, for the compass; an arrival stop that does not answer is no error."""
+    src = app.Source(lambda path, params: {"station": {"name": "x"}, "stationboard": [
+        journey("z", "20", "B", "Loop", [(B, 3)], "R"), journey("z2", "20", "B", "Bravo", [(B, 9)], "")]})
+    assert src.arrival_platforms(B, NOW) == {("20", "Loop"): "R"}
+
+    folder = Path(tempfile.mkdtemp(prefix="tpgj-"))
+    (folder / ".env").write_text("HUB_SECRET=s3cret\n")
+    BOARDS[B] = [journey("y", "20", "B", "Bravo", [(B, 12)], "R")]
+    server, base = serve(folder)
+    try:
+        j = {"stops": [{"id": C, "name": NAMES[C], "lines": ["20"]}, {"id": B, "name": NAMES[B]}]}
+        jid = call(base + "/api/journeys", j)[1]["id"]
+        assert {o["arr_platform"] for o in call(base + f"/api/journeys/{jid}/plan")[1]["options"]} == {"R"}
+        app.Source.arrival_platforms, kept = (lambda *a: (_ for _ in ()).throw(app.UpstreamError("down"))), app.Source.arrival_platforms
+        try:
+            status, p = call(base + f"/api/journeys/{jid}/plan")
+        finally:
+            app.Source.arrival_platforms = kept
+        assert status == 200 and {o["arr_platform"] for o in p["options"]} == {""}
+    finally:
+        server.shutdown()
+        del BOARDS[B]
+
+
 def test_web():
     folder = Path(tempfile.mkdtemp(prefix="tpgj-"))
     (folder / ".env").write_text("HUB_SECRET=s3cret\n")
@@ -439,5 +464,6 @@ if __name__ == "__main__":
     test_platforms()
     test_cache()
     test_web_platforms()
+    test_arrival_platform()
     test_web()
     print("ALL OK")

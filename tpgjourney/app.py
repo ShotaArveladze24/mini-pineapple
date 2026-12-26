@@ -212,6 +212,17 @@ class Source:
             return {"name": name, "deps": deps}
         return self._cached("b:" + sid, BOARD_TTL, make)
 
+    def arrival_platforms(self, sid: str, now: datetime) -> dict:
+        """(line, destination) -> platform at a stop where a journey ends. The source gives no arrival platform, so it
+        is the one the same line leaves from towards the same destination; it hardly changes, so it is kept an hour."""
+        def make():
+            found = {}
+            for d in self.board(sid, now)["deps"]:
+                if d["platform"]:
+                    found.setdefault((d["line"], d["to"]), d["platform"])
+            return found
+        return self._cached("a:" + sid, 3600, make)
+
     def connections(self, frm: str, to: str, vias: list[str], when: datetime, transfer: int) -> dict:
         """The Swiss route planner's next connections (the 🤖 automatic calculation)."""
         def make():
@@ -540,7 +551,8 @@ def auto_ways(data: dict | None, now: datetime, walk: timedelta) -> list[dict]:
                               "from_id": str(frm.get("id") or ""), "to_id": str(to.get("id") or ""),
                               "dep": iso(d_exp), "dep_sched": iso(d_sched), "arr": iso(a_exp),
                               "delay": minutes(d_exp - d_sched) if d_sched else 0,
-                              "wait": minutes(d_exp - prev_arr) if prev_arr else None, "stay_on": False})
+                              "wait": minutes(d_exp - prev_arr) if prev_arr else None, "stay_on": False,
+                              "arr_platform": (arr.get("prognosis") or {}).get("platform") or arr.get("platform") or ""})
                 prev_arr = a_exp
             elif s.get("walk") is not None:
                 w = (s.get("walk") or {}).get("duration")
@@ -927,6 +939,9 @@ def make_handler(folder: Path, store: Store, source: Source, dev: bool, clock=No
                 jobs = {sid: pool.submit(source.board, sid, now) for sid in wanted}
                 conn_job = pool.submit(source.connections, stop_ids[0], stop_ids[-1], stop_ids[1:-1],
                                        now + timedelta(minutes=walk), transfer) if auto else None
+                last = j["stops"][-1]
+                end_jobs = {s["id"]: pool.submit(source.arrival_platforms, s["id"], now)
+                            for s in (last, last.get("alt")) if s}
             boards = {}
             for sid, job in jobs.items():
                 try:
@@ -944,6 +959,15 @@ def make_handler(folder: Path, store: Store, source: Source, dev: bool, clock=No
             two = any(s.get("alt") for s in j["stops"])
             result = plan(j["stops"], boards, now, walk, transfer, options=6 if two else 5 if nodes or auto else 4, nodes=nodes,
                           auto=auto_data)
+            end_platforms = {}
+            for sid, job in end_jobs.items():
+                try:
+                    end_platforms[sid] = job.result()
+                except UpstreamError:
+                    pass  # not known: the compass guides to the nearest platform of that stop
+            for o in result["options"]:  # where you get off at the end, for the compass
+                s = o["steps"][-1]
+                o["arr_platform"] = s.get("arr_platform") or end_platforms.get(s["to_id"], {}).get((s["line"], s["to"]), "")
             result.update(auto=auto, auto_saved=bool(j.get("auto")), auto_error=auto_error)
             return result
 
