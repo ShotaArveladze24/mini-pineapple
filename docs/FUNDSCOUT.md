@@ -31,8 +31,8 @@ Topics where funding is moving, and opportunities in them, for **BDT**, ITU's Te
 (ITU-D), not the whole of ITU. A second request, **📥 Import → Trends → 📋 Copy the request**, also made to be scheduled
 (every month, for example), asks Claude to:
 
-1. read what BDT works on, starting from <https://www.itu.int/en/ITU-D/Pages/default.aspx>, its priorities, areas of
-   action and regional initiatives 2026-2029;
+1. read what BDT works on, starting from <https://www.itu.int/en/ITU-D/Pages/default.aspx>, its priorities,
+   regional initiatives 2026-2029, BDT Highlights, news, projects and partnerships;
 2. compare donors' calls, strategies and pledges of the last 6 months with the months before;
 3. find at least 5 **new topics** beyond BDT's own where donors are putting money and BDT could contribute;
 4. list opportunities for each: open and upcoming calls, standing funds, partnerships, and signals (money announced,

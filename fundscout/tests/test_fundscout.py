@@ -244,6 +244,7 @@ def trend(**kw):
 
 
 def test_trends():
+    assert app.lines_of("\n".join(trends.DEFAULT_AREAS)) == list(trends.DEFAULT_AREAS)   # none is cut
     tpl = json.loads((HERE.parent / "import" / "trends-template.json").read_text())
     assert trends.is_trends(tpl) and trends.parse_import(tpl, CRIT, TODAY)["trends"] == []   # the sample is skipped
     schema = json.loads((HERE.parent / "import" / "funding-trends.schema.json").read_text())

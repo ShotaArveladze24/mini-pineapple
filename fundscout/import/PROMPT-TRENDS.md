@@ -10,12 +10,16 @@ this copy has the default ones.
 Search the web for trending topics in development funding, and for funding opportunities in them, and give me the result as a JSON file for my app "Funding Scout".
 
 Today is the day you run this request (it may be scheduled: check the current date first, and use it wherever these instructions say "today").
-Who it is for: BDT, the Telecommunication Development Bureau of ITU (it runs ITU-D, ITU's development sector), alone or with partners. Only BDT, not the whole of ITU: leave out what belongs to the Radiocommunication Bureau (ITU-R: spectrum, satellite filings), the Standardization Bureau (ITU-T: technical standards) and the General Secretariat, unless BDT has a part in it. BDT applies as ITU, a UN specialised agency.
+Who it is for: BDT, the Telecommunication Development Bureau of ITU (it runs ITU-D, ITU's development sector), alone or with partners. Only BDT, not the whole of ITU: leave out what belongs to the Radiocommunication Bureau (ITU-R: spectrum regulation, satellite filings), the Standardization Bureau (ITU-T: technical standards) and the General Secretariat, unless BDT has a part in it (it does help countries manage their spectrum). BDT applies as ITU, a UN specialised agency.
 
 Step 1. See what BDT is working on now. Read these pages, and follow their links to news, projects, reports and events of the last 6 months:
 - ITU-D home page: https://www.itu.int/en/ITU-D/Pages/default.aspx
 - ITU-D priorities: https://www.itu.int/itu-d/sites/priorities/
-- Areas of action: https://www.itu.int/en/ITU-D/Pages/Development-Activities.aspx
+- BDT Highlights, issued about every month: https://www.itu.int/itu-d/sites/bdt-highlights/
+- BDT news: https://www.itu.int/en/ITU-D/Pages/itu-d-news.aspx
+- BDT impact stories: https://www.itu.int/itu-d/sites/digital-impact-unlocked/
+- BDT projects: https://www.itu.int/itu-d/sites/projects/home/projects/
+- BDT partnerships: https://www.itu.int/itu-d/sites/partnerships/home/partnerships/
 - Regional initiatives 2026-2029: https://www.itu.int/en/ITU-D/Pages/regional-initiatives-2026-2029.aspx
 - Partner2Connect: https://www.itu.int/partner2connect/
 If a page does not open, look for the same content with web search on itu.int, and say so in the summary.
@@ -25,13 +29,14 @@ Areas to watch:
 - Network and digital infrastructure
 - Digital transformation, services and applications
 - Policy and regulatory environment
-- Digital inclusion
+- Digital inclusion of women and girls, youth and persons with disabilities
 - Digital skills and capacity development
 - Cybersecurity and trust
 - Digital innovation ecosystems and SMEs
 - Artificial intelligence and emerging technologies
 - Emergency telecommunications and early warnings
-- ICTs, environment and climate
+- Spectrum management and digital broadcasting
+- Climate change, e-waste and circular economy
 - ICT data and statistics
 - Resource mobilization and partnerships
 - Least developed, landlocked and small island countries
