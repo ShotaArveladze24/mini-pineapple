@@ -1,0 +1,44 @@
+{
+  "format": "funding-trends/1",
+  "searched_at": "2027-01-04T09:00:00+01:00",
+  "generated_by": "Claude (web search)",
+  "summary": "Five to eight sentences: the strongest trends, what is new, where money is shrinking, and the three opportunities to look at first.",
+  "trends": [
+    {
+      "name": "Example: AI skills for public servants",
+      "origin": "bdt",
+      "areas": ["Digital skills and capacity development", "Artificial intelligence and emerging technologies"],
+      "momentum": "rising",
+      "score": 4,
+      "why": "Two to four sentences: what changed in the last 6 months and how you can tell, with figures.",
+      "evidence": [
+        {"title": "Title of the page you opened", "publisher": "Example Donor", "url": "https://www.example.org/strategy", "date": "2026-11-20"}
+      ],
+      "keywords": ["AI literacy", "digital government", "civil service training"],
+      "funders": ["Example Donor", "Example Development Bank"],
+      "opportunities": [
+        {
+          "kind": "open_call",
+          "fit": "One sentence: why it suits BDT.",
+          "title": "Example Digital Government Fund 2027",
+          "funder": "Example Donor",
+          "funder_type": "government",
+          "funder_city": "Oslo",
+          "funder_country": "Norway",
+          "apply_url": "https://www.example.org/digital-government-fund",
+          "info_url": null,
+          "deadline": "2027-04-30",
+          "deadline_text": "30 April 2027, 23:59 CET",
+          "amount_min_usd": 300000,
+          "amount_max_usd": 2000000,
+          "amount_text": "NOK 3 to 20 million",
+          "un_eligibility": "eligible",
+          "eligibility": "Multilateral organisations and non-profits",
+          "regions": "Sub-Saharan Africa",
+          "description": "Trains civil servants in the safe use of AI.",
+          "notes": null
+        }
+      ]
+    }
+  ]
+}

@@ -17,6 +17,7 @@ sys.path.insert(0, str(HERE.parent / "import"))
 import app  # noqa: E402
 import funding  # noqa: E402
 import make_prompt  # noqa: E402
+import trends  # noqa: E402
 
 TODAY = "2026-12-25"
 CRIT = {"topics": list(funding.DEFAULT_TOPICS), "keywords": [], "excluded": ["weapons"], "min_usd": 200_000,
@@ -68,13 +69,13 @@ def test_units():
             assert str(e) == code
 
     # the request, and the copy published in the repository
-    p = funding.build_prompt({**CRIT, "keywords": ["e-learning"]}, TODAY)
-    for s in ("Today is 2026-12-25.", "- Digital Gender Divide", "from 200'000 USD to 5'000'000 USD",
+    p = funding.build_prompt({**CRIT, "keywords": ["e-learning"]})
+    for s in ("Today is the day you run this", "- Digital Gender Divide", "from 200'000 USD to 5'000'000 USD",
               "Keywords to search for as well: e-learning.", "Leave out calls about: weapons.", funding.TEMPLATE_URL,
-              "funding-scout-2026-12-25.json", "where the funder is based", "apply_url"):
+              "funding-scout-YYYY-MM-DD.json", "where the funder is based", "apply_url"):
         assert s in p, s
-    assert (HERE.parent / "import" / "PROMPT.md").read_text() == make_prompt.text(), \
-        "PROMPT.md is out of date: python3 fundscout/import/make_prompt.py"
+    for name, text in make_prompt.texts().items():
+        assert (HERE.parent / "import" / name).read_text() == text, f"{name} is out of date: make_prompt.py"
     schema = json.loads((HERE.parent / "import" / "funding-scout.schema.json").read_text())
     assert set(schema["properties"]["opportunities"]["items"]["properties"]) == set(app.CALL_FIELDS)
 
@@ -234,7 +235,93 @@ def test_web():
             srv.shutdown()
 
 
+def trend(**kw):
+    o = {k: v for k, v in opp().items() if k != "topics"}
+    return {"name": "AI skills for public servants", "origin": "bdt", "areas": ["Digital inclusion"], "momentum":
+            "rising", "score": 4, "why": "More money.", "evidence": [{"title": "Plan", "publisher": "Donor", "url":
+            "https://donor.org/plan", "date": "2026-11-01"}], "keywords": ["AI literacy"], "funders": ["Donor"],
+            "opportunities": [{**o, "kind": "open_call", "fit": "Good."}]} | kw
+
+
+def test_trends():
+    tpl = json.loads((HERE.parent / "import" / "trends-template.json").read_text())
+    assert trends.is_trends(tpl) and trends.parse_import(tpl, CRIT, TODAY)["trends"] == []   # the sample is skipped
+    schema = json.loads((HERE.parent / "import" / "funding-trends.schema.json").read_text())
+    t_schema = schema["properties"]["trends"]["items"]["properties"]
+    assert set(tpl["trends"][0]) == set(t_schema)
+    assert set(tpl["trends"][0]["opportunities"][0]) == set(t_schema["opportunities"]["items"]["properties"])
+    assert set(app.CALL_FIELDS) - {"topics"} <= set(tpl["trends"][0]["opportunities"][0])
+
+    bad = trend(name="Odd", origin="x", momentum="?", score="9", evidence=[{"url": "javascript:x"}, "no"], opportunities=[
+        opp(kind="open_call", deadline="2026-01-01"), opp(kind="?"), opp(kind="fund"), None, opp(title="")])
+    p = trends.parse_import({"trends": [bad, trend(), trend(name="AI Skills for public servants!"), 3]}, CRIT, TODAY)
+    odd = p["trends"][0]
+    assert [t["name"] for t in p["trends"]] == ["Odd", "AI skills for public servants"] and p["count"] == 4
+    assert (odd["origin"], odd["momentum"], odd["score"], odd["evidence"]) == ("new", "steady", 5, [])
+    assert [o["kind"] for o in odd["opportunities"]] == ["signal"] and "1 without a source" in p["notes"]
+    assert clean_score(float("nan")) is None and clean_score("inf") is None
+
+    app.today = lambda: TODAY
+    with tempfile.TemporaryDirectory() as tmp:
+        folder = Path(tmp)
+        (folder / ".env").write_text("HUB_SECRET=hs\n")
+        srv = ThreadingHTTPServer(("127.0.0.1", 0), app.make_handler(folder, app.Store(folder)))
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        base = f"http://127.0.0.1:{srv.server_address[1]}"
+        send = lambda **kw: call(base, "POST", "/api/import", {"text": json.dumps({"format": trends.FORMAT, **kw})})
+        try:
+            r = send(summary="Up.", trends=[trend(score=3), trend(name="E-waste jobs", origin="new", opportunities=[
+                {"kind": "signal", "title": "Pledge", "funder": "Bank"}])])
+            assert r[0] == 201 and (r[1]["kind"], r[1]["kept"], r[1]["new"], r[1]["opportunities"]) == ("trends", 2, 2, 2)
+            assert send()[1]["error"] == "no_trends"
+            second = send(trends=[trend(score=5)])[1]
+            assert second["new"] == 0
+            got = call(base, "GET", "/api/trends")[1]
+            ai, waste = got["trends"]
+            assert [h["score"] for h in ai["history"]] == [3, 5] and ai["import_id"] == second["id"] != waste["import_id"]
+            assert len(got["reports"]) == 2 and call(base, "GET", "/api/state")[1]["imports"] == []   # apart from calls
+
+            # an opportunity goes into the calls, once; a signal cannot
+            key = ai["opportunities"][0]["key"]
+            assert call(base, "POST", f"/api/trends/{ai['id']}/call", {"key": key})[1]["added"] is True
+            assert call(base, "POST", f"/api/trends/{ai['id']}/call", {"key": key})[1]["added"] is False
+            assert call(base, "POST", f"/api/trends/{waste['id']}/call",
+                        {"key": waste["opportunities"][0]["key"]})[0] == 404
+            c = call(base, "GET", "/api/calls")[1]["calls"]
+            assert len(c) == 1 and c[0]["topics"] == ["AI skills for public servants"]
+
+            # following and hiding change the next requests; Admin only
+            for what in ("follow", "hide"):
+                assert call(base, "POST", f"/api/trends/{ai['id']}/{what}", {})[0] == 403
+            call(base, "POST", f"/api/trends/{ai['id']}/follow", {"on": True}, admin=True)
+            call(base, "POST", f"/api/trends/{waste['id']}/hide", {"hidden": True}, admin=True)
+            p = call(base, "GET", "/api/prompt")[1]
+            assert "- AI skills for public servants" in p["prompt"] and "leave them out: E-waste jobs." in p["trends"]
+            assert "- Cybersecurity and trust" in p["trends"] and "itu.int/en/ITU-D/Pages/default.aspx" in p["trends"]
+            assert "Only BDT, not the whole of ITU" in p["trends"]
+            ai, waste = call(base, "GET", "/api/trends")[1]["trends"]
+            assert ai["followed"] and waste["hidden"] and ai["opportunities"][0]["in_calls"]
+            call(base, "POST", f"/api/trends/{ai['id']}/follow", {"on": False}, admin=True)
+            assert call(base, "GET", "/api/state")[1]["criteria"]["topics"] == list(funding.DEFAULT_TOPICS)
+            call(base, "PUT", "/api/settings", {"trend_areas": "Space\nOcean"}, admin=True)
+            assert "Areas to watch:\n- Space\n- Ocean\n\n" in call(base, "GET", "/api/prompt")[1]["trends"]
+            call(base, "PUT", "/api/settings", {"trend_areas": ""}, admin=True)
+            assert "- Cybersecurity and trust" in call(base, "GET", "/api/prompt")[1]["trends"]
+
+            # undoing a report brings the previous one back
+            assert call(base, "DELETE", f"/api/reports/{second['id']}")[0] == 403
+            assert call(base, "DELETE", f"/api/reports/{second['id']}", admin=True)[0] == 200
+            assert [h["score"] for h in call(base, "GET", "/api/trends")[1]["trends"][0]["history"]] == [3]
+        finally:
+            srv.shutdown()
+
+
+def clean_score(v):
+    return trends.clean_trend(trend(score=v), [], TODAY)["score"]
+
+
 if __name__ == "__main__":
     test_units()
+    test_trends()
     test_web()
     print("ALL OK")

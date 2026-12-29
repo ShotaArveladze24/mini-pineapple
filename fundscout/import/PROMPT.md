@@ -1,15 +1,15 @@
-# Funding Scout: the request for another AI session
+# Funding Scout: the request for calls
 
-Paste this into a Claude session with web search on. It saves a JSON file in the format
-[`template.json`](template.json) ([JSON Schema](funding-scout.schema.json)), which you then upload in
-Funding Scout → 📥 Import. The app's "📋 Copy the request" button gives this same text with today's date and the
-criteria the Admin has set (topics, keywords, minimum and maximum amount); this copy has the default criteria, and
-YYYY-MM-DD stands for today's date.
+Paste this into a Claude session with web search on, or schedule it there: it carries no date, each run uses its own.
+It saves a JSON file in the format [`template.json`](template.json) ([JSON Schema](funding-scout.schema.json)), which you then upload in
+Funding Scout → 📥 Import. The app's copy button gives this same text with the criteria the Admin has set (topics, keywords,
+minimum and maximum amount);
+this copy has the default ones.
 
 ~~~~text
 Search the web for open calls for funding and give me the result as a JSON file for my app "Funding Scout".
 
-Today is YYYY-MM-DD.
+Today is the day you run this request (it may be scheduled: check the current date first, and use it wherever these instructions say "today").
 Who applies: United Nations (UN) agencies, funds and programmes (for example UNDP, UNICEF, UN Women, ITU, UNESCO, UNFPA, UNHCR, WFP, ILO, UNIDO), alone or with partners.
 What I need: any type of entity that gives money to finance projects and to which a UN agency can apply: foundations, governments and their development agencies, multilateral and regional development banks, the European Union, vertical and pooled funds, private companies and their foundations, philanthropies, challenge funds and prize programmes.
 
@@ -36,5 +36,5 @@ Rules:
 Output: exactly the structure of this template (fetch it), "format": "funding-scout/1":
 https://raw.githubusercontent.com/ShotaArveladze24/mini-pineapple/main/fundscout/import/template.json
 (JSON Schema: https://raw.githubusercontent.com/ShotaArveladze24/mini-pineapple/main/fundscout/import/funding-scout.schema.json)
-Save it as a file named funding-scout-YYYY-MM-DD.json containing only the JSON. If you cannot create files, answer with only the JSON in one ```json block.
+Save it as a file named funding-scout-YYYY-MM-DD.json (today's date) containing only the JSON. If you cannot create files, answer with only the JSON in one ```json block.
 ~~~~

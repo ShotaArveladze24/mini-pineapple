@@ -26,6 +26,11 @@ UN_ELIGIBILITY = ("eligible", "likely", "unclear")
 LANGS = {"en": "English", "it": "Italian", "fr": "French", "es": "Spanish", "de": "German"}
 
 
+# the requests carry no date, so that they can be scheduled and run many times
+TODAY_RULE = ("Today is the day you run this request (it may be scheduled: check the current date first, and use it "
+              "wherever these instructions say \"today\").")
+
+
 class ImportProblem(Exception):
     pass
 
@@ -40,7 +45,7 @@ def usd(n) -> str:
 
 # ------------------------------------------------------------------ the request
 
-def build_prompt(criteria: dict, today: str) -> str:
+def build_prompt(criteria: dict) -> str:
     """The request for another AI session. criteria: topics, keywords, excluded, min_usd, max_usd, lang."""
     topics = [t for t in criteria.get("topics") or [] if t]
     keywords = [k for k in criteria.get("keywords") or [] if k]
@@ -50,7 +55,7 @@ def build_prompt(criteria: dict, today: str) -> str:
     lines = [
         'Search the web for open calls for funding and give me the result as a JSON file for my app "Funding Scout".',
         "",
-        f"Today is {today}.",
+        TODAY_RULE,
         "Who applies: United Nations (UN) agencies, funds and programmes (for example UNDP, UNICEF, UN Women, ITU, "
         "UNESCO, UNFPA, UNHCR, WFP, ILO, UNIDO), alone or with partners.",
         "What I need: any type of entity that gives money to finance projects and to which a UN agency can apply: "
@@ -97,8 +102,8 @@ def build_prompt(criteria: dict, today: str) -> str:
         f'Output: exactly the structure of this template (fetch it), "format": "{FORMAT}":',
         TEMPLATE_URL,
         f"(JSON Schema: {SCHEMA_URL})",
-        f"Save it as a file named funding-scout-{today}.json containing only the JSON. If you cannot create files, "
-        "answer with only the JSON in one ```json block.",
+        "Save it as a file named funding-scout-YYYY-MM-DD.json (today's date) containing only the JSON. If you cannot "
+        "create files, answer with only the JSON in one ```json block.",
     ]
     return "\n".join(lines)
 

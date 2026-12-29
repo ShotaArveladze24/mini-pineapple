@@ -6,7 +6,7 @@ found by another AI session with web search and imported here as JSON files (for
 
 The data folder holds fundscout.db (SQLite) and .env: HUB_SECRET (written by the hub) and SMTP_PASSWORD (the mail
 account's password, set by the Admin in Settings, for sending favourites by e-mail). The request and the file format
-are in funding.py, and published under fundscout/import/ in the repository.
+are in funding.py (calls) and trends.py (trending topics, format funding-trends/1), and published under fundscout/import/ in the repository.
 """
 import base64
 import hmac
@@ -30,12 +30,14 @@ from zoneinfo import ZoneInfo
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import funding  # noqa: E402
+import trends  # noqa: E402
 
 STATIC = HERE / "static"
 TZ = ZoneInfo("Europe/Zurich")
 MAX_BODY = 3 * 1024 * 1024  # an imported file
 DEFAULTS = {"topics": "\n".join(funding.DEFAULT_TOPICS), "keywords": "", "excluded": "",
             "min_usd": str(funding.DEFAULT_MIN_USD), "max_usd": str(funding.DEFAULT_MAX_USD), "lang": "en",
+            "trend_areas": "\n".join(trends.DEFAULT_AREAS),
             "smtp_host": "", "smtp_port": "587", "smtp_security": "starttls", "smtp_user": "", "smtp_from": ""}
 EMAIL = re.compile(r"^[^@\s<>\"',;]{1,64}@[A-Za-z0-9.-]{1,190}\.[A-Za-z]{2,24}$")
 CALL_FIELDS = ("title", "funder", "funder_type", "funder_city", "funder_country", "apply_url", "info_url", "deadline",
@@ -130,6 +132,13 @@ class Store:
             CREATE TABLE IF NOT EXISTS favorites (user_id TEXT NOT NULL,
                 call_id INTEGER NOT NULL REFERENCES calls(id) ON DELETE CASCADE, note TEXT NOT NULL DEFAULT '',
                 added_at TEXT, PRIMARY KEY (user_id, call_id));
+            CREATE TABLE IF NOT EXISTS trend_imports (id INTEGER PRIMARY KEY AUTOINCREMENT, at TEXT, user_id TEXT,
+                user_name TEXT, filename TEXT, generated_by TEXT, searched_at TEXT, count INTEGER, kept INTEGER,
+                opportunities INTEGER, notes TEXT NOT NULL DEFAULT '', summary TEXT NOT NULL DEFAULT '');
+            CREATE TABLE IF NOT EXISTS trends (id INTEGER PRIMARY KEY AUTOINCREMENT,
+                import_id INTEGER NOT NULL REFERENCES trend_imports(id) ON DELETE CASCADE, key TEXT NOT NULL,
+                data TEXT NOT NULL, UNIQUE (import_id, key));
+            CREATE TABLE IF NOT EXISTS trends_hidden (key TEXT PRIMARY KEY, name TEXT NOT NULL);
             CREATE TABLE IF NOT EXISTS users (user_id TEXT PRIMARY KEY, email TEXT NOT NULL DEFAULT '');
             """)
 
@@ -156,6 +165,8 @@ class Store:
         for k in ("topics", "keywords", "excluded"):
             if k in body:
                 clean[k] = "\n".join(lines_of(body[k]))
+        if "trend_areas" in body:  # emptied: back to the areas of ITU-D
+            clean["trend_areas"] = "\n".join(lines_of(body["trend_areas"])) or DEFAULTS["trend_areas"]
         if "topics" in clean and not clean["topics"]:
             raise Problem("topics_required")
         s = self.settings()
@@ -251,6 +262,89 @@ class Store:
                           (iid, iid)).rowcount
             c.execute("DELETE FROM imports WHERE id = ?", (iid,))
         return n
+
+    # ---------- trends: every imported report is kept whole, and a topic is followed over them by its name
+    def trends_prompt(self) -> str:
+        with self.conn() as c:
+            hidden = [r[0] for r in c.execute("SELECT name FROM trends_hidden ORDER BY name LIMIT 60")]
+        crit = self.criteria()
+        return trends.build_prompt(crit, lines_of(self.settings()["trend_areas"]), crit["topics"], hidden)
+
+    def add_trends(self, parsed: dict, user_id: str, user_name: str, filename: str) -> dict:
+        with self.lock, self.conn() as c:
+            known = {r[0] for r in c.execute("SELECT DISTINCT key FROM trends")}
+            iid = c.execute("INSERT INTO trend_imports (at, user_id, user_name, filename, generated_by, searched_at, "
+                            "count, kept, opportunities, notes, summary) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                            (now_utc(), user_id, user_name, filename[:120], parsed["generated_by"],
+                             parsed["searched_at"], parsed["count"], len(parsed["trends"]), parsed["opportunities"],
+                             "\n".join(parsed["notes"]), parsed["summary"])).lastrowid
+            c.executemany("INSERT INTO trends (import_id, key, data) VALUES (?, ?, ?)",
+                          [(iid, t["key"], json.dumps(t, ensure_ascii=False)) for t in parsed["trends"]])
+        return {"kind": "trends", "id": iid, "count": parsed["count"], "kept": len(parsed["trends"]),
+                "new": sum(t["key"] not in known for t in parsed["trends"]),
+                "opportunities": parsed["opportunities"], "notes": parsed["notes"]}
+
+    def trends(self) -> dict:
+        """Each topic as in the last report that has it, with its score and momentum in every report."""
+        with self.conn() as c:
+            reports = [dict(r) for r in c.execute("SELECT * FROM trend_imports ORDER BY id DESC LIMIT 50")]
+            hidden = {r[0] for r in c.execute("SELECT key FROM trends_hidden")}
+            rows = c.execute("SELECT t.id, t.import_id, t.key, t.data, i.at FROM trends t JOIN trend_imports i ON "
+                             "i.id = t.import_id ORDER BY t.import_id").fetchall()
+            in_calls = {r[0] for r in c.execute("SELECT key FROM calls")}
+        followed = {trends.trend_key(t[:60]) for t in self.criteria()["topics"]}
+        found: dict[str, dict] = {}
+        for r in rows:
+            data = json.loads(r["data"])
+            history = found[r["key"]]["history"] if r["key"] in found else []
+            history.append({"at": r["at"], "score": data["score"], "momentum": data["momentum"]})
+            found[r["key"]] = data | {"id": r["id"], "import_id": r["import_id"], "history": history}
+        for t in found.values():
+            t["followed"], t["hidden"] = t["key"] in followed, t["key"] in hidden
+            for o in t["opportunities"]:
+                o["in_calls"] = o["key"] in in_calls
+        return {"trends": list(found.values()), "reports": reports}
+
+    def _trend(self, c: sqlite3.Connection, tid: int) -> dict:
+        r = c.execute("SELECT data FROM trends WHERE id = ?", (tid,)).fetchone()
+        if not r:
+            raise Problem("not_found", 404)
+        return json.loads(r["data"])
+
+    def hide_trend(self, tid: int, hidden: bool) -> None:
+        with self.lock, self.conn() as c:
+            t = self._trend(c, tid)
+            c.execute("DELETE FROM trends_hidden WHERE key = ?", (t["key"],))
+            if hidden:
+                c.execute("INSERT INTO trends_hidden VALUES (?, ?)", (t["key"], t["name"]))
+
+    def follow_trend(self, tid: int, on: bool) -> None:
+        """Add the topic to the ones the request for calls searches (or take it out again)."""
+        with self.conn() as c:
+            t = self._trend(c, tid)
+        topics = [x for x in self.criteria()["topics"] if trends.trend_key(x[:60]) != t["key"]]
+        if on:
+            if len(topics) >= 40:
+                raise Problem("too_many_topics", 409)
+            topics.append(t["name"])
+        self.save_settings({"topics": topics})
+
+    def add_trend_call(self, tid: int, key: str) -> bool:
+        """Copy an opportunity of a trend into the calls. False when it is there already."""
+        day = today()
+        with self.lock, self.conn() as c:
+            o = next((o for o in self._trend(c, tid)["opportunities"] if o["key"] == key), None)
+            if not o or o["kind"] == "signal":
+                raise Problem("not_found", 404)
+            values = [json.dumps(o[k], ensure_ascii=False) if k == "topics" else o[k] for k in CALL_FIELDS]
+            return bool(c.execute(f"INSERT OR IGNORE INTO calls (key, {', '.join(CALL_FIELDS)}, first_seen, last_seen) "
+                                  f"VALUES (?, {', '.join('?' * len(CALL_FIELDS))}, ?, ?)",
+                                  (o["key"], *values, day, day)).rowcount)
+
+    def delete_report(self, iid: int) -> None:
+        with self.lock, self.conn() as c:
+            if not c.execute("DELETE FROM trend_imports WHERE id = ?", (iid,)).rowcount:
+                raise Problem("not_found", 404)
 
     # ---------- calls
     def calls(self, user_id: str) -> list[dict]:
@@ -379,7 +473,7 @@ def recipients(value) -> list[str]:
 
 # ------------------------------------------------------------------ web
 
-ROUTE = re.compile(r"^/api/(calls|imports)/(\d+)(?:/(hide|favorite))?$")
+ROUTE = re.compile(r"^/api/(calls|imports|trends|reports)/(\d+)(?:/(hide|favorite|follow|call))?$")
 
 
 def make_handler(folder: Path, store: Store, dev: bool = False):
@@ -444,7 +538,8 @@ def make_handler(folder: Path, store: Store, dev: bool = False):
         def _state(self) -> dict:
             uid, name, admin = self._user()
             s = store.settings()
-            settings = {k: s[k] for k in ("topics", "keywords", "excluded", "min_usd", "max_usd", "lang")}
+            settings = {k: s[k] for k in ("topics", "keywords", "excluded", "min_usd", "max_usd", "lang",
+                                            "trend_areas")}
             if admin:
                 settings.update({k: s[k] for k in s if k.startswith("smtp_")})
                 pw = smtp_password(folder)
@@ -453,7 +548,8 @@ def make_handler(folder: Path, store: Store, dev: bool = False):
                     "settings": settings, "criteria": store.criteria(), "today": today(),
                     "mail_ready": bool(s["smtp_host"] and s["smtp_from"]),
                     "urls": {"template": funding.TEMPLATE_URL, "schema": funding.SCHEMA_URL,
-                             "prompt": funding.PROMPT_URL},
+                             "prompt": funding.PROMPT_URL, "t_template": trends.TEMPLATE_URL,
+                             "t_schema": trends.SCHEMA_URL, "t_prompt": trends.PROMPT_URL},
                     "imports": store.imports(30)}
 
         def do_HEAD(self) -> None:
@@ -478,7 +574,9 @@ def make_handler(folder: Path, store: Store, dev: bool = False):
                 if url.path == "/api/calls":
                     return self._json({"calls": store.calls(uid), "today": today()})
                 if url.path == "/api/prompt":
-                    return self._json({"prompt": funding.build_prompt(store.criteria(), today())})
+                    return self._json({"prompt": funding.build_prompt(store.criteria()), "trends": store.trends_prompt()})
+                if url.path == "/api/trends":
+                    return self._json(store.trends() | {"today": today()})
                 if url.path in ("/api/favorites.csv", "/api/favorites.json"):
                     favs = store.favorites(uid)
                     name = f"funding-scout-favourites-{today()}"
@@ -504,10 +602,13 @@ def make_handler(folder: Path, store: Store, dev: bool = False):
                 body = self._body()
                 if url.path == "/api/import" and method == "POST":
                     try:
-                        parsed = funding.parse_import(body.get("data", body.get("text")), store.criteria(), today())
+                        data = funding.parse_json(body.get("data", body.get("text")))
+                        is_trends = trends.is_trends(data)
+                        parsed = (trends if is_trends else funding).parse_import(data, store.criteria(), today())
                     except funding.ImportProblem as e:
                         raise Problem(str(e)) from None
-                    return self._json(store.add_import(parsed, uid, name, str(body.get("filename") or "")), 201)
+                    add = store.add_trends if is_trends else store.add_import
+                    return self._json(add(parsed, uid, name, str(body.get("filename") or "")), 201)
                 if url.path == "/api/settings" and method == "PUT":
                     if not admin:
                         raise Problem("admin_only", 403)
@@ -548,6 +649,22 @@ def make_handler(folder: Path, store: Store, dev: bool = False):
                     return self._json({"ok": True})
                 if m and m.group(1) == "calls" and m.group(3) == "hide" and method == "POST":
                     store.set_hidden(int(m.group(2)), bool(body.get("hidden", True)))
+                    return self._json({"ok": True})
+                if m and m.group(1) == "trends" and method == "POST" and m.group(3) in ("hide", "follow", "call"):
+                    tid = int(m.group(2))
+                    if m.group(3) == "call":
+                        return self._json({"ok": True, "added": store.add_trend_call(tid, str(body.get("key") or ""))})
+                    if not admin:  # both change what the next request asks for, for everybody
+                        raise Problem("admin_only", 403)
+                    if m.group(3) == "hide":
+                        store.hide_trend(tid, bool(body.get("hidden", True)))
+                    else:
+                        store.follow_trend(tid, bool(body.get("on", True)))
+                    return self._json({"ok": True})
+                if m and m.group(1) == "reports" and not m.group(3) and method == "DELETE":
+                    if not admin:
+                        raise Problem("admin_only", 403)
+                    store.delete_report(int(m.group(2)))
                     return self._json({"ok": True})
                 if m and m.group(1) == "imports" and not m.group(3) and method == "DELETE":
                     if not admin:

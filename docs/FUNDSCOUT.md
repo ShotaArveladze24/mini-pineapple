@@ -5,9 +5,12 @@ funder (foundations, governments, development banks, the EU, multilateral funds,
 search is made by an AI agent with web search, another Claude session, which saves its result as a JSON file; the
 file is then uploaded into the app. In the hub: 📚 Knowledge → 💰 Funding Scout.
 
+**☰** (top left) opens the menu: 📋 Calls, 📈 Trends, ⭐ Favourites, 📥 Import, ⚙️ Settings.
+
 ## How a search goes
 
-1. **📥 Import → 📋 Copy the request.** The request carries today's date and the Admin's criteria (below).
+1. **📥 Import → 📋 Copy the request** (the Calls one). It carries the Admin's criteria (below) and no date, so it can
+   be **scheduled** in Claude and reused; copy it again after changing the criteria.
 2. Paste it into a Claude session with **web search on**. It saves `funding-scout-YYYY-MM-DD.json`.
    If you keep the files in GitHub, any folder will do; the app only needs the file.
 3. **📥 Import → 📄 Choose the .json files**, one or several at once (or paste the text) → **Import**.
@@ -21,6 +24,29 @@ date. The Admin can undo an import: the calls that came only with that file go.
 amount in USD (and as written on the page), **deadline** (red within 14 days), UN eligibility (eligible / likely /
 to check), topics, and the buttons **Apply ↗** (the page where to apply) and **Info ↗**. Search by word, filter by
 topic, open calls only, sort by deadline, amount or newest; ✕ Hide puts a call aside.
+
+## 📈 Trends
+
+Topics where funding is moving, and opportunities in them, for **BDT**, ITU's Telecommunication Development Bureau
+(ITU-D), not the whole of ITU. A second request, **📥 Import → Trends → 📋 Copy the request**, also made to be scheduled
+(every month, for example), asks Claude to:
+
+1. read what BDT works on, starting from <https://www.itu.int/en/ITU-D/Pages/default.aspx>, its priorities, areas of
+   action and regional initiatives 2026-2029;
+2. compare donors' calls, strategies and pledges of the last 6 months with the months before;
+3. find at least 5 **new topics** beyond BDT's own where donors are putting money and BDT could contribute;
+4. list opportunities for each: open and upcoming calls, standing funds, partnerships, and signals (money announced,
+   no call yet).
+
+It saves `funding-trends-YYYY-MM-DD.json`, uploaded in the same place as the calls (the app tells them apart). The page
+shows each topic with its momentum (🌱 emerging, ▲ rising, ● steady, ▼ falling), how promising it is (1 to 5 stars,
+with the scores of earlier reports), why, who funds it, opportunities and sources; "no source" marks a topic without
+any. Momentum and stars are the AI's judgement: check the sources.
+
+- **＋ Search calls on this topic** (Admin): adds it to the topics of the Calls request.
+- **Not interested** (Admin): hides it, and the next copied Trends request leaves it out.
+- **➕ Add to the calls**: copies an opportunity into 📋 Calls, where it can be a favourite and be sent by e-mail.
+- The **areas to watch** are in ⚙️ Settings (emptied, they go back to BDT's own).
 
 ## Favourites and e-mail
 
@@ -72,6 +98,15 @@ Published in this repository, so the other session can fetch them:
 | `un_eligibility` | eligible, likely or unclear |
 | `eligibility`, `regions`, `description`, `notes` | who can apply, where, what, anything to watch out for |
 
+## The trends file (format `funding-trends/1`)
+
+[Request](../fundscout/import/PROMPT-TRENDS.md) · [template](../fundscout/import/trends-template.json) ·
+[JSON Schema](../fundscout/import/funding-trends.schema.json). `trends` holds one entry per topic: `name`, `origin`
+(bdt or new), `areas`, `momentum`, `score`, `why`, `evidence` (title, publisher, url, date), `keywords`, `funders` and
+`opportunities`, which have the fields above without `topics`, plus `kind` (open_call, upcoming_call, fund,
+partnership, signal) and `fit`. Opportunities past their deadline or about an excluded subject are left out; the
+budget is not applied to them.
+
 ## Install, update
 
 Auto-update installs it once (task `deploy/autoupdate/tasks/2026-12-25-install-fundscout.sh`) and restarts it when
@@ -79,7 +114,7 @@ Auto-update installs it once (task `deploy/autoupdate/tasks/2026-12-25-install-f
 
 | What | Where |
 |---|---|
-| Code | `fundscout/` in this repo: `app.py` (web, storage, e-mail), `funding.py` (request, format, checks), Python standard library only |
+| Code | `fundscout/` in this repo: `app.py` (web, storage, e-mail), `funding.py` and `trends.py` (requests, formats, checks), Python standard library only |
 | Data | `~/Webapp_PNC/funding-scout/`: `fundscout.db` (SQLite), `.env` (hub secret, mail password) |
 | Service | user unit `funding-scout` → `127.0.0.1:8021`, only through the hub |
 | Hub | 📚 Knowledge → 💰 Funding Scout; others than the Admin need it ticked in Admin → Access |
