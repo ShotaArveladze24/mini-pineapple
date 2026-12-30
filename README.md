@@ -215,6 +215,9 @@ classified as House › Room › Place (GVA, TVK…) (`bash deploy/homeorg/insta
 **🏷️ Offer Scout** (ours, in `offerscout/`) has AI agents (Claude or Gemini, with web search) look every morning for
 offers on the products you set, in online shops delivering to Switzerland and in Geneva shops, until you switch a
 product off (`bash deploy/offerscout/install.sh`, see [docs/OFFERSCOUT.md](docs/OFFERSCOUT.md)).
+**🎙️ Podcasts** (ours, in `podcasts/`, in 🧰 Tools) plays podcasts and YouTube channels as audio, downloads new episodes
+every morning, with playlists and favourites (`bash deploy/podcasts/install.sh`, see [docs/PODCASTS.md](docs/PODCASTS.md)).
+
 **💰 Funding Scout** (ours, in `fundscout/`, in 📚 Knowledge) lists calls for funding that UN agencies can apply to
 (200k–5M USD at first; topics and budget set by the Admin), found by another AI session and imported as JSON files,
 with personal favourites to send by e-mail (`bash deploy/fundscout/install.sh`, see [docs/FUNDSCOUT.md](docs/FUNDSCOUT.md)).

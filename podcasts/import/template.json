@@ -1,0 +1,22 @@
+{
+  "format": "podcast-episodes/1",
+  "sources": [
+    {
+      "page": "https://www.example.org/podcast",
+      "title": "Name of the podcast",
+      "author": "Who makes it",
+      "image": "https://www.example.org/cover.jpg",
+      "feed": null,
+      "episodes": [
+        {
+          "title": "Title of the episode",
+          "audio_url": "https://www.example.org/audio/episode-12.mp3",
+          "page_url": "https://www.example.org/podcast/episode-12",
+          "published": "2026-12-20",
+          "duration": 3600,
+          "description": "What it is about."
+        }
+      ]
+    }
+  ]
+}

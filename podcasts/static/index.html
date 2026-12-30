@@ -1,0 +1,431 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#121212">
+<meta name="color-scheme" content="dark">
+<title>Podcasts</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎙️</text></svg>">
+<style>
+  :root{--bg:#121212;--card:#1d1d1f;--hi:#2b2b2e;--line:#333338;--fg:#fff;--mut:#b3b3b8;--acc:#f6b93b;--on:#1a1200;--bad:#ff8a80;--nav:58px}
+  *{box-sizing:border-box} [hidden]{display:none!important}
+  body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-tap-highlight-color:transparent}
+  button,input,select,textarea{font:inherit;color:inherit} button{cursor:pointer;background:none;border:0;padding:0} a{color:var(--acc)}
+  :focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+  header{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:.6rem;padding:calc(.6rem + env(safe-area-inset-top)) 1rem .6rem;background:rgba(18,18,18,.94)}
+  header h1{font-size:1.3rem;margin:0;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  header .hub{background:var(--hi);color:#fff;text-decoration:none;border-radius:99px;padding:.35rem .75rem;font-weight:600;font-size:.88rem;white-space:nowrap}
+  .ico{width:44px;height:44px;flex:none;display:grid;place-items:center;border-radius:50%;font-size:1.25rem;color:var(--mut)} .ico.on{color:var(--acc)}
+  .ico svg,.nav svg,.play svg{width:24px;height:24px;fill:currentColor}
+  main{max-width:860px;margin:0 auto;padding:.2rem 1rem calc(var(--nav) + 100px + env(safe-area-inset-bottom))}
+  h2{font-size:1.15rem;margin:1.4rem 0 .6rem} .mut{color:var(--mut)} .small{font-size:.86rem} p{margin:.4rem 0}
+  .tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:.9rem}
+  .tile{text-align:left;min-width:0} .tile b,.tile small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap} .tile b{margin-top:.45rem;font-size:.93rem} .tile small{color:var(--mut)}
+  .cover{display:block;width:100%;aspect-ratio:1;border-radius:.6rem;object-fit:cover;background:var(--hi)} div.cover{display:grid;place-items:center;font-size:2.6rem}
+  .four{display:grid;grid-template-columns:1fr 1fr;overflow:hidden} .four img{width:100%;aspect-ratio:1;object-fit:cover}
+  .rail{display:flex;gap:.9rem;overflow-x:auto;margin:0 -1rem;padding:0 1rem .4rem;scrollbar-width:none} .rail .tile{flex:0 0 136px} .rail::-webkit-scrollbar{display:none}
+  .ep{display:grid;grid-template-columns:52px minmax(0,1fr) auto;gap:.75rem;align-items:center;padding:.5rem 0}
+  .ep .hit{display:contents;text-align:left} .ep .cover{width:52px;font-size:1.3rem;border-radius:.4rem}
+  .ep .t{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-weight:550;line-height:1.25;text-align:left} .ep.now .t{color:var(--acc)} .ep.done .t{color:var(--mut)}
+  .ep .m{color:var(--mut);font-size:.8rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-top:.15rem;text-align:left}
+  .ep .acts{display:flex} .bar{height:3px;border-radius:3px;background:var(--line);margin-top:.35rem;overflow:hidden} .bar i{display:block;height:100%;background:var(--acc)}
+  .got{color:var(--acc)} .err{color:var(--bad)}
+  .btn{display:inline-flex;align-items:center;justify-content:center;gap:.4rem;min-height:44px;border-radius:99px;padding:.4rem 1.1rem;background:var(--hi);font-weight:600;color:var(--fg);text-decoration:none}
+  .btn.main{background:var(--acc);color:var(--on)} .btn.bad{color:var(--bad)} .btn:disabled{opacity:.5}
+  .row{display:flex;flex-wrap:wrap;gap:.55rem;align-items:center;margin:.7rem 0}
+  .hero{display:flex;gap:1rem;align-items:flex-end;margin:.6rem 0} .hero .cover{width:128px;flex:none} .hero h2{margin:0;font-size:1.35rem;line-height:1.2}
+  .card{background:var(--card);border-radius:.8rem;padding:.9rem 1rem;margin:.8rem 0} .card h3{margin:0 0 .4rem;font-size:1rem}
+  input[type=text],input[type=search],input[type=time],select,textarea{background:var(--hi);border:1px solid var(--line);border-radius:.6rem;padding:.6rem .8rem;min-height:44px;width:100%} input[type=time],select{width:auto}
+  label.set{display:flex;justify-content:space-between;align-items:center;gap:1rem;padding:.4rem 0} input[type=checkbox]{width:22px;height:22px;accent-color:var(--acc);flex:none}
+  .li{display:flex;align-items:center;gap:.8rem;width:100%;padding:.5rem 0;text-align:left;min-height:60px} .li .cover{width:52px;flex:none;font-size:1.4rem;border-radius:.4rem} .li span{min-width:0;flex:1} .li b,.li small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap} .li small{color:var(--mut)}
+  .empty{color:var(--mut);text-align:center;padding:1.6rem 1rem}
+  .chips{display:flex;gap:.5rem;overflow-x:auto;scrollbar-width:none;margin:.3rem 0 .6rem} .chip{background:var(--hi);border-radius:99px;padding:.45rem .95rem;white-space:nowrap;font-size:.9rem;min-height:38px} .chip.on{background:var(--acc);color:var(--on);font-weight:600}
+  .nav{position:fixed;left:0;right:0;bottom:0;z-index:10;display:flex;background:#0c0c0d;padding-bottom:env(safe-area-inset-bottom);border-top:1px solid #222}
+  .nav button{flex:1;height:var(--nav);display:grid;place-content:center;justify-items:center;gap:2px;font-size:.72rem;color:var(--mut)} .nav button.on{color:var(--fg)}
+  .mini{position:fixed;left:.5rem;right:.5rem;bottom:calc(var(--nav) + 6px + env(safe-area-inset-bottom));z-index:11;max-width:844px;margin:auto;background:#3a2f16;border-radius:.7rem;display:flex;align-items:center;gap:.6rem;padding:.4rem .3rem .4rem .5rem;overflow:hidden}
+  .mini .cover{width:44px;flex:none;border-radius:.35rem;font-size:1.2rem} .mini .x{flex:1;min-width:0;text-align:left} .mini b,.mini small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap} .mini b{font-size:.9rem} .mini small{color:#d8cfb8;font-size:.78rem} .mini .ico{color:#fff}
+  .mini .bar{position:absolute;left:.5rem;right:.5rem;bottom:0;height:2px;margin:0}
+  .full{position:fixed;inset:0;z-index:30;background:linear-gradient(#4a3a14,#121212 65%);overflow:auto;padding:calc(.5rem + env(safe-area-inset-top)) 1.4rem calc(1.4rem + env(safe-area-inset-bottom))}
+  .full>div{max-width:440px;margin:auto} .full .top{display:flex;justify-content:space-between;align-items:center} .full>div>.cover{max-width:min(100%,42vh);margin:.6rem auto 1.1rem;border-radius:.9rem;box-shadow:0 8px 40px rgba(0,0,0,.5);font-size:5rem} .full h2{margin:0;font-size:1.25rem;line-height:1.25}
+  .full .ico{color:#fff} .full .ico.on{color:var(--acc)} .full input[type=range]{width:100%;accent-color:var(--acc);height:32px;margin:.5rem 0 0} .times{display:flex;justify-content:space-between;font-size:.8rem;color:var(--mut)}
+  .ctl{display:flex;justify-content:space-between;align-items:center;margin:.7rem 0} .play{width:68px;height:68px;border-radius:50%;background:#fff;color:#000;display:grid;place-items:center} .play svg{width:32px;height:32px} .skip{width:52px;height:52px;border-radius:50%;font-weight:700;font-size:.9rem}
+  .desc{white-space:pre-wrap;overflow-wrap:anywhere;color:#ddd;font-size:.92rem}
+  #bg{position:fixed;inset:0;z-index:40;background:rgba(0,0,0,.6)} #sheet{position:fixed;left:0;right:0;bottom:0;z-index:41;max-width:560px;margin:auto;max-height:86vh;overflow:auto;background:var(--card);border-radius:1rem 1rem 0 0;padding:1rem 1.1rem calc(1rem + env(safe-area-inset-bottom))}
+  #sheet .opt{display:flex;width:100%;min-height:48px;align-items:center;gap:.8rem;text-align:left;color:var(--fg);text-decoration:none} #sheet .opt.bad{color:var(--bad)} #sheet h3{margin:0 0 .3rem}
+  #toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(var(--nav) + 80px);z-index:60;background:#fff;color:#111;border-radius:.6rem;padding:.6rem 1rem;font-weight:550;max-width:90vw;width:max-content}
+  pre{white-space:pre-wrap;overflow-wrap:anywhere;background:var(--bg);padding:.7rem;border-radius:.6rem;font-size:.78rem;max-height:220px;overflow:auto}
+</style>
+</head>
+<body>
+<header><button class="ico" id="back" type="button" hidden>‹</button><h1 id="title"></h1><button class="ico" id="gear" type="button">⚙️</button><a class="hub" href="/hub" target="_top">🍍 Hub</a></header>
+<main id="main"></main>
+<div class="mini" id="mini" hidden></div>
+<nav class="nav" id="nav"></nav>
+<div class="full" id="full" role="dialog" aria-modal="true" hidden></div>
+<div id="bg" hidden></div><div id="sheet" role="dialog" aria-modal="true" hidden></div>
+<div id="toast" role="status" hidden></div>
+<audio id="au" preload="metadata"></audio>
+<script>
+"use strict";
+const T_IT = { app: "Podcast", home: "Home", search: "Cerca", lib: "Libreria", settings: "Impostazioni", back: "Indietro", close: "Chiudi",
+  cont: "Continua ad ascoltare", latest: "Ultimi episodi", podcasts: "Podcast e canali", more: "Altri episodi", noEp: "Nessun episodio.",
+  hello: "Aggiungi un podcast o un canale YouTube da 🔍 Cerca.", favs: "Preferiti", downloads: "Scaricati", playlists: "Playlist", newPl: "Nuova playlist", plName: "Nome della playlist",
+  noFavs: "Tocca ♡ su un episodio per ritrovarlo qui.", noDown: "Nessun episodio sul Raspberry.", noPl: "Playlist vuota: tocca ⋯ su un episodio e «Aggiungi a una playlist».",
+  searchPh: "Titolo, argomento o link da incollare", mine: "Nei tuoi episodi", dir: "Podcast da aggiungere", addLink: "Aggiungi questo link", searchHint: "Cerca un podcast per nome, oppure incolla un link: il sito di un podcast, un canale, una playlist o un video di YouTube.",
+  add: "Aggiungi", adding: "Aggiungo… può volerci un minuto", added: (n) => `Aggiunto: ${n} episodi`, already: "C'era già", videoAdded: "Video in arrivo: lo trovi in Scaricati", emptySite: "Aggiunto, ma sul sito non trovo né feed né audio: vedi ⚙️ Impostazioni", nothing: "Nessun risultato.",
+  playAll: "Ascolta", shuffle: "Casuale", check: "Cerca nuovi episodi", checked: (n) => n ? `${n} nuovi episodi` : "Nessun nuovo episodio", site: "Sito", remove: "Togli", removeSrc: "Togliere questa fonte, i suoi episodi e i file scaricati?",
+  auto: "Scarica da solo i più recenti", autoN: (n) => n ? `gli ultimi ${n}` : "no", srcErr: "Ultimo controllo non riuscito", episodes: (n) => n === 1 ? "1 episodio" : `${n} episodi`, by: (n) => `aggiunta da ${n}`,
+  play: "Ascolta", pause: "Pausa", next: "Successivo", prev: "Precedente", options: "Opzioni", fav: "Aggiungi ai preferiti", unfav: "Togli dai preferiti",
+  down: "Scarica sul Raspberry", toPhone: "Salva sul telefono", rmFile: "Elimina dal Raspberry", rmAsk: "Eliminare il file dal Raspberry?", queueNext: "Ascolta dopo questo", addPl: "Aggiungi a una playlist", rmPl: "Togli dalla playlist", up: "Sposta su", downw: "Sposta giù", details: "Dettagli", played: "Segna come ascoltato", unplayed: "Segna come da ascoltare", goSrc: "Vai al podcast", openPage: "Pagina dell'episodio ↗",
+  queued: "in coda", dling: "scarico", got: "sul Raspberry", left: (m) => `ancora ${m}`, done: "ascoltato", phoneFirst: "Lo scarico prima sul Raspberry: riprova tra poco", ytWait: "Lo preparo: parte appena è pronto", inPl: (n) => `Aggiunto a ${n}`, inQueue: "Sarà il prossimo",
+  rename: "Rinomina", delPl: "Elimina playlist", delPlAsk: "Eliminare questa playlist? Gli episodi restano.", speed: "Velocità", sleep: "Spegnimento", sleepOff: "no", sleepEnd: "a fine episodio", mins: (n) => `${n} min`, upNext: "Prossimi", playErr: "Non riesco a riprodurlo. Prova a scaricarlo sul Raspberry.",
+  daily: "Controllo quotidiano", dailyT: "Ogni giorno, a quest'ora, il Raspberry cerca nuovi episodi e scarica i più recenti. Non serve nessuna AI.", hour: "Ora", checkNow: "Controlla adesso", checking: (x) => `Sto controllando: ${x}`, lastC: (d, n, e) => `Ultimo controllo: ${d} · ${n} nuovi episodi${e ? ` · ${e} fonti con problemi` : ""}`,
+  space: "Spazio", spaceT: (n, u, f) => `${n} file, ${u}. Liberi sul Raspberry: ${f}.`, claude: "Siti senza feed", claudeT: "Se un sito non ha né un feed né link audio, può leggerlo Claude. Serve solo in quel caso.", claudeOn: "Usa Claude sul Raspberry nel controllo quotidiano",
+  cst: { missing: "Claude Code non è installato sul Raspberry.", signed_out: "Claude Code è installato, ma non ha effettuato l'accesso.", ready: "Claude Code è pronto." }, noPages: "Al momento nessuna fonte ne ha bisogno.", pages: "Siti da leggere:", copy: "Copia la richiesta per Claude", copied: "Copiata", paste: "Incolla qui la risposta JSON", imp: "Importa", imported: (s, e) => `${s} siti, ${e} nuovi episodi`, saved: "Salvato", lastClaude: "Ultima lettura di Claude non riuscita",
+  err: { bad_url: "Il link non è valido.", unreachable: "Il sito non risponde.", no_audio: "Qui non trovo audio.", spotify: "Spotify non permette di scaricare: cerca il podcast per nome.", youtube: "YouTube non risponde o il video non è disponibile.", youtube_link: "Incolla il link di un canale, una playlist o un video.", live: "Le dirette non si possono scaricare.", not_found: "Non trovato.", disk_full: "Spazio quasi esaurito sul Raspberry.", too_long: "Troppo lungo.", failed: "Non riuscito.", not_yours: "Può farlo solo chi l'ha aggiunto o l'Admin.", admin_only: "Solo l'Admin.", not_json: "Non è un JSON valido.", no_sources: "Nel JSON non ci sono siti con dati utilizzabili.", no_name: "Scrivi un nome.", claude_missing: "Claude Code non è installato.", claude_login: "Claude Code deve accedere.", claude_failed: "Claude non ha risposto bene.", "": "Qualcosa non ha funzionato." } };
+const T_EN = { app: "Podcasts", home: "Home", search: "Search", lib: "Library", settings: "Settings", back: "Back", close: "Close",
+  cont: "Continue listening", latest: "Latest episodes", podcasts: "Podcasts and channels", more: "More episodes", noEp: "No episodes.",
+  hello: "Add a podcast or a YouTube channel from 🔍 Search.", favs: "Favourites", downloads: "Downloaded", playlists: "Playlists", newPl: "New playlist", plName: "Playlist name",
+  noFavs: "Tap ♡ on an episode to find it here.", noDown: "No episodes on the Raspberry.", noPl: "Empty playlist: tap ⋯ on an episode, then “Add to a playlist”.",
+  searchPh: "Title, subject or a link to paste", mine: "In your episodes", dir: "Podcasts to add", addLink: "Add this link", searchHint: "Search a podcast by name, or paste a link: a podcast's site, or a YouTube channel, playlist or video.",
+  add: "Add", adding: "Adding… it can take a minute", added: (n) => `Added: ${n} episodes`, already: "It was there already", videoAdded: "Video on its way: find it in Downloaded", emptySite: "Added, but the site has neither a feed nor audio links: see ⚙️ Settings", nothing: "Nothing found.",
+  playAll: "Play", shuffle: "Shuffle", check: "Look for new episodes", checked: (n) => n ? `${n} new episodes` : "No new episodes", site: "Site", remove: "Remove", removeSrc: "Remove this source, its episodes and the downloaded files?",
+  auto: "Download the newest by itself", autoN: (n) => n ? `the last ${n}` : "no", srcErr: "The last check failed", episodes: (n) => n === 1 ? "1 episode" : `${n} episodes`, by: (n) => `added by ${n}`,
+  play: "Play", pause: "Pause", next: "Next", prev: "Previous", options: "Options", fav: "Add to favourites", unfav: "Remove from favourites",
+  down: "Download to the Raspberry", toPhone: "Save on the phone", rmFile: "Delete from the Raspberry", rmAsk: "Delete the file from the Raspberry?", queueNext: "Play next", addPl: "Add to a playlist", rmPl: "Remove from the playlist", up: "Move up", downw: "Move down", details: "Details", played: "Mark as played", unplayed: "Mark as not played", goSrc: "Go to the podcast", openPage: "Episode page ↗",
+  queued: "waiting", dling: "downloading", got: "on the Raspberry", left: (m) => `${m} left`, done: "played", phoneFirst: "Downloading it to the Raspberry first: try again shortly", ytWait: "Getting it ready: it starts by itself", inPl: (n) => `Added to ${n}`, inQueue: "It will play next",
+  rename: "Rename", delPl: "Delete playlist", delPlAsk: "Delete this playlist? The episodes stay.", speed: "Speed", sleep: "Sleep timer", sleepOff: "off", sleepEnd: "end of episode", mins: (n) => `${n} min`, upNext: "Up next", playErr: "It cannot be played. Try downloading it to the Raspberry.",
+  daily: "Daily check", dailyT: "Every day at this time the Raspberry looks for new episodes and downloads the newest. No AI is needed.", hour: "Time", checkNow: "Check now", checking: (x) => `Checking: ${x}`, lastC: (d, n, e) => `Last check: ${d} · ${n} new episodes${e ? ` · ${e} sources with problems` : ""}`,
+  space: "Space", spaceT: (n, u, f) => `${n} files, ${u}. Free on the Raspberry: ${f}.`, claude: "Sites without a feed", claudeT: "When a site has neither a feed nor audio links, Claude can read it. Only needed in that case.", claudeOn: "Use Claude on the Raspberry in the daily check",
+  cst: { missing: "Claude Code is not installed on the Raspberry.", signed_out: "Claude Code is installed but not signed in.", ready: "Claude Code is ready." }, noPages: "No source needs it at the moment.", pages: "Sites to read:", copy: "Copy the request for Claude", copied: "Copied", paste: "Paste the JSON answer here", imp: "Import", imported: (s, e) => `${s} sites, ${e} new episodes`, saved: "Saved", lastClaude: "Claude's last reading failed",
+  err: { bad_url: "The link is not valid.", unreachable: "The site does not answer.", no_audio: "No audio found here.", spotify: "Spotify does not allow downloads: search the podcast by name.", youtube: "YouTube does not answer, or the video is not available.", youtube_link: "Paste the link of a channel, a playlist or a video.", live: "Live streams cannot be downloaded.", not_found: "Not found.", disk_full: "The Raspberry is almost full.", too_long: "Too long.", failed: "It did not work.", not_yours: "Only who added it or the Admin can do this.", admin_only: "Admin only.", not_json: "This is not valid JSON.", no_sources: "The JSON has no site with usable data.", no_name: "Write a name.", claude_missing: "Claude Code is not installed.", claude_login: "Claude Code needs to sign in.", claude_failed: "Claude did not answer properly.", "": "Something went wrong." } };
+const T_ES = { app: "Podcasts", home: "Inicio", search: "Buscar", lib: "Biblioteca", settings: "Ajustes", back: "Atrás", close: "Cerrar",
+  cont: "Seguir escuchando", latest: "Últimos episodios", podcasts: "Podcasts y canales", more: "Más episodios", noEp: "Ningún episodio.",
+  hello: "Añade un podcast o un canal de YouTube desde 🔍 Buscar.", favs: "Favoritos", downloads: "Descargados", playlists: "Listas", newPl: "Nueva lista", plName: "Nombre de la lista",
+  noFavs: "Toca ♡ en un episodio para encontrarlo aquí.", noDown: "Ningún episodio en la Raspberry.", noPl: "Lista vacía: toca ⋯ en un episodio y «Añadir a una lista».",
+  searchPh: "Título, tema o un enlace para pegar", mine: "En tus episodios", dir: "Podcasts para añadir", addLink: "Añadir este enlace", searchHint: "Busca un podcast por su nombre o pega un enlace: el sitio de un podcast, o un canal, una lista o un vídeo de YouTube.",
+  add: "Añadir", adding: "Añadiendo… puede tardar un minuto", added: (n) => `Añadido: ${n} episodios`, already: "Ya estaba", videoAdded: "Vídeo en camino: lo verás en Descargados", emptySite: "Añadido, pero el sitio no tiene ni feed ni audio: mira ⚙️ Ajustes", nothing: "Sin resultados.",
+  playAll: "Escuchar", shuffle: "Aleatorio", check: "Buscar episodios nuevos", checked: (n) => n ? `${n} episodios nuevos` : "Ningún episodio nuevo", site: "Sitio", remove: "Quitar", removeSrc: "¿Quitar esta fuente, sus episodios y los archivos descargados?",
+  auto: "Descargar solo los más recientes", autoN: (n) => n ? `los últimos ${n}` : "no", srcErr: "La última comprobación falló", episodes: (n) => n === 1 ? "1 episodio" : `${n} episodios`, by: (n) => `añadida por ${n}`,
+  play: "Escuchar", pause: "Pausa", next: "Siguiente", prev: "Anterior", options: "Opciones", fav: "Añadir a favoritos", unfav: "Quitar de favoritos",
+  down: "Descargar en la Raspberry", toPhone: "Guardar en el teléfono", rmFile: "Eliminar de la Raspberry", rmAsk: "¿Eliminar el archivo de la Raspberry?", queueNext: "Escuchar después", addPl: "Añadir a una lista", rmPl: "Quitar de la lista", up: "Subir", downw: "Bajar", details: "Detalles", played: "Marcar como escuchado", unplayed: "Marcar como no escuchado", goSrc: "Ir al podcast", openPage: "Página del episodio ↗",
+  queued: "en espera", dling: "descargando", got: "en la Raspberry", left: (m) => `quedan ${m}`, done: "escuchado", phoneFirst: "Primero lo descargo en la Raspberry: prueba en un momento", ytWait: "Lo preparo: empieza solo cuando esté listo", inPl: (n) => `Añadido a ${n}`, inQueue: "Será el siguiente",
+  rename: "Cambiar nombre", delPl: "Eliminar lista", delPlAsk: "¿Eliminar esta lista? Los episodios se quedan.", speed: "Velocidad", sleep: "Temporizador", sleepOff: "no", sleepEnd: "fin del episodio", mins: (n) => `${n} min`, upNext: "A continuación", playErr: "No se puede reproducir. Prueba a descargarlo en la Raspberry.",
+  daily: "Comprobación diaria", dailyT: "Cada día, a esta hora, la Raspberry busca episodios nuevos y descarga los más recientes. No hace falta ninguna IA.", hour: "Hora", checkNow: "Comprobar ahora", checking: (x) => `Comprobando: ${x}`, lastC: (d, n, e) => `Última comprobación: ${d} · ${n} episodios nuevos${e ? ` · ${e} fuentes con problemas` : ""}`,
+  space: "Espacio", spaceT: (n, u, f) => `${n} archivos, ${u}. Libres en la Raspberry: ${f}.`, claude: "Sitios sin feed", claudeT: "Si un sitio no tiene ni feed ni enlaces de audio, puede leerlo Claude. Solo hace falta en ese caso.", claudeOn: "Usar Claude en la Raspberry en la comprobación diaria",
+  cst: { missing: "Claude Code no está instalado en la Raspberry.", signed_out: "Claude Code está instalado, pero sin iniciar sesión.", ready: "Claude Code está listo." }, noPages: "Ahora mismo ninguna fuente lo necesita.", pages: "Sitios por leer:", copy: "Copiar la solicitud para Claude", copied: "Copiada", paste: "Pega aquí la respuesta JSON", imp: "Importar", imported: (s, e) => `${s} sitios, ${e} episodios nuevos`, saved: "Guardado", lastClaude: "La última lectura de Claude falló",
+  err: { bad_url: "El enlace no es válido.", unreachable: "El sitio no responde.", no_audio: "Aquí no encuentro audio.", spotify: "Spotify no permite descargar: busca el podcast por su nombre.", youtube: "YouTube no responde o el vídeo no está disponible.", youtube_link: "Pega el enlace de un canal, una lista o un vídeo.", live: "Los directos no se pueden descargar.", not_found: "No encontrado.", disk_full: "La Raspberry está casi llena.", too_long: "Demasiado largo.", failed: "No ha funcionado.", not_yours: "Solo puede hacerlo quien lo añadió o el Admin.", admin_only: "Solo el Admin.", not_json: "No es un JSON válido.", no_sources: "El JSON no tiene sitios con datos utilizables.", no_name: "Escribe un nombre.", claude_missing: "Claude Code no está instalado.", claude_login: "Claude Code debe iniciar sesión.", claude_failed: "Claude no respondió bien.", "": "Algo no ha funcionado." } };
+const LANG = (document.documentElement.dataset.hubLang || navigator.language || "en").slice(0, 2).toLowerCase();
+const T = { it: T_IT, es: T_ES }[LANG] || T_EN, LOC = { it: "it-IT", es: "es-ES" }[LANG] || "en-GB";
+document.documentElement.lang = LANG in { it: 1, es: 1 } ? LANG : "en"; document.title = T.app;
+
+const $ = (id) => document.getElementById(id), au = $("au");
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+const https = (u) => String(u || "").replace(/^http:\/\/(?!127\.|localhost)/, "https://");
+const store = { get: (k, d) => { try { return JSON.parse(localStorage.getItem("pod-" + k)) ?? d; } catch { return d; } }, set: (k, v) => { try { localStorage.setItem("pod-" + k, JSON.stringify(v)); } catch { /* full or private */ } } };
+async function api(method, path, body) {
+  let r;
+  try { r = await fetch(path, { method, headers: body || method !== "GET" ? { "Content-Type": "application/json" } : {}, body: method === "GET" ? undefined : JSON.stringify(body || {}) }); } catch { throw new Error(T.err[""]); }
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(T.err[d.error] || T.err[""]);
+  return d;
+}
+let toastT; function toast(m, ms = 3000) { $("toast").textContent = m; $("toast").hidden = false; clearTimeout(toastT); toastT = setTimeout(() => $("toast").hidden = true, ms); }
+const fail = (e) => toast(e.message || T.err[""], 5000);
+const clock = (s) => { s = Math.max(0, Math.floor(s || 0)); const h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60; return (h ? h + ":" + String(m).padStart(2, "0") : m) + ":" + String(s % 60).padStart(2, "0"); };
+const long = (s) => { const m = Math.max(1, Math.round(s / 60)); return m < 60 ? m + " min" : Math.floor(m / 60) + " h" + (m % 60 ? " " + (m % 60) + " min" : ""); };
+const size = (b) => b > 1e9 ? (b / 1e9).toFixed(1) + " GB" : Math.round(b / 1e6) + " MB";
+const day = (d) => { const x = new Date(d); return isNaN(x) || !d ? "" : x.toLocaleDateString(LOC, { day: "numeric", month: "short", ...(x.getFullYear() === new Date().getFullYear() ? {} : { year: "numeric" }) }); };
+const cover = (src, icon = "🎙️") => src ? `<img class="cover" src="${esc(https(src))}" alt="" loading="lazy" referrerpolicy="no-referrer">` : `<div class="cover">${icon}</div>`;
+document.addEventListener("error", (e) => { if (e.target.matches?.("img.cover")) { const d = document.createElement("div"); d.className = "cover"; d.textContent = "🎙️"; e.target.replaceWith(d); } }, true);
+const svg = (p) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${p}"/></svg>`;
+const I = { play: svg("M7 4v16l13-8z"), pause: svg("M6 4h4v16H6zM14 4h4v16h-4z"), next: svg("M5 4l10 8-10 8zM16 4h3v16h-3z"), prev: svg("M19 4L9 12l10 8zM5 4h3v16H5z"), more: svg("M5 10a2 2 0 100 4 2 2 0 000-4zm7 0a2 2 0 100 4 2 2 0 000-4zm7 0a2 2 0 100 4 2 2 0 000-4z"),
+  home: svg("M12 3l9 8v10h-6v-6H9v6H3V11z"), search: svg("M10 3a7 7 0 105 12l5 5 1.4-1.4-5-5A7 7 0 0010 3zm0 2a5 5 0 110 10 5 5 0 010-10z"), lib: svg("M4 4h3v16H4zM9 4h3v16H9zM14.5 4.8l2.9-.8 4.1 15.4-2.9.8z"),
+  heart: svg("M12 6.3C10 3.4 5.9 3.300 3.900 6 2 8.700 2.900 12 5.300 14.200L12 20.500l6.700-6.300C21.100 12 22 8.700 20.100 6 18.100 3.300 14 3.400 12 6.300zm0 11.500l-5.300-5C5 11.200 4.300 9 5.500 7.200 7 5.200 10 5.700 11.100 8l.9 1.700.9-1.700c1.100-2.300 4.100-2.800 5.600-.8 1.200 1.800.5 4-1.200 5.600z"), hearted: svg("M12 6.3C10 3.4 5.9 3.3 3.9 6 2 8.7 2.9 12 5.3 14.200L12 20.500l6.700-6.300C21.100 12 22 8.700 20.100 6 18.100 3.300 14 3.400 12 6.300z"), down: svg("M7 9l5 6 5-6zM4 18h16v2H4z") };
+
+// ---------------------------------------------------------------- data
+let S = { sources: [], playlists: [], me: {}, waiting: 0 };
+const E = new Map();                    // every episode seen, by id: lists and the player share them
+const keep = (list) => list.map((e) => { const old = E.get(e.id); if (old) Object.assign(old, e, P.ep?.id === e.id ? { position: old.position } : {}); else E.set(e.id, e); return E.get(e.id); });
+const load = async () => { S = await api("GET", "/api/state"); return S; };
+const list = async (q) => { const d = await api("GET", "/api/episodes?" + new URLSearchParams(q)); return { ...d, episodes: keep(d.episodes) }; };
+
+// ---------------------------------------------------------------- player
+const P = { queue: store.get("queue", []), i: store.get("i", -1), ep: null, speed: store.get("speed", 1), sleep: 0, wait: 0, ctx: "" };
+const srcOf = (e) => e.state === "ready" ? `/media/${e.id}` : e.kind === "youtube" || e.kind === "videos" ? "" : https(e.audio_url);
+function saveQueue() { store.set("queue", P.queue.slice(0, 500)); store.set("i", P.i); }
+async function playAt(i, start = true) {
+  const id = P.queue[i]; if (!id) return;
+  savePos(); P.i = i; saveQueue();
+  let e = E.get(id);
+  try { e = keep([await api("GET", "/api/episodes/" + id)])[0]; } catch (er) { if (!e) return fail(er); }
+  P.ep = e; P.wait = 0; P.last = e.position;
+  const src = srcOf(e);
+  if (!src) {                           // YouTube: the Pi has to make the audio first
+    au.pause(); au.removeAttribute("src"); au.load();
+    if (start) { P.wait = e.id; toast(T.ytWait, 4000); if (!["queued", "downloading"].includes(e.state)) { await api("POST", `/api/episodes/${id}/download`).catch(fail); e.state = "queued"; } poll(); }
+  } else {
+    const from = e.played || (e.duration && e.position > e.duration - 15) ? 0 : e.position;
+    au.src = src; au.preservesPitch = true;
+    au.addEventListener("loadedmetadata", () => { if (P.ep === e && from > 5) au.currentTime = from; au.playbackRate = P.speed; }, { once: true });
+    if (start) au.play().catch((er) => { if (er.name === "NotAllowedError") drawPlayer(); });
+  }
+  if ("mediaSession" in navigator) navigator.mediaSession.metadata = new MediaMetadata({ title: e.title, artist: e.source, album: T.app, artwork: e.image ? [{ src: https(e.image), sizes: "512x512" }] : [] });
+  drawPlayer(); markNow();
+}
+function playList(ids, id, ctx) { P.queue = [...ids]; P.ctx = ctx || ""; return playAt(Math.max(0, P.queue.indexOf(id))); }
+function toggle() { if (!P.ep) return playAt(Math.max(0, P.i)); if (!au.getAttribute("src")) return playAt(P.i); au.paused ? au.play().catch(() => {}) : au.pause(); }
+function step(d) { if (d < 0 && au.currentTime > 5) { au.currentTime = 0; return; } if (P.queue[P.i + d]) playAt(P.i + d); }
+const skip = (s) => { if (au.duration) au.currentTime = Math.min(au.duration, Math.max(0, au.currentTime + s)); };
+function savePos(done = false) {
+  const e = P.ep; if (!e || !au.getAttribute("src") || (!done && Math.abs(au.currentTime - (P.last ?? -99)) < 3)) return;
+  if (!done && au.readyState < 1) return;
+  const pos = done ? 0 : au.currentTime; P.last = pos;
+  const played = done || (au.duration > 60 && au.currentTime > au.duration - 20);
+  e.position = pos; e.played = played ? 1 : 0;
+  fetch(`/api/episodes/${e.id}/position`, { method: "POST", keepalive: true, headers: { "Content-Type": "application/json" }, body: JSON.stringify({ position: pos, played }) }).catch(() => {});
+}
+let tick = 0;
+au.addEventListener("timeupdate", () => { drawTime(); if (Date.now() - tick > 10000) { tick = Date.now(); savePos(); } if (P.sleep > 1 && Date.now() > P.sleep) { P.sleep = 0; au.pause(); drawPlayer(); } });
+for (const ev of ["play", "pause", "loadedmetadata"]) au.addEventListener(ev, () => { if (ev === "pause") savePos(); drawPlayer(); });
+au.addEventListener("ended", () => { savePos(true); if (P.sleep === 1) { P.sleep = 0; return drawPlayer(); } if (P.queue[P.i + 1]) playAt(P.i + 1); else drawPlayer(); });
+au.addEventListener("error", () => { if (au.getAttribute("src")) toast(T.playErr, 5000); });
+addEventListener("pagehide", () => savePos()); document.addEventListener("visibilitychange", () => { if (document.hidden) savePos(); });
+if ("mediaSession" in navigator) for (const [k, f] of Object.entries({ play: () => au.play(), pause: () => au.pause(), previoustrack: () => step(-1), nexttrack: () => step(1), seekbackward: () => skip(-15), seekforward: () => skip(30), seekto: (d) => { au.currentTime = d.seekTime; } })) try { navigator.mediaSession.setActionHandler(k, f); } catch { /* not supported */ }
+
+const playIcon = () => au.paused ? I.play : I.pause, playLabel = () => au.paused ? T.play : T.pause;
+function drawPlayer() {
+  const e = P.ep; $("mini").hidden = !e; if (!e) return;
+  $("mini").innerHTML = `<button class="x" style="display:flex;gap:.6rem;align-items:center" data-full>${cover(e.image)}<span style="min-width:0"><b>${esc(e.title)}</b><small>${esc(P.wait ? T.ytWait : e.source)}</small></span></button>
+    <button class="ico" data-skip="30" aria-label="+30 s" style="font-size:.85rem;font-weight:700">+30</button><button class="ico" data-toggle aria-label="${playLabel()}">${playIcon()}</button><div class="bar"><i id="mbar"></i></div>`;
+  if (!$("full").hidden) drawFull();
+  drawTime();
+}
+const FAV = (e) => `<button class="ico ${e.favorite ? "on" : ""}" data-fav="${e.id}" aria-pressed="${!!e.favorite}" aria-label="${e.favorite ? T.unfav : T.fav}">${e.favorite ? I.hearted : I.heart}</button>`;
+function drawFull() {
+  const e = P.ep, next = P.queue.slice(P.i + 1, P.i + 9).map((id) => E.get(id)).filter(Boolean), top = $("full").scrollTop;
+  $("full").innerHTML = `<div><div class="top"><button class="ico" data-close aria-label="${T.close}">${I.down}</button><b class="small">${esc(e.source)}</b><button class="ico" data-more="${e.id}" aria-label="${T.options}">${I.more}</button></div>
+    ${cover(e.image)}<div style="display:flex;gap:.6rem;align-items:center"><div style="flex:1;min-width:0"><h2>${esc(e.title)}</h2><div class="mut small">${esc([day(e.published), P.wait ? T.ytWait : ""].filter(Boolean).join(" · "))}</div></div>${FAV(e)}</div>
+    <input type="range" id="seek" min="0" max="1000" value="0" aria-label="${clock(au.currentTime)}"><div class="times"><span id="t1"></span><span id="t2"></span></div>
+    <div class="ctl"><button class="ico" data-step="-1" aria-label="${T.prev}">${I.prev}</button><button class="skip" data-skip="-15" aria-label="-15 s">−15</button><button class="play" data-toggle aria-label="${playLabel()}">${playIcon()}</button><button class="skip" data-skip="30" aria-label="+30 s">+30</button><button class="ico" data-step="1" aria-label="${T.next}" ${P.queue[P.i + 1] ? "" : 'disabled style="opacity:.35"'}>${I.next}</button></div>
+    <div class="row" style="justify-content:space-between"><button class="btn" data-speed>${T.speed} ${P.speed}×</button><button class="btn" data-sleep>🌙 ${P.sleep === 1 ? T.sleepEnd : P.sleep ? T.mins(Math.max(1, Math.round((P.sleep - Date.now()) / 60000))) : T.sleep}</button></div>
+    ${next.length ? `<h2 style="margin-top:1rem">${T.upNext}</h2>${next.map((x) => epHtml(x)).join("")}` : ""}
+    ${e.description ? `<h2 style="margin-top:1rem">${T.details}</h2><div class="desc">${esc(e.description)}</div>` : ""}</div>`;
+  $("full").scrollTop = top;
+  $("seek").oninput = (ev) => { dragging = true; $("t1").textContent = clock(ev.target.value / 1000 * total()); };
+  $("seek").onchange = (ev) => { dragging = false; if (au.duration) au.currentTime = ev.target.value / 1000 * au.duration; };
+}
+let dragging = false; const total = () => isFinite(au.duration) && au.duration || P.ep?.duration || 0;
+function drawTime() {
+  const d = total(), t = au.getAttribute("src") ? au.currentTime : P.ep?.position || 0;
+  if ($("mbar")) $("mbar").style.width = (d ? t / d * 100 : 0) + "%";
+  if (!$("full").hidden && $("seek") && !dragging) { $("seek").value = d ? t / d * 1000 : 0; $("t1").textContent = clock(t); $("t2").textContent = d ? "-" + clock(d - t) : ""; }
+}
+function markNow() { document.querySelectorAll(".ep").forEach((x) => x.classList.toggle("now", +x.dataset.ep === P.ep?.id)); }
+function full(open) { $("full").hidden = !open; document.body.style.overflow = open ? "hidden" : ""; if (open) { drawFull(); drawTime(); $("full").querySelector("[data-close]").focus(); } else $("full").replaceChildren(); }
+
+// ---------------------------------------------------------------- episode rows and their options
+function status(e) {
+  if (e.state === "queued") return T.queued;
+  if (e.state === "downloading") return `${T.dling} ${Math.round(e.progress * 100)}%`;
+  if (e.state === "error") return `<span class="err">${esc(T.err[e.error] || T.err[""])}</span>`;
+  return e.state === "ready" ? `<span class="got" title="${T.got}" aria-label="${T.got}">⬇</span>` : "";
+}
+function epHtml(e, withSource = true) {
+  const part = e.position > 20 && !e.played && e.duration;
+  const m = [status(e), withSource ? esc(e.source) : "", day(e.published), e.played ? "✓ " + T.done : part ? T.left(long(e.duration - e.position)) : e.duration ? long(e.duration) : ""].filter(Boolean).join(" · ");
+  return `<div class="ep ${e.played ? "done" : ""} ${P.ep?.id === e.id ? "now" : ""}" data-ep="${e.id}"><button class="hit" data-play="${e.id}">${cover(e.image)}<span style="min-width:0"><span class="t">${esc(e.title)}</span><span class="m" style="display:block">${m}</span>${part ? `<span class="bar" style="display:block"><i style="width:${Math.min(100, e.position / e.duration * 100)}%"></i></span>` : ""}</span></button>
+    <div class="acts">${FAV(e)}<button class="ico" data-more="${e.id}" aria-label="${T.options}">${I.more}</button></div></div>`;
+}
+function sheet(html) { $("sheet").innerHTML = html; $("sheet").hidden = $("bg").hidden = !html; if (html) $("sheet").querySelector("button,a,input")?.focus(); }
+$("bg").onclick = () => sheet("");
+const opt = (act, icon, text, cls = "") => `<button class="opt ${cls}" data-o="${act}"><span>${icon}</span>${text}</button>`;
+const current = () => location.hash.match(/^#\/playlist\/(\d+)/)?.[1];
+function more(e) {
+  const pl = $("full").hidden ? current() : null, link = https(e.page_url);
+  const mine = S.me.admin || e.got_by === S.me.id;
+  sheet(`<h3>${esc(e.title)}</h3><p class="mut small">${esc(e.source)}${e.duration ? " · " + long(e.duration) : ""}${e.size && e.state === "ready" ? " · " + size(e.size) : ""}</p>
+    ${e.state === "ready" ? `<a class="opt" href="/media/${e.id}?dl=1" download data-o="x"><span>📲</span>${T.toPhone}</a>` : ["queued", "downloading"].includes(e.state) ? "" : opt("down", "⬇️", T.down) + opt("phone", "📲", T.toPhone)}
+    ${opt("next", "⏭", T.queueNext)}${opt("pl", "➕", T.addPl)}${pl ? opt("rmpl", "➖", T.rmPl) + opt("up", "▲", T.up) + opt("dn", "▼", T.downw) : ""}
+    ${opt("played", "✓", e.played ? T.unplayed : T.played)}${opt("src", "🎙️", T.goSrc)}${link ? `<a class="opt" href="${esc(link)}" target="_blank" rel="noopener noreferrer"><span>🌐</span>${T.openPage}</a>` : ""}
+    ${e.state && mine ? opt("rm", "🗑", e.state === "ready" ? T.rmFile : T.remove, "bad") : ""}
+    ${e.description ? `<details><summary class="mut">${T.details}</summary><div class="desc">${esc(e.description)}</div></details>` : ""}`);
+  $("sheet").onclick = async (ev) => {
+    const o = ev.target.closest("[data-o]")?.dataset.o; if (!o) return;
+    if (o === "pl") return pickPlaylist(e);
+    sheet("");
+    try {
+      if (o === "down" || o === "phone") { await api("POST", `/api/episodes/${e.id}/download`); e.state = "queued"; toast(o === "phone" ? T.phoneFirst : T.queued, 4000); redraw(e); poll(); }
+      if (o === "next") { if (P.ep) { P.queue.splice(P.i + 1, 0, e.id); saveQueue(); toast(T.inQueue); drawPlayer(); } else playList([e.id], e.id); }
+      if (o === "played") { await api("POST", `/api/episodes/${e.id}/position`, { position: 0, played: !e.played }); e.played = e.played ? 0 : 1; e.position = 0; redraw(e); }
+      if (o === "src") { full(false); location.hash = "#/source/" + e.source_id; }
+      if (o === "rm" && confirm(T.rmAsk)) { await api("POST", `/api/episodes/${e.id}/remove`); e.state = ""; await route(); }
+      if (o === "rmpl") { await api("POST", `/api/playlists/${pl}/remove`, { episode: e.id }); await route(); }
+      if (o === "up" || o === "dn") { const ids = V.ids, i = ids.indexOf(e.id), j = i + (o === "up" ? -1 : 1); if (j >= 0 && j < ids.length) { [ids[i], ids[j]] = [ids[j], ids[i]]; await api("PUT", `/api/playlists/${pl}`, { order: ids }); await route(); } }
+    } catch (er) { fail(er); }
+  };
+}
+function pickPlaylist(e) {
+  sheet(`<h3>${T.addPl}</h3>${S.playlists.map((p) => opt(p.id, "🎵", `${esc(p.name)} <span class="mut small">${p.count}</span>`)).join("")}
+    <div class="row"><input type="text" id="plN" placeholder="${T.plName}" maxlength="80" style="flex:1;width:auto"><button class="btn main" data-o="new">${T.newPl}</button></div>`);
+  $("sheet").onclick = async (ev) => {
+    const o = ev.target.closest("[data-o]")?.dataset.o; if (!o) return;
+    try {
+      let name;
+      if (o === "new") { name = $("plN").value.trim(); if (!name) return $("plN").focus(); await api("POST", "/api/playlists", { name, episode: e.id }); }
+      else { name = S.playlists.find((p) => p.id === +o).name; await api("POST", `/api/playlists/${o}/add`, { episode: e.id }); }
+      sheet(""); toast(T.inPl(name)); await load();
+    } catch (er) { fail(er); }
+  };
+}
+function redraw(e) { document.querySelectorAll(`.ep[data-ep="${e.id}"]`).forEach((x) => { x.outerHTML = epHtml(e, V.withSource); }); }
+
+document.addEventListener("click", async (ev) => {
+  const b = ev.target.closest("button"); if (!b) return; const d = b.dataset;
+  if (d.play) { const id = +d.play; if (P.ep?.id === id && au.getAttribute("src")) return toggle(); const inFull = b.closest("#full"); return inFull ? playAt(P.queue.indexOf(id, P.i)) : playList(b.closest("[data-list]") ? [...b.closest("[data-list]").querySelectorAll("[data-play]")].map((x) => +x.dataset.play) : [id], id); }
+  if (d.more) return more(E.get(+d.more));
+  if (d.fav) { const e = E.get(+d.fav), on = !e.favorite; e.favorite = on ? 1 : 0; try { await api("POST", `/api/episodes/${e.id}/favorite`, { on }); } catch (er) { e.favorite = on ? 0 : 1; fail(er); } redraw(e); if (P.ep === e) drawPlayer(); return; }
+  if ("full" in d) return full(true);
+  if ("close" in d) return full(false);
+  if ("toggle" in d) return toggle();
+  if (d.skip) return skip(+d.skip);
+  if (d.step) return step(+d.step);
+  if (d.go) { location.hash = d.go; return; }
+  if ("speed" in d) { const v = [1, 1.25, 1.5, 1.75, 2, 0.8]; P.speed = v[(v.indexOf(P.speed) + 1) % v.length]; au.playbackRate = P.speed; store.set("speed", P.speed); return drawPlayer(); }
+  if ("sleep" in d) {
+    sheet(`<h3>${T.sleep}</h3>${[[0, T.sleepOff], [15, T.mins(15)], [30, T.mins(30)], [60, T.mins(60)], [1, T.sleepEnd]].map(([v, l]) => opt(v, "🌙", l)).join("")}`);
+    $("sheet").onclick = (e2) => { const o = e2.target.closest("[data-o]")?.dataset.o; if (o === undefined) return; P.sleep = +o > 1 ? Date.now() + o * 60000 : +o; sheet(""); drawPlayer(); };
+  }
+});
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape") { if (!$("sheet").hidden) sheet(""); else if (!$("full").hidden) full(false); }
+  if (e.key === " " && e.target === document.body) { e.preventDefault(); toggle(); }
+});
+
+// ---------------------------------------------------------------- pages
+const V = { ids: [], withSource: true };
+const tile = (go, img, name, sub) => `<button class="tile" data-go="${go}">${img}<b>${esc(name)}</b><small>${esc(sub)}</small></button>`;
+const srcTile = (s) => tile("#/source/" + s.id, cover(s.image), s.title, s.author || T.episodes(s.count));
+const plCover = (p) => p.images.length > 3 ? `<div class="cover four">${p.images.map((i) => `<img src="${esc(https(i))}" alt="" referrerpolicy="no-referrer">`).join("")}</div>` : cover(p.images[0], "🎵");
+const rows = (l, none, ws = true) => `<div data-list>${l.map((e) => epHtml(e, ws)).join("") || `<div class="empty">${none}</div>`}</div>`;
+
+async function pageHome(main) {
+  const [c, l] = await Promise.all([list({ show: "continue", limit: 6 }), list({ limit: 30 })]);
+  main.innerHTML = `${c.episodes.length ? `<h2>${T.cont}</h2>${rows(c.episodes)}` : ""}
+    ${S.sources.length ? `<h2>${T.podcasts}</h2><div class="rail">${S.sources.map(srcTile).join("")}</div>` : ""}<h2>${T.latest}</h2>${rows(l.episodes, S.sources.length ? T.noEp : T.hello)}`;
+}
+const isLink = (s) => /^(https?:\/\/|www\.)\S+$/i.test(s) || /^[\w-]+(\.[\w-]+)*\.[a-z]{2,}(\/\S*)?$/i.test(s);
+let searchN = 0, lastQ = "";
+async function pageSearch(main) {
+  main.innerHTML = `<input type="search" id="q" placeholder="${T.searchPh}" aria-label="${T.search}" autocomplete="off" value="${esc(lastQ)}"><div id="found"></div>`;
+  let t; $("q").oninput = () => { clearTimeout(t); t = setTimeout(find, 450); }; $("q").onkeydown = (e) => { if (e.key === "Enter") { clearTimeout(t); find(); e.target.blur(); } };
+  await find();
+}
+async function find() {
+  const q = lastQ = $("q").value.trim(), n = ++searchN, out = $("found");
+  if (!q) { out.innerHTML = `<div class="empty">${T.searchHint}</div>`; return; }
+  if (isLink(q)) { out.innerHTML = `<div class="card"><p style="overflow-wrap:anywhere">🔗 ${esc(q)}</p><button class="btn main" id="addL">${T.addLink}</button></div>`; $("addL").onclick = (e) => addSource(q, e.target); return; }
+  const own = await list({ q, limit: 8 }).catch(() => ({ episodes: [] })); if (n !== searchN || !out.isConnected) return;
+  out.innerHTML = `${own.episodes.length ? `<h2>${T.mine}</h2>${rows(own.episodes)}` : ""}<h2>${T.dir}</h2><div id="dir" class="empty">…</div>`;
+  let found; try { found = (await api("GET", "/api/search?q=" + encodeURIComponent(q))).podcasts; } catch (e) { found = null; if (n === searchN && $("dir")) $("dir").textContent = e.message; }
+  if (n !== searchN || !found || !$("dir")) return;
+  const have = new Set(S.sources.map((s) => s.feed));
+  $("dir").className = ""; $("dir").innerHTML = found.map((p, i) => `<div class="li">${cover(p.image)}<span><b>${esc(p.title)}</b><small>${esc(p.author)} · ${T.episodes(p.count)}</small></span>${have.has(p.feed) ? "✓" : `<button class="btn" data-dir="${i}">${T.add}</button>`}</div>`).join("") || `<div class="empty">${T.nothing}</div>`;
+  $("dir").onclick = (e) => { const b = e.target.closest("[data-dir]"); if (b) addSource(found[b.dataset.dir].feed, b); };
+}
+async function addSource(url, b) {
+  b.disabled = true; b.textContent = "…"; toast(T.adding, 60000);
+  try {
+    const r = await api("POST", "/api/sources", { url }); lastQ = ""; await load(); poll();
+    if (r.episode) { toast(T.videoAdded, 5000); location.hash = "#/downloads"; return; }
+    toast(!r.new ? T.already : r.count ? T.added(r.count) : T.emptySite, 6000); location.hash = "#/source/" + r.source;
+  } catch (e) { fail(e); b.disabled = false; b.textContent = T.add; }
+}
+async function pageLib(main) {
+  const li = (go, img, b, s) => `<button class="li" data-go="${go}">${img}<span><b>${esc(b)}</b><small>${esc(s)}</small></span></button>`;
+  main.innerHTML = `${li("#/favorites", `<div class="cover" style="background:#7a3b46">♥</div>`, T.favs, "")}${li("#/downloads", `<div class="cover" style="background:#2f5d4a">⬇</div>`, T.downloads, S.waiting ? `${S.waiting} ${T.queued}` : T.got)}
+    <h2 style="display:flex;justify-content:space-between;align-items:center">${T.playlists}<button class="btn" id="newP">＋ ${T.newPl}</button></h2>${S.playlists.map((p) => li("#/playlist/" + p.id, plCover(p), p.name, T.episodes(p.count) + (p.duration ? " · " + long(p.duration) : ""))).join("")}
+    <h2 style="display:flex;justify-content:space-between;align-items:center">${T.podcasts}<button class="btn" data-go="#/search">＋ ${T.add}</button></h2><div class="tiles">${S.sources.map(srcTile).join("")}</div>`;
+  $("newP").onclick = async () => { const name = prompt(T.plName); if (!name?.trim()) return; try { const r = await api("POST", "/api/playlists", { name }); location.hash = "#/playlist/" + r.id; } catch (e) { fail(e); } };
+}
+/** A list with "more": favourites, downloads, a source, a playlist. */
+async function listPage(main, head, q, none, withSource = true) {
+  let d = await list(q); V.ids = d.episodes.map((e) => e.id); V.withSource = withSource;
+  main.innerHTML = `${head}<div class="row">${d.episodes.length ? `<button class="btn main" id="pa">▶ ${T.playAll}</button><button class="btn" id="sh">🔀 ${T.shuffle}</button>` : ""}<span id="extra" style="display:contents"></span></div>${rows(d.episodes, none, withSource)}<div class="row" style="justify-content:center"><button class="btn" id="mo" ${d.more ? "" : "hidden"}>${T.more}</button></div>`;
+  if ($("pa")) { $("pa").onclick = () => playList(V.ids, V.ids[0]); $("sh").onclick = () => { const x = [...V.ids]; for (let i = x.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [x[i], x[j]] = [x[j], x[i]]; } playList(x, x[0]); }; }
+  $("mo").onclick = async () => { try { d = await list({ ...q, offset: V.ids.length }); V.ids.push(...d.episodes.map((e) => e.id)); main.querySelector("[data-list]").insertAdjacentHTML("beforeend", d.episodes.map((e) => epHtml(e, withSource)).join("")); $("mo").hidden = !d.more; } catch (e) { fail(e); } };
+}
+async function pageSource(main, id) {
+  const s = S.sources.find((x) => x.id === +id); if (!s) throw new Error(T.err.not_found);
+  const video = s.kind === "videos", link = https(s.url);
+  await listPage(main, `<div class="hero">${cover(s.image)}<div style="min-width:0"><h2>${esc(s.title)}</h2><div class="mut small">${esc([s.author !== s.title ? s.author : "", T.episodes(s.count), s.added_name ? T.by(s.added_name) : ""].filter(Boolean).join(" · "))}</div></div></div>
+    ${s.error ? `<p class="err small">${T.srcErr}: ${esc(T.err[s.error] || T.err[""])}</p>` : ""}${s.needs_ai && !s.count ? `<p class="small">${T.emptySite}</p>` : ""}
+    ${s.description ? `<details class="small"><summary class="mut">${T.details}</summary><div class="desc">${esc(s.description)}</div></details>` : ""}
+    ${video ? "" : `<label class="set small">${T.auto}<select id="auto">${[...new Set([0, 1, 3, 5, 10, 20, s.auto])].sort((a, b) => a - b).map((n) => `<option value="${n}" ${n === s.auto ? "selected" : ""}>${T.autoN(n)}</option>`).join("")}</select></label>`}`,
+  { source: id }, T.noEp, false);
+  $("extra").innerHTML = `${video ? "" : `<button class="btn" id="ck">↻ ${T.check}</button>`}${link ? `<a class="btn" href="${esc(link)}" target="_blank" rel="noopener noreferrer">${T.site} ↗</a>` : ""}${S.me.admin || s.added_by === S.me.id ? `<button class="btn bad" id="rmS">${T.remove}</button>` : ""}`;
+  if ($("auto")) $("auto").onchange = async (e) => { try { await api("PUT", `/api/sources/${id}`, { auto: +e.target.value }); toast(T.saved); await route(); poll(); } catch (er) { fail(er); } };
+  if ($("ck")) $("ck").onclick = async (e) => { e.target.disabled = true; try { const r = await api("POST", `/api/sources/${id}/check`); toast(r.error ? T.err[r.error] || T.err[""] : T.checked(r.new)); await route(); poll(); } catch (er) { fail(er); e.target.disabled = false; } };
+  if ($("rmS")) $("rmS").onclick = async () => { if (!confirm(T.removeSrc)) return; try { await api("DELETE", `/api/sources/${id}`); location.hash = "#/library"; } catch (e) { fail(e); } };
+}
+async function pagePlaylist(main, id) {
+  const p = S.playlists.find((x) => x.id === +id); if (!p) throw new Error(T.err.not_found);
+  await listPage(main, `<div class="hero">${plCover(p)}<div style="min-width:0"><h2>${esc(p.name)}</h2><div class="mut small">${T.episodes(p.count)}${p.duration ? " · " + long(p.duration) : ""}</div></div></div>`, { playlist: id }, T.noPl);
+  $("extra").innerHTML = `<button class="btn" id="rn">${T.rename}</button><button class="btn bad" id="dl">${T.delPl}</button>`;
+  $("rn").onclick = async () => { const name = prompt(T.plName, p.name); if (!name?.trim()) return; try { await api("PUT", `/api/playlists/${id}`, { name }); await route(); } catch (e) { fail(e); } };
+  $("dl").onclick = async () => { if (!confirm(T.delPlAsk)) return; try { await api("DELETE", `/api/playlists/${id}`); location.hash = "#/library"; } catch (e) { fail(e); } };
+}
+async function pageSettings(main) {
+  const s = await api("GET", "/api/settings"), dis = S.me.admin ? "" : "disabled", l = s.last;
+  main.innerHTML = `<div class="card"><h3>🕕 ${T.daily}</h3><p class="mut small">${T.dailyT}</p><label class="set">${T.hour}<input type="time" id="at" value="${esc(s.check_at)}" ${dis}></label>
+      ${l ? `<p class="small">${esc(T.lastC(new Date(l.at).toLocaleString(LOC, { dateStyle: "medium", timeStyle: "short" }), l.new, l.errors))}</p>` : ""}<button class="btn" id="now" ${S.checking ? "disabled" : ""}>${S.checking ? esc(T.checking(S.checking)) : T.checkNow}</button></div>
+    <div class="card"><h3>💾 ${T.space}</h3><p class="small">${T.spaceT(s.files, size(s.used), size(s.free))}</p></div>
+    <div class="card"><h3>✳️ ${T.claude}</h3><p class="mut small">${T.claudeT}</p>${S.me.admin ? `<label class="set">${T.claudeOn}<input type="checkbox" id="cl" ${s.claude ? "checked" : ""}></label><p class="small">${T.cst[s.claude_status] || ""}</p>` : ""}
+      ${l && l.claude && l.claude !== "ok" ? `<p class="small err">${T.lastClaude}: ${esc(T.err[l.claude] || T.err[""])}</p>` : ""}
+      ${s.pages.length ? `<p class="small">${T.pages}<br>${s.pages.map(esc).join("<br>")}</p><div class="row"><button class="btn" id="cp">📋 ${T.copy}</button></div><pre id="rq" hidden></pre>` : `<p class="small">${T.noPages}</p>`}
+      <details ${s.pages.length ? "open" : ""}><summary class="mut small">${T.imp} JSON</summary><textarea id="js" rows="4" placeholder="${T.paste}" style="margin:.5rem 0"></textarea><button class="btn" id="im">${T.imp}</button></details></div>`;
+  $("at").onchange = (e) => e.target.value && api("PUT", "/api/settings", { check_at: e.target.value }).then(() => toast(T.saved), fail);
+  if ($("cl")) $("cl").onchange = (e) => api("PUT", "/api/settings", { claude: e.target.checked }).then(() => toast(T.saved), fail);
+  $("now").onclick = async (e) => { e.target.disabled = true; try { await api("POST", "/api/check"); poll(); } catch (er) { fail(er); } };
+  if ($("cp")) $("cp").onclick = async () => { try { await navigator.clipboard.writeText(s.request); toast(T.copied); } catch { $("rq").hidden = false; $("rq").textContent = s.request; getSelection().selectAllChildren($("rq")); } };
+  $("im").onclick = async (e) => { e.target.disabled = true; try { const r = await api("POST", "/api/import", { text: $("js").value }); toast(T.imported(r.sources, r.episodes), 5000); await route(); poll(); } catch (er) { fail(er); e.target.disabled = false; } };
+}
+
+// ---------------------------------------------------------------- routing, and following the downloads
+const tabs = [["#/", I.home, T.home], ["#/search", I.search, T.search], ["#/library", I.lib, T.lib]];
+const pages = [[/^#\/search$/, pageSearch, T.search, 1], [/^#\/library$/, pageLib, T.lib, 2], [/^#\/source\/(\d+)$/, pageSource, "", 2], [/^#\/playlist\/(\d+)$/, pagePlaylist, "", 2],
+  [/^#\/favorites$/, (m) => listPage(m, "", { show: "favorites" }, T.noFavs), T.favs, 2], [/^#\/downloads$/, (m) => listPage(m, "", { show: "downloads" }, T.noDown), T.downloads, 2], [/^#\/settings$/, pageSettings, T.settings, -1], [/.*/, pageHome, T.app, 0]];
+let routeN = 0;
+async function route() {
+  const h = location.hash || "#/", n = ++routeN, [re, fn, title, tab] = pages.find(([r]) => r.test(h)), main = document.createElement("div");
+  $("title").textContent = title || T.lib; $("back").hidden = tab === 0 || h === "#/search" || h === "#/library"; V.withSource = true;
+  $("nav").innerHTML = tabs.map(([go, icon, l], i) => `<button data-go="${go}" class="${i === tab ? "on" : ""}" ${i === tab ? 'aria-current="page"' : ""}>${icon}<span>${l}</span></button>`).join("");
+  try { await load(); if (n !== routeN) return; $("main").replaceChildren(main); await fn(main, h.match(re)[1]); }
+  catch (e) { main.innerHTML = `<div class="empty">${esc(e.message)}</div>`; }
+}
+addEventListener("hashchange", () => { scrollTo(0, 0); route(); });
+$("back").onclick = () => history.length > 1 ? history.back() : location.hash = "#/library"; $("gear").onclick = () => location.hash = "#/settings";
+$("back").ariaLabel = T.back; $("gear").ariaLabel = T.settings;
+let polling = false;
+async function poll() {                 // only while something is moving
+  if (polling) return; polling = true;
+  try {
+    for (let idle = 0; idle < 2;) {
+      await new Promise((r) => setTimeout(r, 2500)); if (document.hidden) continue;
+      const was = S.checking, before = S.waiting; await load(); idle = S.waiting || S.checking ? 0 : idle + 1;
+      const ids = new Set([...[...E.values()].filter((e) => ["queued", "downloading"].includes(e.state)).map((e) => e.id), ...(P.wait ? [P.wait] : [])]);
+      if (ids.size) {
+        keep((await api("GET", "/api/episodes?show=downloads&limit=200")).episodes).forEach((e) => { if (ids.has(e.id)) redraw(e); });
+        const w = P.wait && E.get(P.wait);
+        if (w?.state === "ready") playAt(P.i); else if (w?.state === "error") { P.wait = 0; toast(T.err[w.error] || T.err[""], 5000); drawPlayer(); }
+      }
+      if (was !== S.checking && location.hash === "#/settings") { if (S.checking && $("now")) $("now").textContent = T.checking(S.checking); else route(); }
+      if (before && !S.waiting && /^#\/(downloads)?$/.test(location.hash || "#/")) route();
+    }
+  } catch { /* the hub is away: the next action starts it again */ } finally { polling = false; }
+}
+(async () => { await route(); if (S.waiting || S.checking) poll(); if (P.queue[P.i]) { await Promise.all(P.queue.slice(P.i, P.i + 9).map((id) => api("GET", "/api/episodes/" + id).then((e) => keep([e])).catch(() => {}))); playAt(P.i, false); } })();
+</script>
+</body>
+</html>

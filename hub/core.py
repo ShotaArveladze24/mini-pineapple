@@ -680,6 +680,10 @@ LATER_APPS = [
     # Its page has its own 🍍 Hub bar
     ("fundscout", "Funding Scout", "💰", N_("Calls for funding that UN agencies can apply to, with favourites to send by e-mail"),
      "http://127.0.0.1:8021", "funding-scout", "user:funding-scout", "TELEGRAM_BOT_TOKEN", "knowledge", 0),
+    # Ours: podcasts/ in this repo. Podcast feeds and YouTube channels in one player, new episodes downloaded every
+    # morning: deploy/podcasts/install.sh. Its page has its own 🍍 Hub button
+    ("podcasts", "Podcasts", "🎙️", N_("Podcasts and YouTube as audio: new episodes every morning, playlists, favourites, on the Pi or the phone"),
+     "http://127.0.0.1:8022", "podcast-player", "user:podcast-player", "TELEGRAM_BOT_TOKEN", "tools", 0),
 ]
 
 # Settings in each app's .env that list who its bot allowed before the hub (shown in Admin → Access)
