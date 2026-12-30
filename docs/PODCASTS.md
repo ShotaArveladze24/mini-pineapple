@@ -18,8 +18,17 @@ downloads the newest, and you listen in the browser or save the file on the phon
 Podcasts also play without downloading them, straight from the publisher. YouTube has to be downloaded first: tap play
 and it starts when ready.
 
-Sources and files are shared by everybody who can open the app; favourites, playlists and positions are personal. A
-source or file can be removed by who added it or by the Admin.
+**Who sees what:**
+
+| | Who sees it | Who removes it |
+|---|---|---|
+| Podcasts (feeds, sites) and their files | everybody | who added it, the Admin |
+| YouTube channels, playlists and videos | who added them, and the Admin | who added them, the Admin |
+| Playlists made in the app | who made them; the Admin can open and play them | who made them |
+| Favourites, listening positions | only the person | only the person |
+
+The Admin sees 👤 and the name next to other people's things. When two people add the same YouTube channel or video the
+Pi keeps one copy; each sees it as their own, and it is deleted when the last of them removes it.
 
 The first source is [barberopodcast.it](https://www.barberopodcast.it/).
 

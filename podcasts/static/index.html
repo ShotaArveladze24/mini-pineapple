@@ -79,6 +79,7 @@ const T_IT = { app: "Podcast", home: "Home", search: "Cerca", lib: "Libreria", s
   play: "Ascolta", pause: "Pausa", next: "Successivo", prev: "Precedente", options: "Opzioni", fav: "Aggiungi ai preferiti", unfav: "Togli dai preferiti",
   down: "Scarica sul Raspberry", toPhone: "Salva sul telefono", rmFile: "Elimina dal Raspberry", rmAsk: "Eliminare il file dal Raspberry?", queueNext: "Ascolta dopo questo", addPl: "Aggiungi a una playlist", rmPl: "Togli dalla playlist", up: "Sposta su", downw: "Sposta giù", details: "Dettagli", played: "Segna come ascoltato", unplayed: "Segna come da ascoltare", goSrc: "Vai al podcast", openPage: "Pagina dell'episodio ↗",
   queued: "in coda", dling: "scarico", got: "sul Raspberry", left: (m) => `ancora ${m}`, done: "ascoltato", phoneFirst: "Lo scarico prima sul Raspberry: riprova tra poco", ytWait: "Lo preparo: parte appena è pronto", inPl: (n) => `Aggiunto a ${n}`, inQueue: "Sarà il prossimo",
+  othersPl: "Playlist degli altri", rmVideo: "Togli il video dalla mia lista", rmVideoAsk: "Togliere questo video? Il file viene eliminato se nessun altro lo ha aggiunto.",
   rename: "Rinomina", delPl: "Elimina playlist", delPlAsk: "Eliminare questa playlist? Gli episodi restano.", speed: "Velocità", sleep: "Spegnimento", sleepOff: "no", sleepEnd: "a fine episodio", mins: (n) => `${n} min`, upNext: "Prossimi", playErr: "Non riesco a riprodurlo. Prova a scaricarlo sul Raspberry.",
   daily: "Controllo quotidiano", dailyT: "Ogni giorno, a quest'ora, il Raspberry cerca nuovi episodi e scarica i più recenti. Non serve nessuna AI.", hour: "Ora", checkNow: "Controlla adesso", checking: (x) => `Sto controllando: ${x}`, lastC: (d, n, e) => `Ultimo controllo: ${d} · ${n} nuovi episodi${e ? ` · ${e} fonti con problemi` : ""}`,
   space: "Spazio", spaceT: (n, u, f) => `${n} file, ${u}. Liberi sul Raspberry: ${f}.`, claude: "Siti senza feed", claudeT: "Se un sito non ha né un feed né link audio, può leggerlo Claude. Serve solo in quel caso.", claudeOn: "Usa Claude sul Raspberry nel controllo quotidiano",
@@ -95,6 +96,7 @@ const T_EN = { app: "Podcasts", home: "Home", search: "Search", lib: "Library", 
   play: "Play", pause: "Pause", next: "Next", prev: "Previous", options: "Options", fav: "Add to favourites", unfav: "Remove from favourites",
   down: "Download to the Raspberry", toPhone: "Save on the phone", rmFile: "Delete from the Raspberry", rmAsk: "Delete the file from the Raspberry?", queueNext: "Play next", addPl: "Add to a playlist", rmPl: "Remove from the playlist", up: "Move up", downw: "Move down", details: "Details", played: "Mark as played", unplayed: "Mark as not played", goSrc: "Go to the podcast", openPage: "Episode page ↗",
   queued: "waiting", dling: "downloading", got: "on the Raspberry", left: (m) => `${m} left`, done: "played", phoneFirst: "Downloading it to the Raspberry first: try again shortly", ytWait: "Getting it ready: it starts by itself", inPl: (n) => `Added to ${n}`, inQueue: "It will play next",
+  othersPl: "Other people's playlists", rmVideo: "Remove the video from my list", rmVideoAsk: "Remove this video? Its file is deleted if nobody else added it.",
   rename: "Rename", delPl: "Delete playlist", delPlAsk: "Delete this playlist? The episodes stay.", speed: "Speed", sleep: "Sleep timer", sleepOff: "off", sleepEnd: "end of episode", mins: (n) => `${n} min`, upNext: "Up next", playErr: "It cannot be played. Try downloading it to the Raspberry.",
   daily: "Daily check", dailyT: "Every day at this time the Raspberry looks for new episodes and downloads the newest. No AI is needed.", hour: "Time", checkNow: "Check now", checking: (x) => `Checking: ${x}`, lastC: (d, n, e) => `Last check: ${d} · ${n} new episodes${e ? ` · ${e} sources with problems` : ""}`,
   space: "Space", spaceT: (n, u, f) => `${n} files, ${u}. Free on the Raspberry: ${f}.`, claude: "Sites without a feed", claudeT: "When a site has neither a feed nor audio links, Claude can read it. Only needed in that case.", claudeOn: "Use Claude on the Raspberry in the daily check",
@@ -111,6 +113,7 @@ const T_ES = { app: "Podcasts", home: "Inicio", search: "Buscar", lib: "Bibliote
   play: "Escuchar", pause: "Pausa", next: "Siguiente", prev: "Anterior", options: "Opciones", fav: "Añadir a favoritos", unfav: "Quitar de favoritos",
   down: "Descargar en la Raspberry", toPhone: "Guardar en el teléfono", rmFile: "Eliminar de la Raspberry", rmAsk: "¿Eliminar el archivo de la Raspberry?", queueNext: "Escuchar después", addPl: "Añadir a una lista", rmPl: "Quitar de la lista", up: "Subir", downw: "Bajar", details: "Detalles", played: "Marcar como escuchado", unplayed: "Marcar como no escuchado", goSrc: "Ir al podcast", openPage: "Página del episodio ↗",
   queued: "en espera", dling: "descargando", got: "en la Raspberry", left: (m) => `quedan ${m}`, done: "escuchado", phoneFirst: "Primero lo descargo en la Raspberry: prueba en un momento", ytWait: "Lo preparo: empieza solo cuando esté listo", inPl: (n) => `Añadido a ${n}`, inQueue: "Será el siguiente",
+  othersPl: "Listas de los demás", rmVideo: "Quitar el vídeo de mi lista", rmVideoAsk: "¿Quitar este vídeo? El archivo se elimina si nadie más lo ha añadido.",
   rename: "Cambiar nombre", delPl: "Eliminar lista", delPlAsk: "¿Eliminar esta lista? Los episodios se quedan.", speed: "Velocidad", sleep: "Temporizador", sleepOff: "no", sleepEnd: "fin del episodio", mins: (n) => `${n} min`, upNext: "A continuación", playErr: "No se puede reproducir. Prueba a descargarlo en la Raspberry.",
   daily: "Comprobación diaria", dailyT: "Cada día, a esta hora, la Raspberry busca episodios nuevos y descarga los más recientes. No hace falta ninguna IA.", hour: "Hora", checkNow: "Comprobar ahora", checking: (x) => `Comprobando: ${x}`, lastC: (d, n, e) => `Última comprobación: ${d} · ${n} episodios nuevos${e ? ` · ${e} fuentes con problemas` : ""}`,
   space: "Espacio", spaceT: (n, u, f) => `${n} archivos, ${u}. Libres en la Raspberry: ${f}.`, claude: "Sitios sin feed", claudeT: "Si un sitio no tiene ni feed ni enlaces de audio, puede leerlo Claude. Solo hace falta en ese caso.", claudeOn: "Usar Claude en la Raspberry en la comprobación diaria",
@@ -234,7 +237,7 @@ function status(e) {
 }
 function epHtml(e, withSource = true) {
   const part = e.position > 20 && !e.played && e.duration;
-  const m = [status(e), withSource ? esc(e.source) : "", day(e.published), e.played ? "✓ " + T.done : part ? T.left(long(e.duration - e.position)) : e.duration ? long(e.duration) : ""].filter(Boolean).join(" · ");
+  const m = [status(e), withSource ? esc(e.source) : "", e.by ? "👤 " + esc(e.by) : "", day(e.published), e.played ? "✓ " + T.done : part ? T.left(long(e.duration - e.position)) : e.duration ? long(e.duration) : ""].filter(Boolean).join(" · ");
   return `<div class="ep ${e.played ? "done" : ""} ${P.ep?.id === e.id ? "now" : ""}" data-ep="${e.id}"><button class="hit" data-play="${e.id}">${cover(e.image)}<span style="min-width:0"><span class="t">${esc(e.title)}</span><span class="m" style="display:block">${m}</span>${part ? `<span class="bar" style="display:block"><i style="width:${Math.min(100, e.position / e.duration * 100)}%"></i></span>` : ""}</span></button>
     <div class="acts">${FAV(e)}<button class="ico" data-more="${e.id}" aria-label="${T.options}">${I.more}</button></div></div>`;
 }
@@ -243,13 +246,13 @@ $("bg").onclick = () => sheet("");
 const opt = (act, icon, text, cls = "") => `<button class="opt ${cls}" data-o="${act}"><span>${icon}</span>${text}</button>`;
 const current = () => location.hash.match(/^#\/playlist\/(\d+)/)?.[1];
 function more(e) {
-  const pl = $("full").hidden ? current() : null, link = https(e.page_url);
-  const mine = S.me.admin || e.got_by === S.me.id;
+  const pl = $("full").hidden && S.playlists.find((p) => p.id === +current())?.mine ? current() : null, link = https(e.page_url);
+  const video = e.kind === "videos", mine = S.me.admin || e.mine || e.got_by === S.me.id;
   sheet(`<h3>${esc(e.title)}</h3><p class="mut small">${esc(e.source)}${e.duration ? " · " + long(e.duration) : ""}${e.size && e.state === "ready" ? " · " + size(e.size) : ""}</p>
     ${e.state === "ready" ? `<a class="opt" href="/media/${e.id}?dl=1" download data-o="x"><span>📲</span>${T.toPhone}</a>` : ["queued", "downloading"].includes(e.state) ? "" : opt("down", "⬇️", T.down) + opt("phone", "📲", T.toPhone)}
     ${opt("next", "⏭", T.queueNext)}${opt("pl", "➕", T.addPl)}${pl ? opt("rmpl", "➖", T.rmPl) + opt("up", "▲", T.up) + opt("dn", "▼", T.downw) : ""}
     ${opt("played", "✓", e.played ? T.unplayed : T.played)}${opt("src", "🎙️", T.goSrc)}${link ? `<a class="opt" href="${esc(link)}" target="_blank" rel="noopener noreferrer"><span>🌐</span>${T.openPage}</a>` : ""}
-    ${e.state && mine ? opt("rm", "🗑", e.state === "ready" ? T.rmFile : T.remove, "bad") : ""}
+    ${video ? opt("rm", "🗑", T.rmVideo, "bad") : e.state && mine ? opt("rm", "🗑", e.state === "ready" ? T.rmFile : T.remove, "bad") : ""}
     ${e.description ? `<details><summary class="mut">${T.details}</summary><div class="desc">${esc(e.description)}</div></details>` : ""}`);
   $("sheet").onclick = async (ev) => {
     const o = ev.target.closest("[data-o]")?.dataset.o; if (!o) return;
@@ -260,14 +263,14 @@ function more(e) {
       if (o === "next") { if (P.ep) { P.queue.splice(P.i + 1, 0, e.id); saveQueue(); toast(T.inQueue); drawPlayer(); } else playList([e.id], e.id); }
       if (o === "played") { await api("POST", `/api/episodes/${e.id}/position`, { position: 0, played: !e.played }); e.played = e.played ? 0 : 1; e.position = 0; redraw(e); }
       if (o === "src") { full(false); location.hash = "#/source/" + e.source_id; }
-      if (o === "rm" && confirm(T.rmAsk)) { await api("POST", `/api/episodes/${e.id}/remove`); e.state = ""; await route(); }
+      if (o === "rm" && confirm(video ? T.rmVideoAsk : T.rmAsk)) { await api("POST", `/api/episodes/${e.id}/remove`); e.state = ""; await route(); }
       if (o === "rmpl") { await api("POST", `/api/playlists/${pl}/remove`, { episode: e.id }); await route(); }
       if (o === "up" || o === "dn") { const ids = V.ids, i = ids.indexOf(e.id), j = i + (o === "up" ? -1 : 1); if (j >= 0 && j < ids.length) { [ids[i], ids[j]] = [ids[j], ids[i]]; await api("PUT", `/api/playlists/${pl}`, { order: ids }); await route(); } }
     } catch (er) { fail(er); }
   };
 }
 function pickPlaylist(e) {
-  sheet(`<h3>${T.addPl}</h3>${S.playlists.map((p) => opt(p.id, "🎵", `${esc(p.name)} <span class="mut small">${p.count}</span>`)).join("")}
+  sheet(`<h3>${T.addPl}</h3>${S.playlists.filter((p) => p.mine).map((p) => opt(p.id, "🎵", `${esc(p.name)} <span class="mut small">${p.count}</span>`)).join("")}
     <div class="row"><input type="text" id="plN" placeholder="${T.plName}" maxlength="80" style="flex:1;width:auto"><button class="btn main" data-o="new">${T.newPl}</button></div>`);
   $("sheet").onclick = async (ev) => {
     const o = ev.target.closest("[data-o]")?.dataset.o; if (!o) return;
@@ -306,7 +309,7 @@ document.addEventListener("keydown", (e) => {
 // ---------------------------------------------------------------- pages
 const V = { ids: [], withSource: true };
 const tile = (go, img, name, sub) => `<button class="tile" data-go="${go}">${img}<b>${esc(name)}</b><small>${esc(sub)}</small></button>`;
-const srcTile = (s) => tile("#/source/" + s.id, cover(s.image), s.title, s.author || T.episodes(s.count));
+const srcTile = (s) => tile("#/source/" + s.id, cover(s.image), s.title, s.by && s.kind === "youtube" ? "👤 " + s.by : s.author || T.episodes(s.count));
 const plCover = (p) => p.images.length > 3 ? `<div class="cover four">${p.images.map((i) => `<img src="${esc(https(i))}" alt="" referrerpolicy="no-referrer">`).join("")}</div>` : cover(p.images[0], "🎵");
 const rows = (l, none, ws = true) => `<div data-list>${l.map((e) => epHtml(e, ws)).join("") || `<div class="empty">${none}</div>`}</div>`;
 
@@ -344,8 +347,9 @@ async function addSource(url, b) {
 }
 async function pageLib(main) {
   const li = (go, img, b, s) => `<button class="li" data-go="${go}">${img}<span><b>${esc(b)}</b><small>${esc(s)}</small></span></button>`;
+  const pl = (p) => li("#/playlist/" + p.id, plCover(p), p.name, (p.by ? "👤 " + p.by + " · " : "") + T.episodes(p.count) + (p.duration ? " · " + long(p.duration) : ""));
   main.innerHTML = `${li("#/favorites", `<div class="cover" style="background:#7a3b46">♥</div>`, T.favs, "")}${li("#/downloads", `<div class="cover" style="background:#2f5d4a">⬇</div>`, T.downloads, S.waiting ? `${S.waiting} ${T.queued}` : T.got)}
-    <h2 style="display:flex;justify-content:space-between;align-items:center">${T.playlists}<button class="btn" id="newP">＋ ${T.newPl}</button></h2>${S.playlists.map((p) => li("#/playlist/" + p.id, plCover(p), p.name, T.episodes(p.count) + (p.duration ? " · " + long(p.duration) : ""))).join("")}
+    <h2 style="display:flex;justify-content:space-between;align-items:center">${T.playlists}<button class="btn" id="newP">＋ ${T.newPl}</button></h2>${S.playlists.filter((p) => p.mine).map(pl).join("")}${S.playlists.some((p) => !p.mine) ? `<h2>${T.othersPl}</h2>${S.playlists.filter((p) => !p.mine).map(pl).join("")}` : ""}
     <h2 style="display:flex;justify-content:space-between;align-items:center">${T.podcasts}<button class="btn" data-go="#/search">＋ ${T.add}</button></h2><div class="tiles">${S.sources.map(srcTile).join("")}</div>`;
   $("newP").onclick = async () => { const name = prompt(T.plName); if (!name?.trim()) return; try { const r = await api("POST", "/api/playlists", { name }); location.hash = "#/playlist/" + r.id; } catch (e) { fail(e); } };
 }
@@ -359,19 +363,20 @@ async function listPage(main, head, q, none, withSource = true) {
 async function pageSource(main, id) {
   const s = S.sources.find((x) => x.id === +id); if (!s) throw new Error(T.err.not_found);
   const video = s.kind === "videos", link = https(s.url);
-  await listPage(main, `<div class="hero">${cover(s.image)}<div style="min-width:0"><h2>${esc(s.title)}</h2><div class="mut small">${esc([s.author !== s.title ? s.author : "", T.episodes(s.count), s.added_name ? T.by(s.added_name) : ""].filter(Boolean).join(" · "))}</div></div></div>
+  await listPage(main, `<div class="hero">${cover(s.image)}<div style="min-width:0"><h2>${esc(s.title)}</h2><div class="mut small">${esc([s.author !== s.title ? s.author : "", T.episodes(s.count), s.by ? T.by(s.by) : ""].filter(Boolean).join(" · "))}</div></div></div>
     ${s.error ? `<p class="err small">${T.srcErr}: ${esc(T.err[s.error] || T.err[""])}</p>` : ""}${s.needs_ai && !s.count ? `<p class="small">${T.emptySite}</p>` : ""}
     ${s.description ? `<details class="small"><summary class="mut">${T.details}</summary><div class="desc">${esc(s.description)}</div></details>` : ""}
     ${video ? "" : `<label class="set small">${T.auto}<select id="auto">${[...new Set([0, 1, 3, 5, 10, 20, s.auto])].sort((a, b) => a - b).map((n) => `<option value="${n}" ${n === s.auto ? "selected" : ""}>${T.autoN(n)}</option>`).join("")}</select></label>`}`,
   { source: id }, T.noEp, false);
-  $("extra").innerHTML = `${video ? "" : `<button class="btn" id="ck">↻ ${T.check}</button>`}${link ? `<a class="btn" href="${esc(link)}" target="_blank" rel="noopener noreferrer">${T.site} ↗</a>` : ""}${S.me.admin || s.added_by === S.me.id ? `<button class="btn bad" id="rmS">${T.remove}</button>` : ""}`;
+  $("extra").innerHTML = `${video ? "" : `<button class="btn" id="ck">↻ ${T.check}</button>`}${link ? `<a class="btn" href="${esc(link)}" target="_blank" rel="noopener noreferrer">${T.site} ↗</a>` : ""}${!video && (S.me.admin || s.mine) ? `<button class="btn bad" id="rmS">${T.remove}</button>` : ""}`;
   if ($("auto")) $("auto").onchange = async (e) => { try { await api("PUT", `/api/sources/${id}`, { auto: +e.target.value }); toast(T.saved); await route(); poll(); } catch (er) { fail(er); } };
   if ($("ck")) $("ck").onclick = async (e) => { e.target.disabled = true; try { const r = await api("POST", `/api/sources/${id}/check`); toast(r.error ? T.err[r.error] || T.err[""] : T.checked(r.new)); await route(); poll(); } catch (er) { fail(er); e.target.disabled = false; } };
   if ($("rmS")) $("rmS").onclick = async () => { if (!confirm(T.removeSrc)) return; try { await api("DELETE", `/api/sources/${id}`); location.hash = "#/library"; } catch (e) { fail(e); } };
 }
 async function pagePlaylist(main, id) {
   const p = S.playlists.find((x) => x.id === +id); if (!p) throw new Error(T.err.not_found);
-  await listPage(main, `<div class="hero">${plCover(p)}<div style="min-width:0"><h2>${esc(p.name)}</h2><div class="mut small">${T.episodes(p.count)}${p.duration ? " · " + long(p.duration) : ""}</div></div></div>`, { playlist: id }, T.noPl);
+  await listPage(main, `<div class="hero">${plCover(p)}<div style="min-width:0"><h2>${esc(p.name)}</h2><div class="mut small">${T.episodes(p.count)}${p.duration ? " · " + long(p.duration) : ""}${p.by ? " · 👤 " + esc(p.by) : ""}</div></div></div>`, { playlist: id }, T.noPl);
+  if (!p.mine) return;                // the Admin looks at and plays other people's playlists
   $("extra").innerHTML = `<button class="btn" id="rn">${T.rename}</button><button class="btn bad" id="dl">${T.delPl}</button>`;
   $("rn").onclick = async () => { const name = prompt(T.plName, p.name); if (!name?.trim()) return; try { await api("PUT", `/api/playlists/${id}`, { name }); await route(); } catch (e) { fail(e); } };
   $("dl").onclick = async () => { if (!confirm(T.delPlAsk)) return; try { await api("DELETE", `/api/playlists/${id}`); location.hash = "#/library"; } catch (e) { fail(e); } };

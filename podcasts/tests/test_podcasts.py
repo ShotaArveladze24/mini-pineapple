@@ -152,7 +152,7 @@ import json, shutil, sys
 a = sys.argv
 if "--dump-single-json" in a:
     v = lambda i: {{"id": i * 11, "title": "Video " + i, "duration": 100, "timestamp": 1790000000}}
-    if "watch" in a[-1]: print(json.dumps(v("s")))
+    if "watch" in a[-1]: print(json.dumps({{**v("s"), "id": a[-1][-11:]}}))
     else: print(json.dumps({{"title": "Chan - Videos", "channel": "Chan", "entries": [v("b"), v("a"), {{"id": "l" * 11, "live_status": "is_live"}}]}}))
 else:
     print("POD 5 10 NA", flush=True)
@@ -239,6 +239,46 @@ print(json.dumps({{"is_error": False, "result": "Here:\\n```json\\n" + {json.dum
                               (site + "/nothing", "unreachable"), ("https://www.youtube.com/feed/library", "youtube_link")):
                 assert call(base, "POST", "/api/sources", {"url": bad})[1].get("error") == code, bad
 
+            # YouTube and playlists belong to who added them; the Admin sees them all
+            ch_id, vid = ch["source"], v["id"]
+            state_of = lambda **kw: call(base, "GET", "/api/state", **kw)[1]
+            kinds = lambda **kw: sorted(s["kind"] for s in state_of(**kw)["sources"])
+            state_of(headers={"X-Hub-Name": "Anna"})
+            assert kinds() == ["page", "rss", "videos", "youtube"] == kinds(user="9", admin=True) and kinds(user="2") == ["page", "rss"]
+            assert state_of(user="2")["playlists"] == []
+            p = state_of(user="9", admin=True)["playlists"][0]
+            assert (p["name"], p["by"], p["mine"], p["count"]) == ("Viaggio", "Anna", 0, 2)
+            assert shown(f"playlist={pid}", user="9", admin=True) == [other, e4]
+            assert call(base, "PUT", f"/api/playlists/{pid}", {"name": "x"}, user="9", admin=True)[0] == 404   # looks, only
+            a_video = shown(f"source={ch_id}")[0]
+            for eid in (vid, a_video):
+                assert call(base, "GET", f"/api/episodes/{eid}", user="2")[0] == 404
+                assert call(base, "GET", f"/api/episodes/{eid}", user="9", admin=True)[1]["by"] == "Anna"
+                for act in ("download", "remove", "favorite", "position"):
+                    assert call(base, "POST", f"/api/episodes/{eid}/{act}", {"position": 1}, user="2")[0] == 404
+                assert eid in shown("limit=200") and eid not in shown("limit=200", user="2")
+            assert call(base, "GET", f"/media/{vid}", raw=True, user="2")[0] == 404
+            assert call(base, "GET", f"/media/{vid}", raw=True, user="9", admin=True)[0] == 200
+            assert shown("q=video", user="2") == [] == shown("show=downloads&q=video", user="2") == shown(f"source={ch_id}", user="2")
+            pl2 = call(base, "POST", "/api/playlists", {"name": "Due"}, user="2")[1]["id"]
+            assert call(base, "POST", f"/api/playlists/{pl2}/add", {"episode": vid}, user="2")[0] == 404
+            for m, path in (("PUT", ""), ("DELETE", ""), ("POST", "/check")):
+                assert call(base, m, f"/api/sources/{ch_id}{path}", {"auto": 1}, user="2")[0] == 404
+            # a second person adds the same: each has it, and one removing it does not take it from the other
+            for u in ("https://www.youtube.com/@Chan", "https://youtu.be/" + "s" * 11):
+                assert call(base, "POST", "/api/sources", {"url": u, "auto": 0}, user="2")[1]["new"] is True
+                assert call(base, "POST", "/api/sources", {"url": u, "auto": 0}, user="2")[1]["new"] is False
+            assert kinds(user="2") == ["page", "rss", "videos", "youtube"] and call(base, "GET", f"/media/{vid}", raw=True, user="2")[0] == 200
+            assert "Anna" not in json.dumps(state_of(user="2")) + json.dumps(call(base, "GET", f"/api/episodes/{vid}", user="2")[1])
+            assert call(base, "DELETE", f"/api/sources/{ch_id}", user="2")[0] == 200 == call(base, "POST", f"/api/episodes/{vid}/remove", user="2")[0]
+            assert kinds(user="2") == ["page", "rss"] and kinds() == ["page", "rss", "videos", "youtube"] and "Video s" in ready()
+            # the last one to remove a video deletes it, file included
+            solo = call(base, "POST", "/api/sources", {"url": "https://youtu.be/" + "s" * 10 + "z"}, user="2")[1]["episode"]
+            until(idle, "the second video")
+            n_files = len(list((folder / "library").iterdir()))
+            assert call(base, "POST", f"/api/episodes/{solo}/remove", user="2")[0] == 200
+            assert not store.one("SELECT 1 FROM episodes WHERE id = ?", solo) and len(list((folder / "library").iterdir())) == n_files - 1
+
             # a site with neither feed nor audio: Claude reads it in the morning check
             e = call(base, "POST", "/api/sources", {"url": site + "/empty", "auto": 1})[1]
             assert e["count"] == 0
@@ -286,7 +326,26 @@ print(json.dumps({{"is_error": False, "result": "Here:\\n```json\\n" + {json.dum
             net_srv.shutdown()
 
 
+def test_upgrade():
+    """A database from before YouTube was personal: each thing goes to who had added it, once."""
+    with tempfile.TemporaryDirectory() as t:
+        s = app.Store(Path(t))
+        c = s.conn()
+        c.executescript("""DROP TABLE people; DROP TABLE source_users; DROP TABLE video_users; DELETE FROM settings;
+            INSERT INTO sources (id, kind, feed, title, added_by, added_name) VALUES (1, 'youtube', 'y', 'Y', '7', 'Ugo'),
+                (2, 'videos', 'v', 'V', '', ''), (3, 'rss', 'r', 'R', '7', 'Ugo');
+            INSERT INTO episodes (id, source_id, guid, title, audio_url, first_seen, got_by) VALUES (1, 2, 'a', 'A', 'x', 'd', '8'),
+                (2, 2, 'b', 'B', 'x', 'd', '7'), (3, 1, 'c', 'C', 'x', 'd', NULL);""")
+        c.close()
+        for _ in range(2):
+            s = app.Store(Path(t))
+        see = lambda u, a=False: [e["title"] for e in s.episodes(u, a, {})["episodes"]]
+        assert see("7") == ["C", "B"] and see("8") == ["A"] and see("9") == [] and see("9", True) == ["C", "B", "A"]
+        assert {x["id"] for x in s.sources("8", False)} == {3, 2} and s.episode("9", True, 3)["by"] == "Ugo"
+
+
 if __name__ == "__main__":
     test_units()
+    test_upgrade()
     test_app()
     print("ALL OK")

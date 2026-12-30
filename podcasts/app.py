@@ -2,8 +2,9 @@
 
     python3 app.py <app folder> <port> [--dev]
 
-Sources (podcast feeds, sites with audio links, YouTube channels, playlists and videos) are shared by everybody;
-favourites, playlists and listening positions are personal. Every morning (06:00 unless changed) the Pi looks for new
+Podcasts (feeds and sites with audio links) are shared by everybody. YouTube channels, playlists and videos belong to who
+added them, and so do the app's own playlists: other people do not see them, the Admin sees them all. Favourites and
+listening positions are personal. Every morning (06:00 unless changed) the Pi looks for new
 episodes and downloads the newest ones of each source. That needs no AI: only a site without a feed or audio links is
 read by Claude Code on the Pi, or by a request pasted into Claude (ai.py). Reading the internet is in net.py.
 
@@ -106,8 +107,22 @@ class Store:
                 playlist_id INTEGER NOT NULL REFERENCES playlists(id) ON DELETE CASCADE,
                 episode_id INTEGER NOT NULL REFERENCES episodes(id) ON DELETE CASCADE, position INTEGER NOT NULL,
                 PRIMARY KEY (playlist_id, episode_id));
+            CREATE TABLE IF NOT EXISTS people (user_id TEXT PRIMARY KEY, name TEXT NOT NULL);
+            CREATE TABLE IF NOT EXISTS source_users (source_id INTEGER NOT NULL REFERENCES sources(id) ON DELETE CASCADE,
+                user_id TEXT NOT NULL, PRIMARY KEY (source_id, user_id));
+            CREATE TABLE IF NOT EXISTS video_users (episode_id INTEGER NOT NULL REFERENCES episodes(id) ON DELETE CASCADE,
+                user_id TEXT NOT NULL, PRIMARY KEY (episode_id, user_id));
             UPDATE episodes SET state = 'queued', progress = 0 WHERE state = 'downloading';
             """)
+            if not c.execute("SELECT 1 FROM settings WHERE key = 'owners'").fetchone():
+                # once: what was on YouTube before it became personal goes to who had added it
+                c.executescript("""
+                INSERT OR IGNORE INTO people SELECT added_by, added_name FROM sources WHERE added_by != '' AND added_name != '';
+                INSERT OR IGNORE INTO source_users SELECT id, added_by FROM sources WHERE kind = 'youtube' AND added_by != '';
+                INSERT OR IGNORE INTO video_users SELECT e.id, e.got_by FROM episodes e JOIN sources s ON s.id = e.source_id
+                    WHERE s.kind = 'videos' AND e.got_by != '';
+                INSERT INTO settings VALUES ('owners', '1');
+                """)
 
     def conn(self) -> sqlite3.Connection:
         c = sqlite3.connect(self.folder / "podcasts.db", timeout=20)
@@ -129,12 +144,13 @@ class Store:
         finally:
             c.close()
 
-    def run(self, sql: str, *args) -> int:
+    def run(self, sql: str, *args, count: bool = False) -> int:
+        """The new id for an INSERT, else (or with count) how many rows changed."""
         c = self.conn()
         try:
             with self.lock, c:
                 cur = c.execute(sql, args)
-                return cur.lastrowid if sql.lstrip().upper().startswith("INSERT") else cur.rowcount
+                return cur.lastrowid if sql.startswith("INSERT") and not count else cur.rowcount
         finally:
             c.close()
 
@@ -145,17 +161,70 @@ class Store:
     def set_setting(self, key: str, value: str) -> None:
         self.run("INSERT INTO settings VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value", key, value)
 
-    # ---------- sources and their episodes
-    def sources(self) -> list[dict]:
-        return [dict(r) for r in self.all("""SELECT s.*, COUNT(e.id) AS count, MAX(e.published) AS latest,
-            SUM(e.state = 'ready') AS ready FROM sources s LEFT JOIN episodes e ON e.source_id = s.id
-            GROUP BY s.id ORDER BY latest DESC, s.id DESC""")]
+    # ---------- who sees what: podcasts are for everybody, YouTube only for who added it and the Admin
+    SEES_SOURCE = """(? OR s.kind IN ('rss', 'page')
+        OR EXISTS (SELECT 1 FROM source_users u WHERE u.source_id = s.id AND u.user_id = ?))"""  # admin, person
+    SEES = """(? OR s.kind IN ('rss', 'page')
+        OR EXISTS (SELECT 1 FROM source_users u WHERE u.source_id = s.id AND u.user_id = ?)
+        OR EXISTS (SELECT 1 FROM video_users u WHERE u.episode_id = e.id AND u.user_id = ?))"""  # admin, person, person
 
-    def source(self, sid: int) -> sqlite3.Row:
-        r = self.one("SELECT * FROM sources WHERE id = ?", sid)
+    def met(self, uid: str, name: str) -> None:
+        """Remember a person's name, for the Admin."""
+        r = self.one("SELECT name FROM people WHERE user_id = ?", uid)
+        if uid and name and (not r or r["name"] != name):
+            self.run("INSERT INTO people VALUES (?, ?) ON CONFLICT (user_id) DO UPDATE SET name = excluded.name", uid, name)
+
+    def names(self, table: str, column: str, oid: int, but: str) -> str:
+        """The other people a source or a video belongs to."""
+        return ", ".join(r[0] for r in self.all(f"SELECT COALESCE(p.name, u.user_id) FROM {table} u LEFT JOIN people p "
+                                                f"ON p.user_id = u.user_id WHERE u.{column} = ? AND u.user_id != ? "
+                                                "ORDER BY 1", oid, but))
+
+    # ---------- sources and their episodes
+    def sources(self, uid: str, admin: bool) -> list[dict]:
+        rows = [dict(r) for r in self.all(f"""SELECT s.*, COUNT(e.id) AS count, MAX(e.published) AS latest,
+            SUM(e.state = 'ready') AS ready FROM sources s LEFT JOIN episodes e ON e.source_id = s.id AND {self.SEES}
+            WHERE s.kind = 'videos' OR {self.SEES_SOURCE} GROUP BY s.id ORDER BY latest DESC, s.id DESC""",
+                                              admin, uid, uid, admin, uid)]
+        out = []
+        for s in rows:
+            by, name = s.pop("added_by"), s.pop("added_name")
+            s["mine"], s["by"] = by == uid, name or ""
+            if s["kind"] == "videos":  # one source for everybody's single videos: each person's own ones, and cover
+                if not s["count"]:
+                    continue
+                s["mine"], s["by"] = False, ""
+                s["image"] = self.one(f"SELECT e.image FROM episodes e JOIN sources s ON s.id = e.source_id WHERE "
+                                      f"s.id = ? AND {self.SEES} ORDER BY e.id DESC", s["id"], admin, uid, uid)[0]
+            elif s["kind"] == "youtube":
+                s["mine"] = bool(self.one("SELECT 1 FROM source_users WHERE source_id = ? AND user_id = ?", s["id"], uid))
+                s["by"] = self.names("source_users", "source_id", s["id"], uid) if admin else ""
+            out.append(s)
+        return out
+
+    def source(self, sid: int, uid: str = "", admin: bool = True) -> sqlite3.Row:
+        r = self.one(f"SELECT s.* FROM sources s WHERE s.id = ? AND (s.kind = 'videos' OR {self.SEES_SOURCE})", sid,
+                     admin, uid)
         if not r:
             raise Problem("not_found", 404)
         return r
+
+    def give(self, table: str, column: str, oid: int, uid: str) -> bool:
+        """A source or a video belongs to this person too. False when it did already."""
+        return bool(uid) and bool(self.run(f"INSERT OR IGNORE INTO {table} ({column}, user_id) SELECT ?, ? WHERE NOT "
+                                           f"EXISTS (SELECT 1 FROM {table} WHERE {column} = ? AND user_id = ?)",
+                                           oid, uid, oid, uid, count=True))
+
+    def let_go(self, table: str, column: str, oid: int, uid: str) -> bool:
+        """This person removes something of theirs. True when nobody else has it, so that it can be deleted. (The Admin
+        removes other people's things too: then it was not theirs, and it is deleted.)"""
+        with self.lock:
+            had = self.run(f"DELETE FROM {table} WHERE {column} = ? AND user_id = ?", oid, uid)
+            return not had or not self.one(f"SELECT 1 FROM {table} WHERE {column} = ?", oid)
+
+    def delete_video(self, eid: int) -> None:
+        self.remove_file(eid)
+        self.run("DELETE FROM episodes WHERE id = ?", eid)
 
     def add_source(self, kind: str, feed: str, info: dict, auto: int, uid: str, name: str) -> tuple[int, bool]:
         """(id, True when it is new)"""
@@ -206,18 +275,30 @@ class Store:
     EPISODE = """SELECT e.id, e.source_id, e.title, substr(e.description, 1, 1500) AS description, e.published,
         e.first_seen, e.duration, e.audio_url, e.page_url, COALESCE(NULLIF(e.image, ''), s.image) AS image, e.size,
         e.state, e.progress, e.error, e.auto, e.got_by, s.title AS source, s.kind, COALESCE(t.position, 0) AS position,
-        COALESCE(t.played, 0) AS played, t.favorite IS NOT NULL AS favorite
-        FROM episodes e JOIN sources s ON s.id = e.source_id
-        LEFT JOIN states t ON t.episode_id = e.id AND t.user_id = ? """
+        COALESCE(t.played, 0) AS played, t.favorite IS NOT NULL AS favorite,
+        EXISTS (SELECT 1 FROM source_users u WHERE u.source_id = s.id AND u.user_id = t0.id) OR
+        EXISTS (SELECT 1 FROM video_users u WHERE u.episode_id = e.id AND u.user_id = t0.id) AS mine
+        FROM (SELECT ? AS id) t0 CROSS JOIN episodes e JOIN sources s ON s.id = e.source_id
+        LEFT JOIN states t ON t.episode_id = e.id AND t.user_id = t0.id """
     NEWEST = " ORDER BY COALESCE(NULLIF(e.published, ''), e.first_seen) DESC, e.id DESC"
 
-    def episodes(self, uid: str, q: dict) -> dict:
+    def _shown(self, rows, uid: str, admin: bool) -> list[dict]:
+        out = [dict(r) for r in rows]
+        for e in out:  # whose YouTube it is: only the Admin sees other people's
+            e["by"] = "" if not admin or e["kind"] in ("rss", "page") else \
+                self.names("video_users", "episode_id", e["id"], uid) if e["kind"] == "videos" else \
+                self.names("source_users", "source_id", e["source_id"], uid)
+        return out
+
+    def episodes(self, uid: str, admin: bool, q: dict) -> dict:
         joins, where, args, order = "", [], [uid], self.NEWEST
         what = q.get("show", "")
         if q.get("playlist"):
-            self.playlist(uid, int(q["playlist"]))
+            self.playlist(uid, int(q["playlist"]), admin)
             joins, order = "JOIN playlist_items p ON p.episode_id = e.id AND p.playlist_id = ?", " ORDER BY p.position"
             args.append(int(q["playlist"]))
+        where.append(self.SEES)
+        args += [admin, uid, uid]
         if q.get("source"):
             where.append("e.source_id = ?")
             args.append(int(q["source"]))
@@ -235,15 +316,15 @@ class Store:
             args.append("%" + re.sub(r"([\\%_])", r"\\\1", word) + "%")
         limit = 1000 if q.get("playlist") else min(200, max(1, int(q.get("limit") or PAGE_SIZE)))
         offset = max(0, int(q.get("offset") or 0))
-        rows = self.all(self.EPISODE + joins + (" WHERE " + " AND ".join(where) if where else "") + order
+        rows = self.all(self.EPISODE + joins + " WHERE " + " AND ".join(where) + order
                         + " LIMIT ? OFFSET ?", *args, limit + 1, offset)
-        return {"episodes": [dict(r) for r in rows[:limit]], "more": len(rows) > limit}
+        return {"episodes": self._shown(rows[:limit], uid, admin), "more": len(rows) > limit}
 
-    def episode(self, uid: str, eid: int) -> dict:
-        r = self.one(self.EPISODE + "WHERE e.id = ?", uid, eid)
+    def episode(self, uid: str, admin: bool, eid: int) -> dict:
+        r = self.one(self.EPISODE + "WHERE e.id = ? AND " + self.SEES, uid, eid, admin, uid, uid)
         if not r:
             raise Problem("not_found", 404)
-        return dict(r)
+        return self._shown([r], uid, admin)[0]
 
     def set_state(self, uid: str, eid: int, **fields) -> None:
         names = ", ".join(fields)
@@ -252,26 +333,31 @@ class Store:
                  + ", ".join(f"{n} = excluded.{n}" for n in (*fields, "updated")), uid, eid, *fields.values(), now_utc())
 
     # ---------- playlists
-    def playlists(self, uid: str) -> list[dict]:
-        rows = [dict(r) for r in self.all("""SELECT p.id, p.name, COUNT(i.episode_id) AS count,
-            COALESCE(SUM(e.duration), 0) AS duration FROM playlists p LEFT JOIN playlist_items i ON i.playlist_id = p.id
-            LEFT JOIN episodes e ON e.id = i.episode_id WHERE p.user_id = ? GROUP BY p.id ORDER BY p.name COLLATE NOCASE
-            """, uid)]
+    def playlists(self, uid: str, admin: bool) -> list[dict]:
+        """A person's own; for the Admin also everybody else's, after them."""
+        rows = [dict(r) for r in self.all(f"""SELECT p.id, p.name, p.user_id = ? AS mine,
+            CASE WHEN p.user_id = ? THEN '' ELSE COALESCE(o.name, p.user_id) END AS by, COUNT(e.id) AS count,
+            COALESCE(SUM(e.duration), 0) AS duration FROM playlists p LEFT JOIN people o ON o.user_id = p.user_id
+            LEFT JOIN (SELECT i.playlist_id, e.id, e.duration FROM playlist_items i JOIN episodes e ON e.id = i.episode_id
+                       JOIN sources s ON s.id = e.source_id WHERE {self.SEES}) e ON e.playlist_id = p.id
+            WHERE ? OR p.user_id = ? GROUP BY p.id ORDER BY mine DESC, by COLLATE NOCASE, p.name COLLATE NOCASE""",
+                                              uid, uid, admin, uid, uid, admin, uid)]
         for p in rows:
-            p["images"] = [r[0] for r in self.all("""SELECT DISTINCT COALESCE(NULLIF(e.image, ''), s.image) AS i FROM
-                playlist_items p JOIN episodes e ON e.id = p.episode_id JOIN sources s ON s.id = e.source_id
-                WHERE p.playlist_id = ? AND i != '' ORDER BY p.position LIMIT 4""", p["id"])]
+            p["images"] = [r[0] for r in self.all(f"""SELECT COALESCE(NULLIF(e.image, ''), s.image) AS i
+                FROM playlist_items p JOIN episodes e ON e.id = p.episode_id JOIN sources s ON s.id = e.source_id
+                WHERE p.playlist_id = ? AND i != '' AND {self.SEES} GROUP BY i ORDER BY MIN(p.position) LIMIT 4""",
+                                                  p["id"], admin, uid, uid)]
         return rows
 
-    def playlist(self, uid: str, pid: int) -> sqlite3.Row:
-        r = self.one("SELECT * FROM playlists WHERE id = ? AND user_id = ?", pid, uid)
+    def playlist(self, uid: str, pid: int, any_owner: bool = False) -> sqlite3.Row:
+        r = self.one("SELECT * FROM playlists WHERE id = ? AND (? OR user_id = ?)", pid, any_owner, uid)
         if not r:
             raise Problem("not_found", 404)
         return r
 
-    def playlist_add(self, uid: str, pid: int, eid: int) -> None:
+    def playlist_add(self, uid: str, admin: bool, pid: int, eid: int) -> None:
         self.playlist(uid, pid)
-        self.episode(uid, eid)
+        self.episode(uid, admin, eid)
         self.run("INSERT OR IGNORE INTO playlist_items SELECT ?, ?, COALESCE(MAX(position), 0) + 1 FROM playlist_items "
                  "WHERE playlist_id = ?", pid, eid, pid)
 
@@ -378,9 +464,10 @@ class Checker:
             sid, _ = s.add_source("videos", VIDEOS, {"title": "YouTube", "image": e["image"]}, 0, "", "")
             s.add_episodes(sid, [e])
             eid = s.one("SELECT id FROM episodes WHERE source_id = ? AND guid = ?", sid, vid)["id"]
+            new = s.give("video_users", "episode_id", eid, uid)
             s.queue(eid, uid)
             self.wake.set()
-            return {"episode": eid, "source": sid, "new": True}
+            return {"episode": eid, "source": sid, "new": new}
         if (urlparse(url).hostname or "").lower() in net.YOUTUBE:
             feed = net.youtube_list(url)
             if not feed:
@@ -390,6 +477,10 @@ class Checker:
             info = net.discover(url)
         sid, new = s.add_source(info["kind"], info["feed"] or info["url"], info, auto, uid, name)
         self._store(sid, info)
+        if info["kind"] == "youtube" and s.give("source_users", "source_id", sid, uid) and not new:
+            # somebody else had it: this person is not told, and gets at least the downloads they asked for
+            new, auto = True, max(auto, s.source(sid)["auto"])
+            s.run("UPDATE sources SET auto = ? WHERE id = ?", auto, sid)
         if new:
             s.auto_downloads(sid, auto)
             self.wake.set()
@@ -727,7 +818,9 @@ def make_handler(folder: Path, store: Store, checker: Checker, dev: bool = False
             return uid, unquote(self.headers.get("X-Hub-Name") or "")[:100], self.headers.get("X-Hub-Admin") == "1"
 
         def _media(self, eid: int, download: bool) -> None:
-            r = store.one("SELECT title, file FROM episodes WHERE id = ? AND state = 'ready'", eid)
+            uid, _, admin = self._user()
+            r = store.one("SELECT e.title, e.file FROM episodes e JOIN sources s ON s.id = e.source_id WHERE e.id = ? AND "
+                          "e.state = 'ready' AND " + store.SEES, eid, admin, uid, uid)
             try:
                 f = (store.lib / r["file"]).open("rb") if r else None
             except OSError:
@@ -773,7 +866,7 @@ def make_handler(folder: Path, store: Store, checker: Checker, dev: bool = False
                 return self._send(200, b"ok")
             if not self._allowed():
                 return self._send(403, b"Open this app from Pineapple Hub.")
-            uid, _, admin = self._user()
+            uid, name, admin = self._user()
             q = {k: v[0] for k, v in parse_qs(url.query).items()}
             if url.path in ("/", "/index.html"):
                 return self._send(200, PAGE_FILE.read_bytes(), "text/html; charset=utf-8")
@@ -781,13 +874,17 @@ def make_handler(folder: Path, store: Store, checker: Checker, dev: bool = False
                 return self._media(int(m.group(1)), bool(q.get("dl")))
             try:
                 if url.path == "/api/state":
-                    waiting = store.one("SELECT COUNT(*) FROM episodes WHERE state IN ('queued', 'downloading')")[0]
-                    return self._json({"sources": store.sources(), "playlists": store.playlists(uid),
-                                       "me": {"id": uid, "admin": admin}, "waiting": waiting, "checking": checker.running})
+                    store.met(uid, name)
+                    waiting = store.one("SELECT COUNT(*) FROM episodes e JOIN sources s ON s.id = e.source_id WHERE "
+                                        "e.state IN ('queued', 'downloading') AND " + store.SEES, admin, uid, uid)[0]
+                    return self._json({"sources": store.sources(uid, admin), "playlists": store.playlists(uid, admin),
+                                       "me": {"id": uid, "admin": admin}, "waiting": waiting,
+                                       # the name may be of somebody else's channel
+                                       "checking": checker.running and (checker.running if admin else "…")})
                 if url.path == "/api/episodes":
-                    return self._json(store.episodes(uid, q))
+                    return self._json(store.episodes(uid, admin, q))
                 if m := re.fullmatch(r"/api/episodes/(\d{1,12})", url.path):
-                    return self._json(store.episode(uid, int(m.group(1))))
+                    return self._json(store.episode(uid, admin, int(m.group(1))))
                 if url.path == "/api/search":
                     return self._json({"podcasts": net.search_podcasts(q.get("q", ""))})
                 if url.path == "/api/settings":
@@ -867,7 +964,7 @@ def make_handler(folder: Path, store: Store, checker: Checker, dev: bool = False
                     raise Problem("no_name")
                 pid = store.run("INSERT INTO playlists (user_id, name, created) VALUES (?, ?, ?)", uid, title, now_utc())
                 if body.get("episode"):
-                    store.playlist_add(uid, pid, int(body["episode"]))
+                    store.playlist_add(uid, admin, pid, int(body["episode"]))
                 return {"id": pid}
 
             m = re.fullmatch(r"/api/(sources|episodes|playlists)/(\d{1,12})(?:/([a-z]+))?", path)
@@ -875,7 +972,9 @@ def make_handler(folder: Path, store: Store, checker: Checker, dev: bool = False
                 raise Problem("not_found", 404)
             what, oid, action = m.group(1), int(m.group(2)), m.group(3) or ""
             if what == "sources":
-                src = store.source(oid)
+                src = store.source(oid, uid, admin)
+                if src["kind"] == "videos":
+                    raise Problem("not_found", 404)  # its videos are removed one by one
                 if method == "POST" and action == "check":
                     new = checker.refresh(src)
                     after = store.source(oid)
@@ -888,17 +987,21 @@ def make_handler(folder: Path, store: Store, checker: Checker, dev: bool = False
                     checker.wake.set()
                     return None
                 if method == "DELETE" and not action:
+                    if src["kind"] == "youtube":  # who gets here has it, or is the Admin
+                        return store.delete_source(oid) if store.let_go("source_users", "source_id", oid, uid) else None
                     if not admin and src["added_by"] != uid:
                         raise Problem("not_yours", 403)
                     return store.delete_source(oid)
             if what == "episodes" and method == "POST":
-                e = store.episode(uid, oid)
+                e = store.episode(uid, admin, oid)
                 if action == "download":
                     store.queue(oid, uid)
                     checker.wake.set()
                     return None
                 if action == "remove":
-                    if not admin and e["got_by"] != uid:
+                    if e["kind"] == "videos":
+                        return store.delete_video(oid) if store.let_go("video_users", "episode_id", oid, uid) else None
+                    if not admin and not e["mine"] and e["got_by"] != uid:
                         raise Problem("not_yours", 403)
                     return store.remove_file(oid)
                 if action == "favorite":
@@ -923,7 +1026,7 @@ def make_handler(folder: Path, store: Store, checker: Checker, dev: bool = False
                     store.run("DELETE FROM playlists WHERE id = ?", oid)
                     return None
                 if method == "POST" and action == "add":
-                    return store.playlist_add(uid, oid, int(body["episode"]))
+                    return store.playlist_add(uid, admin, oid, int(body["episode"]))
                 if method == "POST" and action == "remove":
                     store.run("DELETE FROM playlist_items WHERE playlist_id = ? AND episode_id = ?", oid,
                               int(body["episode"]))
