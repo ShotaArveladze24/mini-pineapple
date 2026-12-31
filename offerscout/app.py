@@ -60,6 +60,17 @@ def today() -> str:
 
 # ------------------------------------------------------------------ .env
 
+def watcher_status(folder: Path) -> dict | None:
+    """What the File Watcher (docs/FILEWATCHER.md) did last with the files for this app; None when it is not installed."""
+    try:
+        state = json.loads((folder.parent / "file-watcher" / "state.json").read_text(encoding="utf-8"))
+        files = [f for f in state["files"].values() if f["app"] in ("offer-scout", "")]
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        return None
+    return {"checked_at": state.get("checked_at"), "problem": bool(state.get("problem")),
+            "files": sorted(files, key=lambda f: f["at"], reverse=True)[:3]}
+
+
 def read_env(folder: Path) -> dict:
     out = {}
     try:
@@ -588,7 +599,8 @@ def make_handler(folder: Path, store: Store, runner: Runner, dev: bool = False):
             settings = dict(s)
             if admin:
                 settings.update({k: mask(env.get(v, "")) for k, v in KEYS.items()})
-            return {"me": {"id": uid, "name": name, "admin": admin}, "settings": settings,
+            return {"watcher": watcher_status(folder),
+                    "me": {"id": uid, "name": name, "admin": admin}, "settings": settings,
                     "has_key": s["provider"] == "none" or bool(env.get("ANTHROPIC_API_KEY" if s["provider"] == "claude"
                                                                        else "GEMINI_API_KEY")),
                     "template_url": agents.TEMPLATE_URL,

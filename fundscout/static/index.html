@@ -82,6 +82,8 @@ const T_IT = {
   noneTr: "Nessun tema con questi filtri.", close: "Chiudi",
   tr: "📈 Tendenze",
   menu: "Menu",
+  fw: "Importazione automatica: ogni giorno alle 07:45.", fwLast: "Ultimo controllo", fwNo: "⚠️ Il deposito dei file non è raggiungibile.",
+  fwSt: { imported: "importato", known: "già importato a mano", waiting: "in attesa, riprova domani", failed: "non importato" },
   settings: "⚙️ Impostazioni",
   trIntro: "Temi su cui i finanziamenti si stanno muovendo, a partire dal lavoro del BDT (l'ufficio dell'ITU per lo sviluppo, ITU-D), e opportunità collegate. Li trova un'altra sessione Claude: copia la richiesta Tendenze in 📥 Importa, anche per programmarla.",
   trNone: "Nessuna tendenza: importa un file funding-trends in 📥 Importa.",
@@ -147,6 +149,8 @@ const T_EN = {
   noneTr: "No topic matches these filters.", close: "Close",
   tr: "📈 Trends",
   menu: "Menu",
+  fw: "Automatic import: every day at 07:45.", fwLast: "Last check", fwNo: "⚠️ The files' repository cannot be reached.",
+  fwSt: { imported: "imported", known: "already imported by hand", waiting: "waiting, tried again tomorrow", failed: "not imported" },
   settings: "⚙️ Settings",
   trIntro: "Topics where funding is moving, starting from the work of BDT (ITU's development bureau, ITU-D), and opportunities in them. Another Claude session finds them: copy the Trends request in 📥 Import, also to schedule it.",
   trNone: "No trends yet: import a funding-trends file in 📥 Import.",
@@ -212,6 +216,8 @@ const T_ES = {
   noneTr: "Ningún tema con estos filtros.", close: "Cerrar",
   tr: "📈 Tendencias",
   menu: "Menú",
+  fw: "Importación automática: cada día a las 07:45.", fwLast: "Última comprobación", fwNo: "⚠️ No se puede acceder al repositorio de los archivos.",
+  fwSt: { imported: "importado", known: "ya importado a mano", waiting: "en espera, se reintenta mañana", failed: "no importado" },
   settings: "⚙️ Ajustes",
   trIntro: "Temas en los que se mueve la financiación, a partir del trabajo de la BDT (la oficina de desarrollo de la UIT, UIT-D), y oportunidades relacionadas. Los encuentra otra sesión de Claude: copia la solicitud de Tendencias en 📥 Importar, también para programarla.",
   trNone: "Ninguna tendencia: importa un archivo funding-trends en 📥 Importar.",
@@ -277,6 +283,8 @@ const LOC = { it: "it-CH", en: "en-GB", es: "es-ES" }[LANG];
 const T = { it: T_IT, en: T_EN, es: T_ES }[LANG];
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const watcherBox = (w) => !w ? "" : `<div class="small muted" style="margin:.4rem 0">🕢 ${T.fw}${w.checked_at ? ` ${T.fwLast}: ${esc(new Date(w.checked_at).toLocaleString(LOC, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }))}.` : ""}${w.problem ? `<br>${T.fwNo}` : ""}
+  ${w.files.map((f) => `<br>${{ imported: "✅", known: "☑️", waiting: "⏳" }[f.status] || "❌"} <span style="overflow-wrap:anywhere">${esc(f.name)}</span>: ${T.fwSt[f.status] || ""}${f.detail ? ` (${esc(f.detail)})` : ""}`).join("")}</div>`;
 const S = { me: {}, settings: {}, criteria: {}, imports: [], urls: {}, calls: [] };
 const F = { q: "", topic: "", open: true, hidden: false, sort: "deadline" };
 const usd = n => n >= 1e6 ? `${+(n / 1e6).toFixed(2)}M USD` : n >= 1e3 ? `${+(n / 1e3).toFixed(1)}k USD` : `${n} USD`;
@@ -471,7 +479,7 @@ async function showImport() {
         ${i.summary && attr === "undo" ? `<div class="muted" style="white-space:pre-wrap;margin-top:.2rem">${esc(i.summary)}</div>` : ""}
         ${i.notes ? `<div class="muted" style="white-space:pre-wrap">${esc(i.notes)}</div>` : ""}</td>
       <td>${S.me.admin ? `<button class="btn small danger" data-${attr}="${i.id}">${T.undo}</button>` : ""}</td></tr>`;
-  $("main").innerHTML = `<p class="muted small">${T.sched}</p>
+  $("main").innerHTML = `<p class="muted small">${T.sched}</p>${watcherBox(S.watcher)}
     ${request("prompt", `${T.calls} · ${T.impT}`, T.step1, u.prompt, u.template, u.schema)}
     ${request("trends", `${T.tr} · ${T.impTr}`, T.trStep, u.t_prompt, u.t_template, u.t_schema)}
     <div class="card"><h3>📥 ${T.upT}</h3><p class="small">${T.up}</p>

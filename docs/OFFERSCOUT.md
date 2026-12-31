@@ -34,6 +34,8 @@ Offer Scout starts with no AI of its own ("None: I import the results" in ⚙️
 3. Back in the product: **📄 Scegli il file .json** (or paste the text, even with a ```json block around it) →
    **Importa**.
 
+Or automatically: every day at 07:45 the [File Watcher](FILEWATCHER.md) imports the files of Claude's scheduled tasks.
+
 Format `offer-scout/1`, public links that the other session can fetch:
 
 - Template: https://raw.githubusercontent.com/ShotaArveladze24/mini-pineapple/main/offerscout/import/template.json

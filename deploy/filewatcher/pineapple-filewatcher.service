@@ -1,0 +1,10 @@
+# Installed by deploy/filewatcher/install.sh (__CODE__ and __DIR__ are filled in there). Run by its timer.
+[Unit]
+Description=Pineapple File Watcher: imports the JSON files of Claude's scheduled tasks
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 __CODE__/watch.py __DIR__
+TimeoutStartSec=3600
+Nice=10

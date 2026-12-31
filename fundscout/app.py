@@ -61,6 +61,17 @@ def today() -> str:
 
 # ------------------------------------------------------------------ .env
 
+def watcher_status(folder: Path) -> dict | None:
+    """What the File Watcher (docs/FILEWATCHER.md) did last with the files for this app; None when it is not installed."""
+    try:
+        state = json.loads((folder.parent / "file-watcher" / "state.json").read_text(encoding="utf-8"))
+        files = [f for f in state["files"].values() if f["app"] in ("funding-scout", "")]
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        return None
+    return {"checked_at": state.get("checked_at"), "problem": bool(state.get("problem")),
+            "files": sorted(files, key=lambda f: f["at"], reverse=True)[:3]}
+
+
 def read_env(folder: Path) -> dict:
     out = {}
     try:
@@ -544,7 +555,8 @@ def make_handler(folder: Path, store: Store, dev: bool = False):
                 settings.update({k: s[k] for k in s if k.startswith("smtp_")})
                 pw = smtp_password(folder)
                 settings["smtp_password"] = f"…{pw[-2:]}" if pw else ""
-            return {"me": {"id": uid, "name": name, "admin": admin, "email": store.user_email(uid)},
+            return {"watcher": watcher_status(folder),
+                    "me": {"id": uid, "name": name, "admin": admin, "email": store.user_email(uid)},
                     "settings": settings, "criteria": store.criteria(), "today": today(),
                     "mail_ready": bool(s["smtp_host"] and s["smtp_from"]),
                     "urls": {"template": funding.TEMPLATE_URL, "schema": funding.SCHEMA_URL,

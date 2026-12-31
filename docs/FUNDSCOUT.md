@@ -98,6 +98,8 @@ Published in this repository, so the other session can fetch them:
 | `un_eligibility` | eligible, likely or unclear |
 | `eligibility`, `regions`, `description`, `notes` | who can apply, where, what, anything to watch out for |
 
+Every day at 07:45 the [File Watcher](FILEWATCHER.md) imports the files of Claude's scheduled tasks by itself.
+
 ## The trends file (format `funding-trends/1`)
 
 [Request](../fundscout/import/PROMPT-TRENDS.md) · [template](../fundscout/import/trends-template.json) ·

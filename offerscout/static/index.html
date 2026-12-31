@@ -82,6 +82,8 @@
 const LANG = (l => l.startsWith("it") ? "it" : l.startsWith("es") ? "es" : "en")((document.documentElement.dataset.hubLang || navigator.language || "it").toLowerCase());
 document.documentElement.lang = LANG;
 const T_IT = {
+  fw: "Importazione automatica: ogni giorno alle 07:45.", fwLast: "Ultimo controllo", fwNo: "⚠️ Il deposito dei file non è raggiungibile.",
+  fwSt: { imported: "importato", known: "già importato a mano", waiting: "in attesa, riprova domani", failed: "non importato" },
   app: "Caccia all'offerta", list: "🏷️ Prodotti", settings: "⚙️ Impostazioni", add: "＋ Prodotto",
   introImport: "Apri un prodotto, copia la richiesta per un'altra sessione Claude e importa qui il file JSON che produce: il Raspberry controlla prezzi e link e segna le novità.",
   intro: h => `Ogni mattina alle ${h} gli agenti cercano offerte per i prodotti attivi: negozi online che consegnano in Svizzera e negozi a Ginevra. Disattiva un prodotto quando non ti serve più.`,
@@ -119,6 +121,8 @@ const T_IT = {
     not_json: "Il file non contiene JSON valido.", no_offers: "Nel JSON manca la lista \"offers\".", bad_key: "Chiave non valida.", no_key: "Incolla prima la chiave.", no_telegram: "Nessun bot Telegram configurato.", not_found: "Non trovato.", network: "Il Raspberry non risponde.", other: "Errore" },
 };
 const T_EN = {
+  fw: "Automatic import: every day at 07:45.", fwLast: "Last check", fwNo: "⚠️ The files' repository cannot be reached.",
+  fwSt: { imported: "imported", known: "already imported by hand", waiting: "waiting, tried again tomorrow", failed: "not imported" },
   app: "Offer Scout", list: "🏷️ Products", settings: "⚙️ Settings", add: "＋ Product",
   introImport: "Open a product, copy the request for another Claude session and import here the JSON file it makes: the Raspberry checks prices and links and marks what is new.",
   intro: h => `Every morning at ${h} the agents look for offers on the active products: online shops that deliver to Switzerland and shops in Geneva. Switch a product off when you no longer need it.`,
@@ -156,6 +160,8 @@ const T_EN = {
     not_json: "The file is not valid JSON.", no_offers: "The JSON has no \"offers\" list.", bad_key: "Not a valid key.", no_key: "Paste the key first.", no_telegram: "No Telegram bot set up.", not_found: "Not found.", network: "The Raspberry does not answer.", other: "Error" },
 };
 const T_ES = {
+  fw: "Importación automática: cada día a las 07:45.", fwLast: "Última comprobación", fwNo: "⚠️ No se puede acceder al repositorio de los archivos.",
+  fwSt: { imported: "importado", known: "ya importado a mano", waiting: "en espera, se reintenta mañana", failed: "no importado" },
   app: "Cazaofertas", list: "🏷️ Productos", settings: "⚙️ Ajustes", add: "＋ Producto",
   introImport: "Abre un producto, copia la solicitud para otra sesión de Claude e importa aquí el archivo JSON que genera: la Raspberry comprueba precios y enlaces y marca las novedades.",
   intro: h => `Cada mañana a las ${h} los agentes buscan ofertas para los productos activos: tiendas en línea que entregan en Suiza y tiendas en Ginebra. Desactiva un producto cuando ya no lo necesites.`,
@@ -200,6 +206,8 @@ const chf = n => n == null ? "" : `${Number(n).toLocaleString("de-CH", { minimum
 const when = iso => iso ? new Date(iso).toLocaleString(LOC, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "";
 const dayOf = d => d ? new Date(d + "T12:00").toLocaleDateString(LOC, { day: "numeric", month: "short" }) : "";
 const agentName = k => S.agents[k] ? `${S.agents[k].icon} ${S.agents[k][LANG]}` : k;
+const watcherBox = (w) => !w ? "" : `<div class="small muted" style="margin:.4rem 0">🕢 ${T.fw}${w.checked_at ? ` ${T.fwLast}: ${esc(new Date(w.checked_at).toLocaleString(LOC, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }))}.` : ""}${w.problem ? `<br>${T.fwNo}` : ""}
+  ${w.files.map((f) => `<br>${{ imported: "✅", known: "☑️", waiting: "⏳" }[f.status] || "❌"} <span style="overflow-wrap:anywhere">${esc(f.name)}</span>: ${T.fwSt[f.status] || ""}${f.detail ? ` (${esc(f.detail)})` : ""}`).join("")}</div>`;
 const S = { agents: {}, watches: [], settings: {}, me: {}, running: null };
 let poll = null;
 
@@ -316,7 +324,7 @@ async function showWatch(id, quiet) {
     ${!S.has_key ? `<div class="notice">${S.me.admin ? T.noKey : T.noKeyUser}</div>` : ""}
     ${runningHere ? runBox(d.running) : ""}
     <div class="card"><details id="impBox" ${S.settings.provider === "none" ? "open" : ""}><summary><b>${T.imp}</b></summary>
-      <p class="small muted">${T.impHelp}</p>
+      <p class="small muted">${T.impHelp}</p>${watcherBox(S.watcher)}
       <div class="row"><button class="btn" id="cpPrompt">${T.copyPrompt}</button>
         <a class="btn" href="${esc(S.template_url)}" target="_blank" rel="noopener noreferrer">${T.template} ↗</a></div>
       <label class="btn" style="margin-top:.5rem;display:inline-block">${T.pickFile}<input type="file" id="impFile" accept=".json,application/json,text/plain" hidden></label>

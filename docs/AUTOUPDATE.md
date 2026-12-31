@@ -25,6 +25,7 @@ a restart). When GitHub has new commits it pulls them and restarts **only the ap
 | `requirements.txt` | update the packages of `.venv`, restart the hub and Mini Pineapple |
 | `tpgjourney/`, `docscan/`, `tgtghistory/`, `ytaudio/`, `homeorg/`, `offerscout/`, `fundscout/`, `podcasts/` | restart that app (`tpg-journey`, `docscan`, `tgtg-history`, `yt-audio`, `home-organizer`, `offer-scout`, `funding-scout`, `podcast-player`) |
 | `deploy/<one of those seven>/` or their `requirements.txt`, `deploy/ttsreader/`, `deploy/gameslobby/` | run that app's `install.sh` again (it restarts it) |
+| `deploy/filewatcher/` | install the [File Watcher](FILEWATCHER.md) again |
 | other setups (Mini Pineapple's own install, Docker apps, …) | not done: the log says **TO DO BY HAND** |
 
 An app that is not installed on this Pi is left alone. Nothing new on GitHub: nothing happens, nothing is logged.
