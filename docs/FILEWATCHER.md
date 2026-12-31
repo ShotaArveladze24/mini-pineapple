@@ -31,6 +31,26 @@ Auto-update installs it (by hand: `bash ~/Webapp_PNC/mini-pineapple/deploy/filew
 1. Show the Raspberry's public key: `cat ~/Webapp_PNC/file-watcher/key.pub`
 2. On GitHub: `pineapple-inbox` → Settings → Deploy keys → Add deploy key. Paste it and leave **Allow write access** off.
 
+3. The scheduled tasks can only write to a repository that was added when they were created, so they are made again,
+   once, in a **new chat on claude.ai**, with this message:
+
+```
+Add my private GitHub repository ShotaArveladze24/pineapple-inbox to this chat, with write access.
+Then replace my three scheduled tasks "Lavatrice", "Funding Scout search" and "Trends For BDT": for each one make a new
+scheduled task with that repository, the same name, the same schedule and time zone, the same model, and exactly the same
+instructions, plus this paragraph at the end:
+
+"Delivery: besides giving me the file as usual, commit the same .json file to the repository
+ShotaArveladze24/pineapple-inbox and push it to its branch main (no pull request, no other branch, nothing else changed;
+if the push is rejected, pull with rebase and push again). My Raspberry Pi imports it from there every day at 07:45. In
+your final message say in one line whether the push worked, and if not, the exact error."
+
+When the three new ones exist, turn the old ones off (do not delete them), so that nothing runs twice. Then run the new
+"Lavatrice" once now and tell me whether its file is in the repository.
+```
+
+A new scheduled task for one of these apps needs the same: the repository, and the Delivery paragraph.
+
 ## Use
 
 ```
