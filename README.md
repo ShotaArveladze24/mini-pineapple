@@ -4,7 +4,7 @@ A private baby tracker for a Raspberry Pi 5: a **web app** plus the Telegram bot
 
 | Feature | Web | Telegram |
 |---|---|---|
-| Feeding (breast timer with side suggestion, bottles), diapers, sleep, pumping | Care page: one-tap buttons, 24-hour strip, log a past sleep, 7-day table | `/menu` (one-tap buttons), `/feed`, `/bottle 90`, `/diaper wet`, `/sleep`, `/wake`, `/sleep @13:10 @14:40`, `/last`, `/day` |
+| Feeding (breast timer with side suggestion, bottles), diapers, sleep, pumping | Care page: a section for milk and diapers (proposes the last quantity and 10 minutes ago, trends over 7/14/30 days), timers for breast and sleep, 24-hour strip, 7-day table | `/menu` (one-tap buttons), `/feed`, `/bottle 90`, `/diaper wet`, `/sleep`, `/wake`, `/sleep @13:10 @14:40`, `/last`, `/day` |
 | **Trends**: sleep (total, night/naps, number of sleeps, longest stretch, average), feeds per day and interval, diapers per day | Trends page (7/14/30 days): averages, sleep-pattern strips, charts, day-by-day table | `/stats`, `/stats 14` |
 | **Daily diary**: your notes with a mood, plus everything logged that day (care, meds, temperatures, appointments, growth, milestones, vaccines, photos) | Diary page per day, printable | `/diary`, `/diary yesterday`, `/diary 😊 First walk in the park` |
 | Weight, height, head circumference, **WHO percentiles** (0–24 months) | Growth page: WHO charts P3–P97, percentile per value | `/weight 4.2`, `/height 55`, `/head 37`, `/growth` |

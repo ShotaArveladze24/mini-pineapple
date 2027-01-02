@@ -220,6 +220,31 @@ th { color: var(--muted); font-weight: 500; font-size: .85rem; border-top: 0; }
 .empty { text-align: center; padding: 2rem 1rem; color: var(--muted); }
 .login { max-width: 360px; margin: 12vh auto; }
 .chart-box { position: relative; height: 320px; }
+.chart-box.short { height: 220px; }
+
+/* Care: milk and diapers */
+.log-card { border-top: 4px solid var(--diaper); }
+.log-card.milk { border-top-color: var(--feed); }
+.log-card p { margin: 0 0 .7rem; }
+.stepper { display: grid; grid-template-columns: 3.2rem 1fr 3.2rem; gap: .5rem; }
+.stepper input { text-align: center; font-size: 1.5rem; font-weight: 700; padding: .3rem; appearance: textfield; -moz-appearance: textfield; }
+.stepper input::-webkit-inner-spin-button, .stepper input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+.stepper button { justify-content: center; font-size: 1.5rem; }
+.choices { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: .5rem; }
+.choices button { justify-content: center; text-align: center; min-height: 3.1rem; padding: .4rem; }
+
+/* confirmation after saving: goes away by itself */
+.toast {
+  position: fixed; left: 50%; bottom: calc(1.2rem + env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 30;
+  width: max-content; max-width: calc(100vw - 2rem); padding: .75rem 1.1rem; border-radius: 12px;
+  background: #2f6b3a; color: #fff; box-shadow: 0 6px 24px rgba(0, 0, 0, .3); pointer-events: none;
+  animation: toast 4.5s ease forwards;
+}
+@keyframes toast {
+  0% { opacity: 0; transform: translate(-50%, 1rem); }
+  6%, 88% { opacity: 1; transform: translate(-50%, 0); }
+  100% { opacity: 0; visibility: hidden; transform: translate(-50%, 0); }
+}
 
 /* vaccines */
 .progress { height: 8px; border-radius: 999px; background: var(--line); overflow: hidden; margin-top: .3rem; }

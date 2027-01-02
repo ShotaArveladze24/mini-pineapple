@@ -7,7 +7,67 @@
   <div class="row"><a class="btn ghost tiny" href="/trends">📈 Trends</a><a class="btn ghost tiny" href="/diary">📔 Diary</a></div>
 </div>
 
+{% if saved %}<div class="toast" role="status" id="toast">✅ <b>Saved</b> · {{ describe(saved) }}</div>{% endif %}
+
+<section id="milk-diapers" style="margin-top:.8rem" aria-label="Milk and diapers">
 <div class="grid">
+  <div class="card log-card milk">
+    <h2>🍼 Milk</h2>
+    <p class="small muted">Last bottle: {% if last_bottle %}<b>{{ last_bottle.start_at|fmt('%H:%M') if last_bottle.start_at.date() == today else last_bottle.start_at|fmt('%a %d/%m %H:%M') }}</b>{% if last_bottle.amount_ml %} · {{ last_bottle.amount_ml }} ml{% endif %} · {{ ago(last_bottle.start_at) }}{% else %}—{% endif %}<br>
+      Today: <b>{{ today_sum.bottle_ml }} ml</b> · {{ _n('{n} bottle', '{n} bottles', today_sum.bottles) }}</p>
+    <form method="post" action="/care/action" class="stack once">
+      <div>
+        <label for="milk-ml">Quantity (ml)</label>
+        <div class="stepper">
+          <button type="button" class="ghost" data-step="-10" aria-label="10 ml less">−</button>
+          <input id="milk-ml" name="ml" type="number" inputmode="numeric" min="1" max="999" required value="{{ bottle_ml }}">
+          <button type="button" class="ghost" data-step="10" aria-label="10 ml more">+</button>
+        </div>
+      </div>
+      <div><label for="milk-at">Time ({{ _('{n} minutes ago', n=minutes_ago) }})</label>
+        <input id="milk-at" type="datetime-local" name="at" required value="{{ default_at|dtlocal }}" data-ago></div>
+      <div class="choices">
+        <button name="action" value="bottle_formula">🍼 Formula</button>
+        <button name="action" value="bottle_breastmilk">🍼 Breast milk</button>
+      </div>
+    </form>
+  </div>
+
+  <div class="card log-card">
+    <h2>🧷 Diaper</h2>
+    <p class="small muted">Last diaper: {% if st.diaper %}<b>{{ st.diaper.start_at|fmt('%H:%M') if st.diaper.start_at.date() == today else st.diaper.start_at|fmt('%a %d/%m %H:%M') }}</b> · {{ diaper_labels.get(st.diaper.detail, '') }} · {{ ago(st.diaper.start_at) }}{% else %}—{% endif %}<br>
+      Today: <b>{{ _n('{n} diaper', '{n} diapers', today_sum.diapers) }}</b> · 💧 {{ today_sum.wet }} · 💩 {{ today_sum.dirty }}</p>
+    <form method="post" action="/care/action" class="stack once">
+      <div><label for="diaper-at">Time ({{ _('{n} minutes ago', n=minutes_ago) }})</label>
+        <input id="diaper-at" type="datetime-local" name="at" required value="{{ default_at|dtlocal }}" data-ago></div>
+      <div class="choices">
+        <button name="action" value="wet">💧 Wet</button>
+        <button name="action" value="dirty">💩 Dirty</button>
+        <button name="action" value="both">💧💩 Both</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="card" id="care-trends" style="margin-top:1rem">
+  <div class="spread">
+    <h2>📈 Milk and diaper trends</h2>
+    <div class="row">{% for n in (7, 14, 30) %}<a class="btn tiny {{ '' if n == days else 'ghost' }}" href="/care?days={{ n }}#care-trends">{{ _('{n} days', n=n) }}</a>{% endfor %}</div>
+  </div>
+  <div class="grid">
+    <div>
+      <p class="small muted">🍼 {% if avg.days %}Average per day: <b>{{ avg.bottle_ml|round|int }} ml</b> · {{ _('{n} bottles', n='%.1f'|format(avg.bottles)) }}{% else %}Averages appear after the first full day{% endif %}</p>
+      <div class="chart-box short"><canvas id="c-milk" role="img" aria-label="Milk per day"></canvas></div>
+    </div>
+    <div>
+      <p class="small muted">🧷 {% if avg.days %}Average per day: <b>{{ _('{n} diapers', n='%.1f'|format(avg.diapers)) }}</b> · 💧 {{ '%.1f'|format(avg.wet) }} · 💩 {{ '%.1f'|format(avg.dirty) }}{% else %}Averages appear after the first full day{% endif %}</p>
+      <div class="chart-box short"><canvas id="c-diaper" role="img" aria-label="Diapers per day"></canvas></div>
+    </div>
+  </div>
+</div>
+</section>
+
+<div class="grid" style="margin-top:1rem">
   <div class="card">
     <h2>Now</h2>
     <ul class="list small">
@@ -21,8 +81,8 @@
   </div>
 
   <div class="card">
-    <h2>Log</h2>
-    <form method="post" action="/care/action" class="stack">
+    <h2>🤱 Breastfeeding and sleep</h2>
+    <form method="post" action="/care/action" class="stack once">
       <div class="row">
         {% if st.feeding %}
           <button name="action" value="stop_feed">⏹ Stop feeding</button>
@@ -34,25 +94,18 @@
         {% if st.sleeping %}<button name="action" value="sleep_stop">👀 Woke up</button>
         {% else %}<button class="ghost" name="action" value="sleep_start">😴 Fell asleep</button>{% endif %}
       </div>
-      <div class="row">
-        <button class="ghost" name="action" value="wet">💧 Wet</button>
-        <button class="ghost" name="action" value="dirty">💩 Dirty</button>
-        <button class="ghost" name="action" value="both">💧💩 Both</button>
-      </div>
       <div class="fields">
-        <div><label>Bottle / pump (ml)</label><input name="ml" inputmode="numeric" placeholder="90"></div>
         <div><label>Breast minutes (finished feed)</label><input name="minutes" inputmode="numeric" placeholder="optional"></div>
         <div><label>When (empty = now)</label><input type="datetime-local" name="at"></div>
       </div>
-      <div class="row">
-        <button class="ghost" name="action" value="bottle_formula">🍼 Formula</button>
-        <button class="ghost" name="action" value="bottle_breastmilk">🍼 Breast milk</button>
-        <button class="ghost" name="action" value="pump">🥛 Pumped</button>
-      </div>
+    </form>
+    <form method="post" action="/care/action" class="fields once" style="margin-top:.8rem">
+      <div><label for="pump-ml">Pumped (ml)</label><input id="pump-ml" name="ml" type="number" inputmode="numeric" min="1" max="999" required value="{{ pump_ml }}"></div>
+      <div><button class="ghost" name="action" value="pump">🥛 Pumped</button></div>
     </form>
     <details style="margin-top:.6rem">
       <summary class="small">😴 Log a past sleep (from – to)</summary>
-      <form method="post" action="/care/action" class="fields" style="margin-top:.5rem">
+      <form method="post" action="/care/action" class="fields once" style="margin-top:.5rem">
         <div><label for="sl-from">Fell asleep</label><input id="sl-from" type="datetime-local" name="at" required></div>
         <div><label for="sl-to">Woke up</label><input id="sl-to" type="datetime-local" name="until" required></div>
         <div><button name="action" value="sleep_log">Save sleep</button></div>
@@ -102,4 +155,55 @@
   </table>
   </div>
 </div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(() => {
+  // the confirmation is shown once: a reload or "back" must not repeat it
+  const url = new URL(location.href);
+  if (url.searchParams.has('saved')) { url.searchParams.delete('saved'); history.replaceState(null, '', url); }
+
+  document.querySelectorAll('.stepper [data-step]').forEach(b => b.addEventListener('click', () => {
+    const i = b.parentElement.querySelector('input');
+    i.value = Math.min(Math.max((+i.value || 0) + +b.dataset.step, +i.min), +i.max);
+  }));
+
+  // the proposed time follows the clock while the page stays open, until the person changes it
+  const loaded = Date.now(), times = [...document.querySelectorAll('input[data-ago]')];
+  times.forEach(i => {
+    i.dataset.start = i.defaultValue;
+    i.addEventListener('input', () => { delete i.dataset.ago; });
+  });
+  const tick = () => times.filter(i => 'ago' in i.dataset).forEach(i => {
+    i.value = new Date(Date.parse(i.dataset.start + 'Z') + Math.floor((Date.now() - loaded) / 6e4) * 6e4).toISOString().slice(0, 16);
+  });
+  setInterval(tick, 20000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) tick(); });
+
+  // a double tap saves once
+  const forms = document.querySelectorAll('form.once');
+  forms.forEach(f => f.addEventListener('submit', e => {
+    if (f.dataset.sent) e.preventDefault(); else f.dataset.sent = '1';
+  }));
+  addEventListener('pageshow', () => forms.forEach(f => { delete f.dataset.sent; }));
+})();
+
+function drawCare() {
+  const d = {{ chart|tojson }}, css = getComputedStyle(document.documentElement), v = n => css.getPropertyValue(n).trim();
+  Chart.defaults.color = v('--muted');
+  Chart.defaults.borderColor = v('--line');
+  const whole = {beginAtZero: true, ticks: {precision: 0}};
+  const base = {responsive: true, maintainAspectRatio: false, interaction: {mode: 'index', intersect: false}, plugins: {legend: {position: 'bottom'}}};
+  new Chart(document.getElementById('c-milk'), {type: 'bar', data: {labels: d.labels, datasets: [
+    {label: {{ _('Milk (ml)')|tojson }}, data: d.bottle_ml, backgroundColor: v('--feed'), yAxisID: 'y', order: 2},
+    {label: {{ _('Bottles')|tojson }}, data: d.bottles, type: 'line', borderColor: v('--sleep'), backgroundColor: v('--sleep'), tension: .3, pointRadius: 3, yAxisID: 'n', order: 1},
+  ]}, options: {...base, scales: {y: whole, n: {...whole, position: 'right', grid: {drawOnChartArea: false}}}}});
+  new Chart(document.getElementById('c-diaper'), {type: 'bar', data: {labels: d.labels, datasets: [
+    {label: '💧 ' + {{ _('Wet')|tojson }}, data: d.wet, backgroundColor: v('--diaper')},
+    {label: '💩 ' + {{ _('Dirty')|tojson }}, data: d.dirty, backgroundColor: '#b08a5a'},
+  ]}, options: {...base, scales: {y: whole}}});
+}
+</script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js" async onload="drawCare()"></script>
 {% endblock %}

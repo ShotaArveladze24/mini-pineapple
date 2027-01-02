@@ -148,6 +148,12 @@ def last(s: Session, kind: str, detail_prefix: str = "") -> CareEvent | None:
     return s.scalar(q.order_by(CareEvent.start_at.desc()).limit(1))
 
 
+def last_ml(s: Session, kind: str, default: int) -> int:
+    """The previous quantity (kind: feed = bottle, or pump): the one proposed for the next record."""
+    return s.scalar(select(CareEvent.amount_ml).where(CareEvent.kind == kind, CareEvent.amount_ml > 0)
+                    .order_by(CareEvent.start_at.desc(), CareEvent.id.desc()).limit(1)) or default
+
+
 def status(s: Session) -> dict:
     feed = last(s, "feed")
     breast = last(s, "feed", "breast_")
@@ -263,7 +269,7 @@ def week_summaries(s: Session, days: int = 7) -> list[tuple[datetime, dict]]:
     return [(today0 - timedelta(days=i), day_summary(s, today0 - timedelta(days=i))) for i in range(days)]
 
 
-AVG_KEYS = ("feeds", "avg_feed_gap", "bottle_ml", "diapers", "wet", "dirty", "sleep_minutes", "night_minutes",
+AVG_KEYS = ("feeds", "avg_feed_gap", "bottle_ml", "bottles", "diapers", "wet", "dirty", "sleep_minutes", "night_minutes",
             "day_minutes", "sleeps", "naps", "longest_sleep", "avg_sleep")
 
 

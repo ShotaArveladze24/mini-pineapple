@@ -12,7 +12,7 @@ from fastapi import APIRouter, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import FileResponse
 from sqlalchemy import select
 
-from . import care, diary, extras, meds
+from . import care, diary, extras, i18n, meds
 from . import services as svc
 from . import vaccines as vx
 from .config import settings
@@ -54,16 +54,28 @@ def _float(value: str) -> float | None:
 
 # ---------------------------------------------------------------- care
 
+CARE_MINUTES_AGO = 10  # milk and diapers are written down a little after they happened
+
+
 @router.get("/care")
-def care_page(request: Request, s: DB, day: str = ""):
+def care_page(request: Request, s: DB, day: str = "", days: int = 7, saved: int = 0):
     d = _date(day, svc.today())
     day0 = datetime.combine(d, datetime.min.time())
+    days = days if days in (7, 14, 30) else 7
+    sums = care.week_summaries(s, max(days, 7))
+    shown = list(reversed(sums[:days]))  # oldest first, for charts
+    chart = {"labels": [i18n.fmt(d0, "%a %d/%m") for d0, _ in shown],
+             **{k: [sm[k] for _, sm in shown] for k in ("bottle_ml", "bottles", "wet", "dirty")}}
     return render(
         request, "care.html", st=care.status(s), now=svc.now(), day=d, today=svc.today(),
         summary=care.day_summary(s, day0), events=care.events_between(s, day0, day0 + timedelta(days=1)),
-        week=care.week_summaries(s), describe=care.describe, ago=care.ago, fmt=care.fmt_duration,
+        week=sums[:7], describe=care.describe, ago=care.ago, fmt=care.fmt_duration,
         feed_labels=care.FEED_LABELS, diaper_labels=care.DIAPER_LABELS, bars=care.day_strip(s, day0),
         prev_day=d - timedelta(days=1), next_day=d + timedelta(days=1),
+        saved=s.get(CareEvent, saved) if saved else None, minutes_ago=CARE_MINUTES_AGO,
+        default_at=svc.now() - timedelta(minutes=CARE_MINUTES_AGO), last_bottle=care.last(s, "feed", "bottle"),
+        bottle_ml=care.last_ml(s, "feed", 90), pump_ml=care.last_ml(s, "pump", 90),
+        days=days, chart=chart, avg=care.averages(shown), today_sum=sums[0][1],
     )
 
 
@@ -86,32 +98,30 @@ def care_action(
             ev = care.log_sleep(s, when, end, notes)
         except ValueError as exc:
             raise HTTPException(400, str(exc))
-        return go(f"/care?day={ev.start_at.date().isoformat()}")
+        return go(f"/care?day={ev.start_at.date().isoformat()}&saved={ev.id}")
+    if action in ("bottle_formula", "bottle_breastmilk", "pump") and (not ml.strip().isdecimal() or not int(ml)):
+        raise HTTPException(400, t("Enter the amount in ml"))
     if action in ("breast_left", "breast_right"):
         side = action.split("_")[1]
         if minutes.strip():
-            care.log_breast(s, side, int(minutes), when)
+            ev = care.log_breast(s, side, int(minutes), when)
         else:
-            care.start_breast(s, side, when)
+            ev = care.start_breast(s, side, when)
     elif action == "stop_feed":
-        care.stop_running(s, "feed", when)
+        ev = care.stop_running(s, "feed", when)
     elif action in ("bottle_formula", "bottle_breastmilk"):
-        if not ml.strip().isdigit():
-            raise HTTPException(400, t("Enter the amount in ml"))
-        care.log_bottle(s, int(ml), "breastmilk" if action == "bottle_breastmilk" else "formula", when, notes)
+        ev = care.log_bottle(s, int(ml), "breastmilk" if action == "bottle_breastmilk" else "formula", when, notes)
     elif action in ("wet", "dirty", "both"):
-        care.log_diaper(s, action, when, notes)
+        ev = care.log_diaper(s, action, when, notes)
     elif action == "sleep_start":
-        care.start_sleep(s, when)
+        ev = care.start_sleep(s, when)
     elif action == "sleep_stop":
-        care.stop_running(s, "sleep", when)
+        ev = care.stop_running(s, "sleep", when)
     elif action == "pump":
-        if not ml.strip().isdigit():
-            raise HTTPException(400, t("Enter the amount in ml"))
-        care.log_pump(s, int(ml), when)
+        ev = care.log_pump(s, int(ml), when)
     else:
         raise HTTPException(400, t("Unknown action"))
-    return go("/care")
+    return go(f"/care?saved={ev.id}" if ev else "/care")  # the page confirms it with a message that goes away by itself
 
 
 @router.post("/care/{eid}/delete")
