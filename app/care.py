@@ -139,6 +139,31 @@ def log_pump(s: Session, ml: int, at: datetime | None = None, source: str = "web
     return _add(s, kind="pump", start_at=at, end_at=at, amount_ml=ml, source=source)
 
 
+def start_pump(s: Session, source: str = "web") -> CareEvent:
+    """Start the pump timer; one that runs already goes on (two phones, a second tap)."""
+    return running(s, "pump") or _add(s, kind="pump", start_at=svc.now(), end_at=None, source=source)
+
+
+def pump_to_measure(s: Session) -> CareEvent | None:
+    """A pumping that was stopped and still waits for its quantity (asked for a day, then left as it is)."""
+    return s.scalar(select(CareEvent).where(CareEvent.kind == "pump", CareEvent.amount_ml.is_(None), CareEvent.source == "web",
+                                            CareEvent.end_at > svc.now() - timedelta(days=1))
+                    .order_by(CareEvent.start_at.desc(), CareEvent.id.desc()).limit(1))
+
+
+def measure_pump(s: Session, ev: CareEvent, ml: int, minutes: int | None = None) -> CareEvent:
+    """Save the quantity; the minutes only when they were corrected (e.g. the timer was stopped late)."""
+    ev.amount_ml = ml
+    if minutes is not None and minutes != pump_minutes(ev):
+        ev.end_at = ev.start_at + timedelta(minutes=minutes)
+    s.commit()
+    return ev
+
+
+def pump_minutes(ev: CareEvent) -> int:
+    return max(round(_minutes(ev.start_at, _end(ev))), 1)
+
+
 # ---------------------------------------------------------------- status & summaries
 
 def last(s: Session, kind: str, detail_prefix: str = "") -> CareEvent | None:
@@ -166,7 +191,7 @@ def status(s: Session) -> dict:
         "feed": feed, "breast": breast, "next_side": next_side, "diaper": diaper,
         "dirty": last(s, "diaper", "dirty") or None,
         "sleep": sleep, "sleeping": bool(sleep and sleep.end_at is None),
-        "feeding": running(s, "feed"),
+        "feeding": running(s, "feed"), "pumping": running(s, "pump"),
     }
 
 
@@ -269,7 +294,7 @@ def week_summaries(s: Session, days: int = 7) -> list[tuple[datetime, dict]]:
     return [(today0 - timedelta(days=i), day_summary(s, today0 - timedelta(days=i))) for i in range(days)]
 
 
-AVG_KEYS = ("feeds", "avg_feed_gap", "bottle_ml", "bottles", "diapers", "wet", "dirty", "sleep_minutes", "night_minutes",
+AVG_KEYS = ("feeds", "avg_feed_gap", "bottle_ml", "bottles", "pumped_ml", "diapers", "wet", "dirty", "sleep_minutes", "night_minutes",
             "day_minutes", "sleeps", "naps", "longest_sleep", "avg_sleep")
 
 
@@ -338,7 +363,10 @@ def describe(ev: CareEvent) -> str:
             return f"{hm}–{ev.end_at:%H:%M} 😴 " + t("Sleep {duration}", duration=fmt_duration((ev.end_at - ev.start_at).total_seconds() / 60))
         return f"{hm} 😴 " + t("Sleeping…")
     if ev.kind == "pump":
-        return f"{hm} 🥛 " + t("Pumped {ml} ml", ml=ev.amount_ml or 0)
+        if not ev.end_at:
+            return f"{hm} 🥛 " + t("Pumping…")
+        what = t("Pumped {ml} ml", ml=ev.amount_ml) if ev.amount_ml is not None else t("Pumped, quantity to enter")
+        return f"{hm} 🥛 {what}" + (f" · {fmt_duration(pump_minutes(ev))}" if ev.end_at > ev.start_at else "")
     return f"{hm} {ev.kind}"
 
 

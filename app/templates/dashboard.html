@@ -26,6 +26,7 @@
     <h2>🍼 Care</h2>
     <div class="small lines">
       {% if care_st.feeding %}<div>🤱 <b>Feeding now</b> · {{ care_st.feeding.start_at.strftime('%H:%M') }}</div>{% endif %}
+      {% if care_st.pumping %}<div>🥛 <b>Pumping now</b> · {{ care_st.pumping.start_at.strftime('%H:%M') }}</div>{% endif %}
       <div>🍼 {% if care_st.feed %}<b>{{ care_st.feed.start_at.strftime('%H:%M') }}</b> · {{ care_ago(care_st.feed.start_at) }}{% else %}—{% endif %}</div>
       {% if care_st.next_side %}<div class="muted">{{ _('next: {side}', side=_(care_st.next_side)) }}</div>{% endif %}
       <div>🧷 {% if care_st.diaper %}<b>{{ care_st.diaper.start_at.strftime('%H:%M') }}</b> · {{ care_ago(care_st.diaper.start_at) }}{% else %}—{% endif %}</div>

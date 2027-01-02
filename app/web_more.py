@@ -65,7 +65,7 @@ def care_page(request: Request, s: DB, day: str = "", days: int = 7, saved: int 
     sums = care.week_summaries(s, max(days, 7))
     shown = list(reversed(sums[:days]))  # oldest first, for charts
     chart = {"labels": [i18n.fmt(d0, "%a %d/%m") for d0, _ in shown],
-             **{k: [sm[k] for _, sm in shown] for k in ("bottle_ml", "bottles", "wet", "dirty")}}
+             **{k: [sm[k] for _, sm in shown] for k in ("bottle_ml", "bottles", "wet", "dirty", "pumped_ml")}}
     return render(
         request, "care.html", st=care.status(s), now=svc.now(), day=d, today=svc.today(),
         summary=care.day_summary(s, day0), events=care.events_between(s, day0, day0 + timedelta(days=1)),
@@ -75,6 +75,9 @@ def care_page(request: Request, s: DB, day: str = "", days: int = 7, saved: int 
         saved=s.get(CareEvent, saved) if saved else None, minutes_ago=CARE_MINUTES_AGO,
         default_at=svc.now() - timedelta(minutes=CARE_MINUTES_AGO), last_bottle=care.last(s, "feed", "bottle"),
         bottle_ml=care.last_ml(s, "feed", 90), pump_ml=care.last_ml(s, "pump", 90),
+        last_pump=s.scalar(select(CareEvent).where(CareEvent.kind == "pump", CareEvent.amount_ml.is_not(None))
+                           .order_by(CareEvent.start_at.desc(), CareEvent.id.desc()).limit(1)),
+        to_measure=care.pump_to_measure(s), pump_minutes=care.pump_minutes,
         days=days, chart=chart, avg=care.averages(shown), today_sum=sums[0][1],
     )
 
@@ -119,9 +122,26 @@ def care_action(
         ev = care.stop_running(s, "sleep", when)
     elif action == "pump":
         ev = care.log_pump(s, int(ml), when)
+    elif action == "pump_start":
+        ev = care.start_pump(s)
+    elif action == "pump_stop":
+        ev = care.stop_running(s, "pump")
+    elif action == "pump_save":  # the quantity of a stopped pumping (0: nothing came)
+        if not ml.strip().isdecimal() or (minutes.strip() and not minutes.strip().isdecimal()):
+            raise HTTPException(400, t("Enter the amount in ml"))
+        ev = care.pump_to_measure(s)
+        if ev:
+            care.measure_pump(s, ev, int(ml), min(int(minutes), 1440) if minutes.strip() else None)
+    elif action == "pump_cancel":
+        ev = care.running(s, "pump") or care.pump_to_measure(s)
+        if ev:
+            s.delete(ev)
+            s.commit()
+        return go("/care#pump")
     else:
         raise HTTPException(400, t("Unknown action"))
-    return go(f"/care?saved={ev.id}" if ev else "/care")  # the page confirms it with a message that goes away by itself
+    at_card = "#pump" if action.startswith("pump") else ""  # back to the pump card: its next step is there
+    return go((f"/care?saved={ev.id}" if ev else "/care") + at_card)  # the page confirms it with a message that goes away by itself
 
 
 @router.post("/care/{eid}/delete")

@@ -9,7 +9,7 @@
 
 {% if saved %}<div class="toast" role="status" id="toast">✅ <b>Saved</b> · {{ describe(saved) }}</div>{% endif %}
 
-<section id="milk-diapers" style="margin-top:.8rem" aria-label="Milk and diapers">
+<section id="milk-diapers" style="margin-top:.8rem" aria-label="Milk, diapers and pump">
 <div class="grid">
   <div class="card log-card milk">
     <h2>🍼 Milk</h2>
@@ -47,6 +47,45 @@
       </div>
     </form>
   </div>
+
+  <div class="card log-card pump" id="pump">
+    <h2>🥛 Milk pump</h2>
+    <p class="small muted">Last time: {% if last_pump %}<b>{{ last_pump.start_at|fmt('%H:%M') if last_pump.start_at.date() == today else last_pump.start_at|fmt('%a %d/%m %H:%M') }}</b> · {{ last_pump.amount_ml }} ml{% if last_pump.end_at and last_pump.end_at > last_pump.start_at %} · {{ fmt(pump_minutes(last_pump)) }}{% endif %} · {{ ago(last_pump.start_at) }}{% else %}—{% endif %}<br>
+      Today: <b>{{ today_sum.pumped_ml }} ml</b></p>
+    {% if st.pumping %}
+    <div class="timer" role="timer" data-seconds="{{ (now - st.pumping.start_at).total_seconds()|int }}">{{ fmt((now - st.pumping.start_at).total_seconds() / 60) }}</div>
+    <p class="small muted" style="text-align:center">{{ _('since {time}', time=st.pumping.start_at.strftime('%H:%M')) }}</p>
+    <form method="post" action="/care/action" class="once"><div class="choices"><button name="action" value="pump_stop">⏹ Stop</button></div></form>
+    {% elif to_measure %}
+    <form method="post" action="/care/action" class="stack once">
+      <div>
+        <label for="pumped-ml">How much milk? (ml)</label>
+        <div class="stepper">
+          <button type="button" class="ghost" data-step="-10" aria-label="10 ml less">−</button>
+          <input id="pumped-ml" name="ml" type="number" inputmode="numeric" min="0" max="999" required value="{{ pump_ml }}">
+          <button type="button" class="ghost" data-step="10" aria-label="10 ml more">+</button>
+        </div>
+      </div>
+      <div><label for="pumped-min">Duration (minutes), from {{ to_measure.start_at.strftime('%H:%M') }}</label>
+        <input id="pumped-min" name="minutes" type="number" inputmode="numeric" min="1" max="1440" required value="{{ pump_minutes(to_measure) }}"></div>
+      <div class="choices"><button name="action" value="pump_save">✅ Save</button></div>
+    </form>
+    {% else %}
+    <form method="post" action="/care/action" class="once"><div class="choices"><button name="action" value="pump_start">▶ Start</button></div></form>
+    <details style="margin-top:.7rem">
+      <summary class="small">Enter without the timer</summary>
+      <form method="post" action="/care/action" class="stack once" style="margin-top:.5rem">
+        <div><label for="pump-ml">Quantity (ml)</label><input id="pump-ml" name="ml" type="number" inputmode="numeric" min="1" max="999" required value="{{ pump_ml }}"></div>
+        <div><label for="pump-at">Time ({{ _('{n} minutes ago', n=minutes_ago) }})</label>
+          <input id="pump-at" type="datetime-local" name="at" required value="{{ default_at|dtlocal }}" data-ago></div>
+        <div class="choices"><button name="action" value="pump">🥛 Save</button></div>
+      </form>
+    </details>
+    {% endif %}
+    {% if st.pumping or to_measure %}
+    <form method="post" action="/care/action" style="margin-top:.6rem;text-align:center" onsubmit="return confirm('Discard this pumping?')"><button class="ghost tiny" name="action" value="pump_cancel">Discard</button></form>
+    {% endif %}
+  </div>
 </div>
 
 <div class="card" id="care-trends" style="margin-top:1rem">
@@ -63,6 +102,10 @@
       <p class="small muted">🧷 {% if avg.days %}Average per day: <b>{{ _('{n} diapers', n='%.1f'|format(avg.diapers)) }}</b> · 💧 {{ '%.1f'|format(avg.wet) }} · 💩 {{ '%.1f'|format(avg.dirty) }}{% else %}Averages appear after the first full day{% endif %}</p>
       <div class="chart-box short"><canvas id="c-diaper" role="img" aria-label="Diapers per day"></canvas></div>
     </div>
+    {% if chart.pumped_ml|sum %}<div>
+      <p class="small muted">🥛 {% if avg.days %}Average per day: <b>{{ avg.pumped_ml|round|int }} ml</b>{% else %}Averages appear after the first full day{% endif %}</p>
+      <div class="chart-box short"><canvas id="c-pump" role="img" aria-label="Pumped milk per day"></canvas></div>
+    </div>{% endif %}
   </div>
 </div>
 </section>
@@ -98,10 +141,6 @@
         <div><label>Breast minutes (finished feed)</label><input name="minutes" inputmode="numeric" placeholder="optional"></div>
         <div><label>When (empty = now)</label><input type="datetime-local" name="at"></div>
       </div>
-    </form>
-    <form method="post" action="/care/action" class="fields once" style="margin-top:.8rem">
-      <div><label for="pump-ml">Pumped (ml)</label><input id="pump-ml" name="ml" type="number" inputmode="numeric" min="1" max="999" required value="{{ pump_ml }}"></div>
-      <div><button class="ghost" name="action" value="pump">🥛 Pumped</button></div>
     </form>
     <details style="margin-top:.6rem">
       <summary class="small">😴 Log a past sleep (from – to)</summary>
@@ -181,6 +220,17 @@
   setInterval(tick, 20000);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) tick(); });
 
+  // the pump timer, counted from the server's clock so that every phone shows the same
+  const timer = document.querySelector('.timer');
+  if (timer) {
+    const two = n => String(n).padStart(2, '0');
+    const show = () => {
+      const s = +timer.dataset.seconds + Math.floor((Date.now() - loaded) / 1000), h = Math.floor(s / 3600);
+      timer.textContent = (h ? h + ':' + two(Math.floor(s / 60) % 60) : Math.floor(s / 60)) + ':' + two(s % 60);
+    };
+    show(); setInterval(show, 1000);
+  }
+
   // a double tap saves once
   const forms = document.querySelectorAll('form.once');
   forms.forEach(f => f.addEventListener('submit', e => {
@@ -202,6 +252,10 @@ function drawCare() {
   new Chart(document.getElementById('c-diaper'), {type: 'bar', data: {labels: d.labels, datasets: [
     {label: '💧 ' + {{ _('Wet')|tojson }}, data: d.wet, backgroundColor: v('--diaper')},
     {label: '💩 ' + {{ _('Dirty')|tojson }}, data: d.dirty, backgroundColor: '#b08a5a'},
+  ]}, options: {...base, scales: {y: whole}}});
+  const pump = document.getElementById('c-pump');
+  if (pump) new Chart(pump, {type: 'bar', data: {labels: d.labels, datasets: [
+    {label: {{ _('Pumped (ml)')|tojson }}, data: d.pumped_ml, backgroundColor: v('--sleep')},
   ]}, options: {...base, scales: {y: whole}}});
 }
 </script>
